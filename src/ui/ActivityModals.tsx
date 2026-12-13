@@ -1,0 +1,576 @@
+import { useEffect, useRef, useState } from 'react'
+import { BREEDS, EYE_COLORS, FUR_COLORS, PATTERNS, type CatLook } from '../data/cat'
+import { FURNITURE, GACHA_POOL, HOME_LEVELS, type FurnitureId } from '../data/furniture'
+import { ITEMS } from '../data/items'
+import { COLLECTIBLE_BUGS, COLLECTIBLE_FISH, rollFish } from '../data/nature'
+import { NPCS } from '../data/npcs'
+import { BOOKS, COOK_RECIPES, QUESTS } from '../data/progress'
+import { useGame } from '../store/game'
+import { useUi } from '../store/ui'
+import { useWorld } from '../store/world'
+import { sfx } from '../systems/audio'
+import { festivalOf } from '../systems/festival'
+import { todayKey } from '../systems/time'
+import { shiftForExpand } from '../scenes/home/homeGrid'
+import { Swatches } from './CreatorPanel'
+import { Sheet } from './Modals'
+
+const close = () => useUi.getState().setModal(null)
+const toast = (t: string) => useUi.getState().showToast(t)
+
+// ======================= 釣魚 / 捕蟲 =======================
+export function CatchGame({ mode, bug, spot }: { mode: 'fish' | 'bug'; bug?: string; spot: string }) {
+  const tool = mode === 'fish' ? 'rod' : 'net'
+  const hasTool = useGame((s) => (s.inventory[tool] ?? 0) > 0)
+  const cost = mode === 'fish' ? 3 : 2
+  const [phase, setPhase] = useState<'ready' | 'wait' | 'reel' | 'win' | 'lose'>('ready')
+  const [target, setTarget] = useState<string>(bug ?? '')
+  const [msg, setMsg] = useState('')
+  const marker = useRef(0)
+  const [, force] = useState(0)
+  const waitTimer = useRef<number>(0)
+
+  const zone = (() => {
+    const sell = ITEMS[target]?.sell ?? 40
+    const w = Math.max(0.1, Math.min(0.34, 0.36 - sell / 1100))
+    return { from: 0.5 - w / 2, to: 0.5 + w / 2 }
+  })()
+  const speed = 0.9 + (ITEMS[target]?.sell ?? 40) / 250
+
+  useEffect(() => {
+    if (phase !== 'reel') return
+    let raf = 0
+    const t0 = performance.now()
+    const loop = (t: number) => {
+      marker.current = (Math.sin(((t - t0) / 1000) * speed * Math.PI) + 1) / 2
+      force((x) => x + 1)
+      raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(raf)
+  }, [phase, speed])
+  useEffect(() => () => clearTimeout(waitTimer.current), [])
+
+  if (!hasTool)
+    return (
+      <Sheet title={mode === 'fish' ? '🎣 釣魚' : '🥅 捕蟲'}>
+        <p className="prose">{mode === 'fish' ? '需要釣竿才能釣魚。便利商店有賣喔！' : '需要捕蟲網才能抓蟲。便利商店有賣喔！'}</p>
+        <button className="btn primary" onClick={close}>好</button>
+      </Sheet>
+    )
+
+  const start = () => {
+    if (!useGame.getState().useEnergy(cost)) return setMsg(`體力不夠（需要 ⚡${cost}）`)
+    if (mode === 'fish') {
+      const id = rollFish(useUi.getState().hour)
+      setTarget(id)
+      setPhase('wait')
+      sfx('splash')
+      waitTimer.current = window.setTimeout(() => {
+        setPhase('reel')
+        sfx('bite')
+      }, 1200 + Math.random() * 2600)
+    } else setPhase('reel')
+  }
+  const hit = () => {
+    if (phase === 'wait') {
+      clearTimeout(waitTimer.current)
+      setMsg('太早拉竿，魚被嚇跑了……')
+      sfx('fail')
+      return setPhase('lose')
+    }
+    const m = marker.current
+    if (m >= zone.from && m <= zone.to) {
+      useGame.getState().addItem(target)
+      useGame.getState().bump(mode === 'fish' ? 'fished' : 'bugs')
+      useGame.getState().bump(`got:${target}`)
+      setMsg(`抓到了 ${ITEMS[target].icon} ${ITEMS[target].name}！`)
+      sfx('catch')
+      setPhase('win')
+    } else {
+      setMsg(mode === 'fish' ? '啊，魚跑掉了……' : '揮空了！蟲飛走了……')
+      sfx('fail')
+      setPhase('lose')
+    }
+    if (mode === 'bug') useWorld.getState().setGone(spot)
+  }
+  const isNew = target && !useGame.getState().museum.includes(target) && (useGame.getState().stats[`got:${target}`] ?? 0) === 1
+
+  return (
+    <Sheet title={mode === 'fish' ? '🎣 釣魚' : '🥅 捕蟲'}>
+      {phase === 'ready' && (
+        <>
+          <p className="prose">{mode === 'fish' ? '甩竿後等浮標動，再在指針進入綠色區域時按「收竿」。' : `有一隻${ITEMS[target]?.name ?? '蟲'}！在指針進入綠色區域時揮網。`}</p>
+          <p className="muted">消耗 ⚡{cost}</p>
+          {msg && <p className="bad">{msg}</p>}
+          <button className="btn primary big" onClick={start}>{mode === 'fish' ? '甩竿！' : '準備！'}</button>
+        </>
+      )}
+      {(phase === 'wait' || phase === 'reel') && (
+        <>
+          <p className="prose center">{phase === 'wait' ? '……浮標靜靜地漂著……' : mode === 'fish' ? '有魚上鉤了！' : '瞄準！'}</p>
+          <div className="meter">
+            <i className="zone" style={{ left: `${zone.from * 100}%`, width: `${(zone.to - zone.from) * 100}%` }} />
+            {phase === 'reel' && <b className="needle" style={{ left: `${marker.current * 100}%` }} />}
+          </div>
+          <button className="btn primary big" onPointerDown={hit}>{mode === 'fish' ? '收竿！' : '揮網！'}</button>
+        </>
+      )}
+      {(phase === 'win' || phase === 'lose') && (
+        <>
+          <p className={`prose center ${phase === 'win' ? '' : 'muted'}`}>{msg}</p>
+          {phase === 'win' && <p className="center muted">{ITEMS[target].desc}・可賣 🐟{ITEMS[target].sell}{isNew ? '・✨新發現！可以捐給博物館' : ''}</p>}
+          <div className="row">
+            {mode === 'fish' && <button className="btn primary grow" onClick={() => { setMsg(''); setPhase('ready') }}>再釣一次</button>}
+            <button className="btn grow" onClick={close}>{mode === 'fish' ? '收工' : '好'}</button>
+          </div>
+        </>
+      )}
+    </Sheet>
+  )
+}
+
+// ======================= 扭蛋 =======================
+const GACHA_COST = 100
+export function Gacha() {
+  const money = useGame((s) => s.money)
+  const [state, setState] = useState<'idle' | 'spin' | FurnitureId>('idle')
+  const spin = () => {
+    if (!useGame.getState().spend(GACHA_COST)) return toast('魚乾幣不夠……')
+    setState('spin')
+    sfx('click')
+    setTimeout(() => {
+      const total = GACHA_POOL.reduce((a, p) => a + p.w, 0)
+      let r = Math.random() * total
+      const got = GACHA_POOL.find((p) => (r -= p.w) <= 0)?.id ?? 'yarn'
+      useGame.getState().addFurniture(got)
+      useGame.getState().bump('gacha')
+      sfx('sparkle')
+      setState(got)
+    }, 1100)
+  }
+  return (
+    <Sheet title="🎰 扭蛋機">
+      <p className="muted">一次 🐟{GACHA_COST}・扭到的小家具會送到家裡的收納。持有 🐟 {money.toLocaleString()}</p>
+      <div className={`gacha ${state === 'spin' ? 'spin' : ''}`}>
+        {state === 'idle' && <span>🎱</span>}
+        {state === 'spin' && <span>🎱</span>}
+        {state !== 'idle' && state !== 'spin' && (
+          <div className="center">
+            <span className="item-icon big">{FURNITURE[state].icon}</span>
+            <p>扭到了 <b>{FURNITURE[state].name}</b>！</p>
+          </div>
+        )}
+      </div>
+      <p className="muted center">可能扭到：{GACHA_POOL.map((p) => FURNITURE[p.id].icon).join(' ')}（招財貓超稀有！）</p>
+      <button className="btn primary big" disabled={state === 'spin' || money < GACHA_COST} onClick={spin}>轉一次（🐟{GACHA_COST}）</button>
+    </Sheet>
+  )
+}
+
+// ======================= 新手任務 =======================
+export function QuestSheet() {
+  const s = useGame()
+  const claim = (id: string) => {
+    const q = QUESTS.find((x) => x.id === id)!
+    const g = useGame.getState()
+    if (q.reward.money) g.addMoney(q.reward.money)
+    if (q.reward.item) g.addItem(q.reward.item)
+    if (q.reward.furniture) g.addFurniture(q.reward.furniture as FurnitureId)
+    g.setQuest(id, 'claimed')
+    sfx('coin')
+    toast(`領取獎勵：${rewardText(q.reward)}`)
+  }
+  const doneCount = QUESTS.filter((q) => s.quests[q.id] === 'claimed').length
+  return (
+    <Sheet title={`📋 小鎮生活指南（${doneCount}/${QUESTS.length}）`}>
+      <div className="list">
+        {QUESTS.map((q) => {
+          const claimed = s.quests[q.id] === 'claimed'
+          const ok = claimed || q.check(s)
+          return (
+            <div key={q.id} className={`list-row ${claimed ? 'faded' : ''}`}>
+              <span className="item-icon">{claimed ? '✅' : ok ? '🎁' : '⬜'}</span>
+              <div className="grow">
+                <b>{q.title}</b>
+                <small>{q.hint}・獎勵 {rewardText(q.reward)}</small>
+              </div>
+              {!claimed && ok && <button className="btn primary small" onClick={() => claim(q.id)}>領取</button>}
+            </div>
+          )
+        })}
+      </div>
+    </Sheet>
+  )
+}
+function rewardText(r: { money?: number; item?: string; furniture?: string }) {
+  if (r.money) return `🐟${r.money}`
+  if (r.item) return `${ITEMS[r.item].icon}${ITEMS[r.item].name}`
+  if (r.furniture) return `${FURNITURE[r.furniture as FurnitureId].icon}${FURNITURE[r.furniture as FurnitureId].name}`
+  return ''
+}
+/** 有可以領的任務獎勵嗎（HUD 顯示紅點） */
+export function useQuestBadge() {
+  return useGame((s) => QUESTS.some((q) => s.quests[q.id] !== 'claimed' && q.check(s)))
+}
+
+// ======================= 料理 =======================
+export function CookSheet() {
+  const inv = useGame((s) => s.inventory)
+  const books = useGame((s) => s.readBooks)
+  const cook = (id: string, needs: Record<string, number>) => {
+    const g = useGame.getState()
+    for (const [k, n] of Object.entries(needs)) g.removeItem(k, n)
+    g.addItem(id)
+    g.bump('cooked')
+    sfx('sparkle')
+    toast(`做好了 ${ITEMS[id].icon} ${ITEMS[id].name}！`)
+  }
+  return (
+    <Sheet title="🍳 小廚房">
+      <p className="muted">食材在超市買，魚自己釣。去圖書館讀食譜書能學到新料理。</p>
+      <div className="list">
+        {COOK_RECIPES.map((r) => {
+          const locked = r.book && !books.includes(r.book)
+          const can = !locked && Object.entries(r.needs).every(([k, n]) => (inv[k] ?? 0) >= n)
+          const dish = ITEMS[r.id]
+          return (
+            <div key={r.id} className={`list-row ${locked ? 'faded' : ''}`}>
+              <span className="item-icon">{locked ? '🔒' : dish.icon}</span>
+              <div className="grow">
+                <b>{locked ? '？？？' : dish.name}</b>
+                <small>
+                  {locked
+                    ? `讀了《${BOOKS.find((b) => b.id === r.book)!.title}》就能學會`
+                    : Object.entries(r.needs).map(([k, n]) => `${ITEMS[k].icon}${ITEMS[k].name}×${n}（有 ${inv[k] ?? 0}）`).join('、')}
+                </small>
+              </div>
+              {!locked && <button className="btn primary small" disabled={!can} onClick={() => cook(r.id, r.needs)}>做菜</button>}
+            </div>
+          )
+        })}
+      </div>
+    </Sheet>
+  )
+}
+
+// ======================= 房屋擴建 =======================
+export function ExpandSheet() {
+  const level = useGame((s) => s.homeLevel)
+  const money = useGame((s) => s.money)
+  const next = HOME_LEVELS[level + 1]
+  const upgrade = () => {
+    const g = useGame.getState()
+    if (!next || !g.spend(next.cost)) return
+    const oldS = HOME_LEVELS[level].size
+    useGame.setState({ placed: shiftForExpand(g.placed, oldS, next.size), homeLevel: level + 1 })
+    sfx('sparkle')
+    toast(`房子擴建成「${next.name}」了！`)
+    close()
+  }
+  return (
+    <Sheet title="🏠 房屋擴建">
+      <p className="prose">木木：「現在是 <b>{HOME_LEVELS[level].name}</b>（{HOME_LEVELS[level].size}×{HOME_LEVELS[level].size} 格）。」</p>
+      {next ? (
+        <>
+          <p className="prose">擴建成 <b>{next.name}</b>（{next.size}×{next.size} 格），費用 🐟{next.cost.toLocaleString()}。家具會自動往中間挪。</p>
+          <button className="btn primary big" disabled={money < next.cost} onClick={upgrade}>擴建！</button>
+          {money < next.cost && <p className="muted center">還差 🐟{(next.cost - money).toLocaleString()}</p>}
+        </>
+      ) : (
+        <p className="prose">已經是最大的房子了，真氣派！</p>
+      )}
+    </Sheet>
+  )
+}
+
+// ======================= 美容沙龍 =======================
+const SALON_COST = 300
+export function SalonSheet() {
+  const original = useRef<CatLook | null>(useGame.getState().profile?.look ?? null)
+  const look = useGame((s) => s.profile!.look)
+  const money = useGame((s) => s.money)
+  const pattern = PATTERNS.find((p) => p.id === look.pattern)!
+  const set = (p: Partial<CatLook>) => useGame.getState().setLook({ ...look, ...p })
+  const cancel = () => {
+    if (original.current) useGame.getState().setLook(original.current)
+    close()
+  }
+  const apply = () => {
+    if (!useGame.getState().spend(SALON_COST)) return toast('魚乾幣不夠……')
+    useGame.getState().bump('salon')
+    sfx('sparkle')
+    toast('剪剪：「……很適合你。」')
+    original.current = null
+    close()
+  }
+  return (
+    <Sheet title="✂️ 剪剪沙龍" onClose={cancel}>
+      <p className="muted">改完的樣子會直接出現在鏡子前的你身上。滿意再付款：🐟{SALON_COST}</p>
+      <div className="field-label">體型</div>
+      <div className="chips row">
+        {BREEDS.map((b) => (
+          <button key={b.id} className={`chip small ${look.breed === b.id ? 'on' : ''}`} onClick={() => set({ breed: b.id })}>{b.name}</button>
+        ))}
+      </div>
+      <div className="field-label">花色</div>
+      <div className="chips row">
+        {PATTERNS.map((p) => (
+          <button key={p.id} className={`chip small ${look.pattern === p.id ? 'on' : ''}`} onClick={() => set({ pattern: p.id, color1: p.defaults[0], color2: p.defaults[1] })}>{p.name}</button>
+        ))}
+      </div>
+      <div className="field-label">{pattern.color1Label}</div>
+      <Swatches value={look.color1} options={FUR_COLORS} onPick={(hex) => set({ color1: hex })} />
+      {pattern.usesColor2 && (
+        <>
+          <div className="field-label">{pattern.color2Label}</div>
+          <Swatches value={look.color2} options={FUR_COLORS} onPick={(hex) => set({ color2: hex })} />
+        </>
+      )}
+      <div className="field-label">眼睛</div>
+      <Swatches value={look.eye} options={EYE_COLORS} onPick={(hex) => set({ eye: hex })} />
+      <div className="row">
+        <button className="btn grow" onClick={cancel}>不用了</button>
+        <button className="btn primary grow" disabled={money < SALON_COST} onClick={apply}>就這樣！（🐟{SALON_COST}）</button>
+      </div>
+    </Sheet>
+  )
+}
+
+// ======================= 博物館 =======================
+export function MuseumSheet() {
+  const museum = useGame((s) => s.museum)
+  const inv = useGame((s) => s.inventory)
+  const donate = (id: string) => {
+    if (!useGame.getState().donate(id)) return
+    useGame.getState().addMoney(50)
+    useGame.getState().addFriendship('boshi', 3)
+    sfx('sparkle')
+    toast(`捐贈了 ${ITEMS[id].name}！博士送你 🐟50 謝禮`)
+  }
+  const section = (title: string, ids: string[]) => (
+    <>
+      <div className="field-label">{title}（{ids.filter((i) => museum.includes(i)).length}/{ids.length}）</div>
+      <div className="item-grid">
+        {ids.map((id) => {
+          const has = museum.includes(id)
+          const can = !has && (inv[id] ?? 0) > 0
+          return (
+            <div key={id} className={`item ${has ? '' : 'faded'}`}>
+              <span className="item-icon">{has || can ? ITEMS[id].icon : '❔'}</span>
+              <span>{has || can ? ITEMS[id].name : '？？？'}</span>
+              {can && <button className="btn primary small" onClick={() => donate(id)}>捐贈</button>}
+              {has && <small className="muted">已展示</small>}
+            </div>
+          )
+        })}
+      </div>
+    </>
+  )
+  const total = COLLECTIBLE_FISH.length + COLLECTIBLE_BUGS.length
+  return (
+    <Sheet title="🏛️ 小鎮博物館" wide>
+      <p className="muted">博士：「每一種生物都值得被記錄！」 收藏 {museum.length}/{total}{museum.length >= total ? '・🎉 全部收集完成！' : ''}</p>
+      {section('🐟 魚類', COLLECTIBLE_FISH)}
+      {section('🦋 昆蟲', COLLECTIBLE_BUGS)}
+    </Sheet>
+  )
+}
+
+// ======================= 圖書館 =======================
+export function LibrarySheet() {
+  const read = useGame((s) => s.readBooks)
+  const [open, setOpen] = useState<string | null>(null)
+  const book = BOOKS.find((b) => b.id === open)
+  if (book)
+    return (
+      <Sheet title={`${book.icon} ${book.title}`} onClose={() => setOpen(null)}>
+        <p className="prose">{book.text}</p>
+        <button className="btn primary" onClick={() => setOpen(null)}>闔上書</button>
+      </Sheet>
+    )
+  return (
+    <Sheet title="📚 小鎮圖書館">
+      <p className="muted">阿墨：「看完的書，知識就是你的了。」</p>
+      <div className="list">
+        {BOOKS.map((b) => (
+          <div key={b.id} className="list-row">
+            <span className="item-icon">{b.icon}</span>
+            <div className="grow">
+              <b>{b.title}</b>
+              <small>{read.includes(b.id) ? '已讀' : b.unlocks ? '食譜書・讀了可以學會新料理' : '讀物'}</small>
+            </div>
+            <button
+              className="btn small"
+              onClick={() => {
+                if (!read.includes(b.id)) {
+                  useGame.getState().markBook(b.id)
+                  useGame.getState().bump('read')
+                  if (b.unlocks) toast(`學會了新料理：${ITEMS[b.unlocks].name}`)
+                }
+                sfx('click')
+                setOpen(b.id)
+              }}
+            >閱讀</button>
+          </div>
+        ))}
+      </div>
+    </Sheet>
+  )
+}
+
+// ======================= 郵局 =======================
+export function PostSheet() {
+  const inv = useGame((s) => s.inventory)
+  const friendship = useGame((s) => s.friendship)
+  const [to, setTo] = useState<string>('')
+  const [gift, setGift] = useState<string>('')
+  const letters = inv.letter ?? 0
+  const giftable = Object.keys(inv).filter((k) => inv[k] > 0 && ITEMS[k] && !['tool', 'letter'].includes(ITEMS[k].cat))
+  const send = () => {
+    const g = useGame.getState()
+    if (!to || !g.removeItem('letter')) return
+    let bonus = 5
+    if (gift && g.removeItem(gift)) bonus += NPCS[to].likes.includes(gift) ? 6 : 3
+    g.addFriendship(to, bonus)
+    g.bump('letters')
+    sfx('ding')
+    toast(`信寄給${NPCS[to].name}了！好感度 +${bonus}`)
+    close()
+  }
+  return (
+    <Sheet title="✉️ 寄信">
+      <p className="muted">需要一張信紙（持有 {letters}）。可以附上一件禮物。</p>
+      {letters === 0 ? (
+        <p className="prose">沒有信紙了，跟飛飛買一張吧。</p>
+      ) : (
+        <>
+          <div className="field-label">寄給誰</div>
+          <div className="chips row">
+            {Object.values(NPCS).filter((n) => (friendship[n.id] ?? 0) > 0).map((n) => (
+              <button key={n.id} className={`chip small ${to === n.id ? 'on' : ''}`} onClick={() => setTo(n.id)}>{n.name}</button>
+            ))}
+          </div>
+          <div className="field-label">附上禮物（可不選）</div>
+          <div className="chips row">
+            <button className={`chip small ${gift === '' ? 'on' : ''}`} onClick={() => setGift('')}>不附</button>
+            {giftable.map((k) => (
+              <button key={k} className={`chip small ${gift === k ? 'on' : ''}`} onClick={() => setGift(k)}>{ITEMS[k].icon}{ITEMS[k].name}</button>
+            ))}
+          </div>
+          <button className="btn primary big" disabled={!to} onClick={send}>寄出</button>
+        </>
+      )}
+    </Sheet>
+  )
+}
+
+export function Mailbox() {
+  const mail = useGame((s) => s.mail)
+  const [open, setOpen] = useState<string | null>(null)
+  const m = mail.find((x) => x.id === open)
+  if (m)
+    return (
+      <Sheet title={m.title} onClose={() => setOpen(null)}>
+        <p className="prose">{m.text}</p>
+        <p className="muted">—— {m.from === 'system' ? '貓貓小鎮' : NPCS[m.from]?.name}・{m.day}</p>
+        {m.gift && (
+          <button
+            className="btn primary"
+            onClick={() => {
+              useGame.getState().takeMailGift(m.id)
+              sfx('sparkle')
+              toast(`收下了 ${ITEMS[m.gift!].icon}${ITEMS[m.gift!].name}`)
+            }}
+          >收下附件 {ITEMS[m.gift].icon}</button>
+        )}
+        <button className="btn" onClick={() => setOpen(null)}>返回</button>
+      </Sheet>
+    )
+  return (
+    <Sheet title="📬 信箱">
+      {mail.length === 0 ? (
+        <p className="muted">沒有信。和居民變熟之後，他們會寫信給你。</p>
+      ) : (
+        <div className="list">
+          {mail.map((x) => (
+            <button
+              key={x.id}
+              className={`list-row btn-row ${x.read ? 'faded' : ''}`}
+              onClick={() => {
+                useGame.getState().readMail(x.id)
+                setOpen(x.id)
+              }}
+            >
+              <span className="item-icon">{x.read ? '📭' : '✉️'}</span>
+              <div className="grow">
+                <b>{x.title}</b>
+                <small>{x.day}{x.gift ? '・附禮物 🎁' : ''}</small>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </Sheet>
+  )
+}
+
+// ======================= 鎮公所 =======================
+export function TownhallSheet() {
+  const s = useGame()
+  const fest = festivalOf()
+  const festKey = fest ? `fest:${fest.id}` : ''
+  const festClaimed = fest ? (s.stats[festKey] ?? 0) > 0 : true
+  const progress = (t: (typeof s.daily.tasks)[number]) => (t.kind === 'deliver' ? (t.done ? 1 : 0) : Math.min(t.need, (s.stats[t.stat!] ?? 0) - t.base))
+  const claim = (id: string) => {
+    const g = useGame.getState()
+    const t = g.daily.tasks.find((x) => x.id === id)
+    if (!t) return
+    g.addMoney(t.reward)
+    g.setDaily({ ...g.daily, tasks: g.daily.tasks.map((x) => (x.id === id ? { ...x, done: true, reward: 0 } : x)) })
+    g.bump('dailyDone')
+    sfx('coin')
+    toast(`委託完成！+🐟${t.reward}`)
+  }
+  const claimFest = () => {
+    if (!fest || festClaimed) return
+    const g = useGame.getState()
+    const [kind, val] = fest.gift.includes(':') ? fest.gift.split(':') : ['item', fest.gift]
+    if (kind === 'furniture') g.addFurniture(val as FurnitureId)
+    else if (kind === 'money') g.addMoney(Number(val))
+    else g.addItem(val)
+    g.bump(festKey)
+    sfx('sparkle')
+    toast('收到節慶禮物！')
+  }
+  return (
+    <Sheet title="📋 鎮公所佈告欄">
+      {fest && (
+        <div className="festival-card">
+          <b>🎉 {fest.name}</b>
+          <p>{fest.desc}</p>
+          {festClaimed ? <small className="muted">已領取節慶禮物</small> : <button className="btn primary small" onClick={claimFest}>領取節慶禮物</button>}
+        </div>
+      )}
+      <div className="field-label">今日委託・{s.daily.day || todayKey()}</div>
+      <div className="list">
+        {s.daily.tasks.map((t) => {
+          const p = progress(t)
+          const finished = t.reward === 0
+          const ready = !finished && p >= t.need
+          return (
+            <div key={t.id} className={`list-row ${finished ? 'faded' : ''}`}>
+              <span className="item-icon">{finished ? '✅' : ready ? '🎁' : '📌'}</span>
+              <div className="grow">
+                <b>{t.text}</b>
+                <small>{t.kind === 'deliver' ? (t.done ? '已送達' : `用「送禮」交給${NPCS[t.npc!].name}`) : `進度 ${Math.max(0, p)}/${t.need}`}{!finished && `・獎勵 🐟${t.reward}`}</small>
+              </div>
+              {ready && <button className="btn primary small" onClick={() => claim(t.id)}>領取</button>}
+            </div>
+          )
+        })}
+      </div>
+      <p className="muted">委託每天早上更新。</p>
+    </Sheet>
+  )
+}

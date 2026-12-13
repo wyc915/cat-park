@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { MAX_ENERGY, useGame } from '../store/game'
-import { triggerInteract, useUi } from '../store/ui'
+import { triggerInteract, useUi, type SceneId } from '../store/ui'
+import { buildingOf } from '../data/buildings'
+import { useQuestBadge } from './ActivityModals'
 import { PERIOD_LABEL, formatHour, periodOf } from '../systems/time'
 import { Joystick } from './Joystick'
 import { DecorPanel } from './DecorPanel'
 
-const SCENE_NAME = { world: '貓貓小鎮', cafe: '貓咪咖啡廳', store: '喵喵便利商店', home: '我的家', creator: '' }
+const sceneName = (scene: SceneId) => (scene === 'world' ? '貓貓小鎮' : scene === 'creator' ? '' : buildingOf(scene)?.name ?? '')
 
 function useIsTouch() {
   const [touch, setTouch] = useState(() => matchMedia('(pointer: coarse)').matches)
@@ -28,6 +30,8 @@ export function Hud() {
   const modal = useUi((s) => s.modal)
   const decor = useUi((s) => s.decor)
   const touch = useIsTouch()
+  const questBadge = useQuestBadge()
+  const unread = useGame((s) => s.mail.some((m) => !m.read))
   const period = PERIOD_LABEL[periodOf(hour)]
 
   return (
@@ -47,7 +51,7 @@ export function Hud() {
           </div>
         </div>
         <div className="hud-right">
-          <div className="card place">{SCENE_NAME[scene]}</div>
+          <div className="card place">{sceneName(scene)}</div>
           <div className="hud-btns">
             {scene === 'home' && (
               <>
@@ -55,6 +59,8 @@ export function Hud() {
                 <button className={`btn round ${decor ? 'on' : ''}`} onClick={() => useUi.getState().setDecor(!decor)} title="佈置模式">🛠️</button>
               </>
             )}
+            <button className="btn round badge-wrap" onClick={() => useUi.getState().setModal({ kind: 'quests' })} title="生活指南">📋{questBadge && <i className="badge" />}</button>
+            <button className="btn round badge-wrap" onClick={() => useUi.getState().setModal({ kind: 'mailbox' })} title="信箱">✉️{unread && <i className="badge" />}</button>
             <button className="btn round" onClick={() => useUi.getState().setModal({ kind: 'bag' })} title="背包">🎒</button>
             <button className="btn round" onClick={() => useUi.getState().setModal({ kind: 'settings' })} title="設定">⚙️</button>
           </div>

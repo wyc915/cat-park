@@ -1,7 +1,38 @@
 import type { CatLook } from './cat'
 import type { Period } from '../systems/time'
+import type { WearSlot } from './items'
+import type { ShopId } from './shops'
+import type { Pose } from '../cat/CatModel'
 
-export type Personality = 'gentle' | 'lazy' | 'peppy'
+export type Personality = 'gentle' | 'lazy' | 'peppy' | 'cool' | 'smart'
+export type SceneKey =
+  | 'world' | 'cafe' | 'store' | 'home' | 'furniture' | 'boutique' | 'restaurant' | 'bar' | 'supermarket'
+  | 'post' | 'library' | 'salon' | 'townhall' | 'museum'
+
+export interface ScheduleEntry {
+  from: number
+  to: number // 可跨午夜（例如 19 → 3）
+  scene: SceneKey
+  x: number
+  z: number
+  y?: number
+  yaw?: number
+  pose?: Pose
+  waypoints?: [number, number][]
+  note?: string // 對話時提到自己在做什麼
+}
+
+export type NpcAction =
+  | { kind: 'shop'; shop: ShopId; label: string }
+  | { kind: 'job'; job: string; label: string }
+  | { kind: 'sell'; label: string }
+  | { kind: 'furniture'; label: string }
+  | { kind: 'salon'; label: string }
+  | { kind: 'museum'; label: string }
+  | { kind: 'library'; label: string }
+  | { kind: 'post'; label: string }
+  | { kind: 'townhall'; label: string }
+  | { kind: 'expand'; label: string }
 
 export interface NpcDef {
   id: string
@@ -9,24 +40,180 @@ export interface NpcDef {
   title: string
   personality: Personality
   look: CatLook
-  likes: string[] // 喜歡的物品 id
+  wear?: Partial<Record<WearSlot, string>>
+  likes: string[]
+  schedule: ScheduleEntry[]
+  actions?: NpcAction[]
+  hello: string // 第一次見面
 }
+
+const L = (breed: CatLook['breed'], pattern: CatLook['pattern'], color1: string, color2: string, eye: string): CatLook => ({ breed, pattern, color1, color2, eye })
 
 export const NPCS: Record<string, NpcDef> = {
   coco: {
     id: 'coco', name: '可可', title: '咖啡廳老闆', personality: 'gentle',
-    look: { breed: 'fold', pattern: 'solid', color1: '#6f7b8c', color2: '#6f7b8c', eye: '#e0a526' },
-    likes: ['pudding', 'milk'],
+    look: L('fold', 'solid', '#6f7b8c', '#6f7b8c', '#e0a526'), wear: { neck: 'neckBowtie' },
+    likes: ['pudding', 'milk', 'cake'],
+    hello: '你好，我是可可，這間咖啡廳的老闆。歡迎常來坐坐。',
+    schedule: [
+      { from: 7, to: 20, scene: 'cafe', x: -1.5, z: -3.2, y: 0.5 },
+      { from: 20, to: 23, scene: 'bar', x: 2.6, z: 0.9, yaw: -Math.PI / 2, pose: 'sit', note: '下班後來喝一杯' },
+    ],
+    actions: [
+      { kind: 'shop', shop: 'cafe', label: '☕ 點飲料' },
+      { kind: 'job', job: 'barista', label: '💼 打工：咖啡師' },
+    ],
   },
   afei: {
     id: 'afei', name: '阿肥', title: '便利商店店長', personality: 'lazy',
-    look: { breed: 'mix', pattern: 'tabby', color1: '#e8a05a', color2: '#a8582a', eye: '#6cbf5a' },
-    likes: ['can', 'onigiri'],
+    look: L('mix', 'tabby', '#e8a05a', '#a8582a', '#6cbf5a'),
+    likes: ['can', 'onigiri', 'dishGrillFish'],
+    hello: '歡迎光臨……我是阿肥……這裡 24 小時營業，所以我 24 小時都很睏。',
+    schedule: [{ from: 0, to: 24, scene: 'store', x: 3.2, z: -0.4, y: 0.5 }],
+    actions: [
+      { kind: 'shop', shop: 'store', label: '🛒 買東西' },
+      { kind: 'sell', label: '💰 賣東西' },
+      { kind: 'job', job: 'cashier', label: '💼 打工：收銀員' },
+    ],
   },
   xiaoxue: {
     id: 'xiaoxue', name: '小雪', title: '愛散步的鄰居', personality: 'peppy',
-    look: { breed: 'longhair', pattern: 'pointed', color1: '#f3e6cc', color2: '#6b4a3a', eye: '#58a6e0' },
-    likes: ['biscuit', 'latte'],
+    look: L('longhair', 'pointed', '#f3e6cc', '#6b4a3a', '#58a6e0'), wear: { hat: 'hatBow' },
+    likes: ['biscuit', 'latte', 'bugSwallow'],
+    hello: '嗨嗨！你是新搬來的嗎？我是小雪！這個小鎮的每個角落我都跑過喔！',
+    schedule: [
+      { from: 5, to: 9, scene: 'world', x: 3, z: 3, waypoints: [[3, 3], [3, -3], [-3, -3], [-3, 3]], note: '晨跑中' },
+      { from: 9, to: 16.5, scene: 'world', x: 14, z: 18, waypoints: [[14, 18], [18, 15], [22, 18], [19, 23], [13, 22]], note: '追蝴蝶中' },
+      { from: 16.5, to: 19, scene: 'world', x: 0, z: 5.6, yaw: 0, pose: 'sit', note: '在長椅看夕陽' },
+      { from: 19, to: 5, scene: 'world', x: 16, z: 15.5, yaw: 0, pose: 'sit', note: '在公園看星星' },
+    ],
+  },
+  mumu: {
+    id: 'mumu', name: '木木', title: '家具店老闆', personality: 'smart',
+    look: L('mix', 'solid', '#8a5a3c', '#8a5a3c', '#e0a526'), wear: { face: 'faceGlasses' },
+    likes: ['latte', 'cheese'],
+    hello: '我是木木。每件家具我都親手挑過，好的家具會讓貓咪睡得更香。',
+    schedule: [
+      { from: 9, to: 19, scene: 'furniture', x: 3, z: -2.8, y: 0.5 },
+      { from: 19, to: 22, scene: 'library', x: 2.5, z: 1, yaw: -Math.PI / 2, pose: 'sit', note: '在讀家具設計的書' },
+    ],
+    actions: [
+      { kind: 'furniture', label: '🛋️ 看家具' },
+      { kind: 'expand', label: '🏠 房屋擴建' },
+    ],
+  },
+  nini: {
+    id: 'nini', name: '妮妮', title: '服飾店店長', personality: 'peppy',
+    look: L('fold', 'calico', '#e8a05a', '#2e2a2b', '#6cbf5a'), wear: { hat: 'hatBeret', neck: 'neckBandana' },
+    likes: ['cake', 'fruit', 'hatCrown'],
+    hello: '哇～你的毛色好好看！我是妮妮！要不要試試看新的帽子？',
+    schedule: [
+      { from: 10, to: 20, scene: 'boutique', x: 0, z: -2.6, y: 0.5 },
+      { from: 20, to: 24, scene: 'bar', x: -2.4, z: 2.2, yaw: Math.PI / 2, pose: 'sit', note: '來酒吧聽音樂' },
+    ],
+    actions: [{ kind: 'shop', shop: 'boutique', label: '👗 看衣服' }],
+  },
+  yoruko: {
+    id: 'yoruko', name: '夜子', title: '酒吧老闆', personality: 'cool',
+    look: L('mix', 'solid', '#2e2a2b', '#2e2a2b', '#e0a526'), wear: { neck: 'neckBell' },
+    likes: ['milkCocktail', 'fishGlow', 'bugMoth'],
+    hello: '……夜子。這裡晚上七點開門。安靜的貓，我都歡迎。',
+    schedule: [
+      { from: 19, to: 3, scene: 'bar', x: 0, z: -2.6, y: 0.5 },
+      { from: 10, to: 16, scene: 'world', x: 15, z: 25.5, yaw: 0, pose: 'sleep', note: '在公園樹下睡午覺' },
+    ],
+    actions: [
+      { kind: 'shop', shop: 'bar', label: '🍸 點一杯' },
+      { kind: 'job', job: 'bartender', label: '💼 打工：調酒師' },
+    ],
+  },
+  daifuku: {
+    id: 'daifuku', name: '大福', title: '食堂主廚', personality: 'lazy',
+    look: L('munchkin', 'tuxedo', '#2e2a2b', '#f5f1ea', '#c46d2c'),
+    likes: ['salmon', 'chicken', 'dishSalmonRice'],
+    hello: '大福食堂……吃飽了才有力氣睡覺。我是主廚大福。',
+    schedule: [{ from: 11, to: 21, scene: 'restaurant', x: -2.5, z: -3.0, y: 0.5 }],
+    actions: [
+      { kind: 'shop', shop: 'restaurant', label: '🍽️ 點餐' },
+      { kind: 'job', job: 'chef', label: '💼 打工：廚師' },
+    ],
+  },
+  mimi: {
+    id: 'mimi', name: '米米', title: '超市店員', personality: 'peppy',
+    look: L('munchkin', 'solid', '#f5f1ea', '#f5f1ea', '#58a6e0'),
+    likes: ['fruit', 'pudding'],
+    hello: '歡迎來到貓貓超市！食材都超新鮮！買回家可以自己做菜喔！',
+    schedule: [{ from: 8, to: 22, scene: 'supermarket', x: 3.2, z: -0.4, y: 0.5 }],
+    actions: [{ kind: 'shop', shop: 'supermarket', label: '🛒 買食材' }],
+  },
+  feifei: {
+    id: 'feifei', name: '飛飛', title: '郵差', personality: 'gentle',
+    look: L('mix', 'tabby', '#9aa0a8', '#5b5f66', '#6cbf5a'), wear: { hat: 'hatBeanie' },
+    likes: ['letter', 'onigiri'],
+    hello: '我是郵差飛飛！寫信給朋友，我一定幫你送到。',
+    schedule: [
+      { from: 8, to: 17, scene: 'post', x: 0, z: -2.6, y: 0.5 },
+      { from: 17, to: 19, scene: 'world', x: -4, z: 12.5, waypoints: [[-4, 12.5], [13, 12.5], [13, -2], [-4, -2]], note: '送完最後一批信' },
+    ],
+    actions: [
+      { kind: 'post', label: '✉️ 寄信' },
+      { kind: 'shop', shop: 'post', label: '🛒 買信紙' },
+    ],
+  },
+  amo: {
+    id: 'amo', name: '阿墨', title: '圖書館管理員', personality: 'smart',
+    look: L('longhair', 'solid', '#5b3a2e', '#5b3a2e', '#a3b86c'), wear: { face: 'faceGlasses' },
+    likes: ['latte', 'letter'],
+    hello: '噓——這裡是圖書館。我是阿墨。書裡有很多料理和家具的秘密。',
+    schedule: [{ from: 9, to: 20, scene: 'library', x: -2.5, z: -2.8, y: 0.5 }],
+    actions: [{ kind: 'library', label: '📚 借書來讀' }],
+  },
+  jianjian: {
+    id: 'jianjian', name: '剪剪', title: '美容沙龍設計師', personality: 'cool',
+    look: L('longhair', 'tuxedo', '#6f7b8c', '#f5f1ea', '#58a6e0'), wear: { face: 'faceSunglasses' },
+    likes: ['hatCrown', 'cake'],
+    hello: '剪剪。想換個造型？毛色、花色、眼睛，交給我。',
+    schedule: [{ from: 10, to: 19, scene: 'salon', x: 0, z: -2.6, y: 0.5 }],
+    actions: [{ kind: 'salon', label: '✂️ 換造型' }],
+  },
+  laoye: {
+    id: 'laoye', name: '老爺', title: '鎮長', personality: 'smart',
+    look: L('longhair', 'solid', '#f5f1ea', '#f5f1ea', '#c46d2c'), wear: { hat: 'hatCrown' },
+    likes: ['dishFishStew', 'fishKoi', 'pudding'],
+    hello: '呵呵，歡迎來到貓貓小鎮。我是鎮長老爺。佈告欄每天都有委託，有空來幫幫大家吧。',
+    schedule: [
+      { from: 8, to: 20, scene: 'townhall', x: 0, z: -2.6, y: 0.5 },
+      { from: 6, to: 8, scene: 'world', x: 1.5, z: 25, yaw: 0, note: '在鎮公所前做早操' },
+    ],
+    actions: [{ kind: 'townhall', label: '📋 每日委託' }],
+  },
+  boshi: {
+    id: 'boshi', name: '博士', title: '博物館館長', personality: 'smart',
+    look: L('fold', 'tabby', '#9aa0a8', '#5b5f66', '#e0a526'), wear: { face: 'faceGlasses', neck: 'neckBowtie' },
+    likes: ['bugSwallow', 'fishTrout'],
+    hello: '喔喔！新居民！我是博士。如果你抓到魚或昆蟲，請一定要捐給博物館！',
+    schedule: [{ from: 9, to: 18, scene: 'museum', x: 0, z: -2.6, y: 0.5 }],
+    actions: [{ kind: 'museum', label: '🏛️ 捐贈' }],
+  },
+  panghu: {
+    id: 'panghu', name: '胖虎', title: '愛睡覺的鄰居', personality: 'lazy',
+    look: L('mix', 'tabby', '#9aa0a8', '#4a4e55', '#e0a526'),
+    likes: ['can', 'dishCurry'],
+    hello: '……嗯？喔，新來的啊。我是胖虎。噴水池旁邊最好睡了。',
+    schedule: [
+      { from: 6, to: 18, scene: 'world', x: -2.4, z: 1.6, yaw: 0.5, pose: 'sleep', note: '在噴水池邊睡覺' },
+      { from: 18, to: 22, scene: 'restaurant', x: 2.6, z: 0.9, yaw: -Math.PI / 2, pose: 'sit', note: '在食堂吃晚餐' },
+    ],
+  },
+  doudou: {
+    id: 'doudou', name: '豆豆', title: '好奇的小貓', personality: 'peppy',
+    look: L('munchkin', 'calico', '#e8a05a', '#5b3a2e', '#e0a526'), wear: { neck: 'neckBell' },
+    likes: ['pudding', 'biscuit', 'bugLadybug'],
+    hello: '哇！你好大隻！我是豆豆！我以後也要像你一樣厲害！',
+    schedule: [
+      { from: 8, to: 12, scene: 'world', x: -10, z: 2, waypoints: [[-10, 2], [-14, -1], [-18, 2], [-14, 4]], note: '在探險' },
+      { from: 12, to: 18, scene: 'world', x: 10, z: 18, waypoints: [[10, 18], [12, 24], [8, 26], [6, 20]], note: '在公園玩' },
+    ],
   },
 }
 
@@ -34,34 +221,49 @@ type Lines = Record<Period, string[]>
 
 const LINES: Record<Personality, Lines> = {
   gentle: {
-    dawn: ['早安，{name}。這麼早就起床啦？剛烘好的豆子香味最棒了。', '清晨的光從窗戶灑進來，是我最喜歡的時刻。'],
-    day: ['今天想喝點什麼呢？慢慢挑，不急喔。', '店裡最近很忙，如果你願意來幫忙，我會很感激的。', '咖啡的祕訣啊……是心情。心情好，拉花就漂亮。'],
-    dusk: ['夕陽好美呢。今天辛苦了，{name}。', '傍晚的咖啡要淡一點，晚上才睡得好。'],
-    night: ['夜深了……我在整理吧台，明天見喔。', '晚上別喝咖啡，喝杯熱牛奶吧。'],
+    dawn: ['早安，{name}。這麼早就起床啦？', '清晨的光從窗戶灑進來，是我最喜歡的時刻。'],
+    day: ['今天過得好嗎？慢慢來，不急喔。', '如果你願意來幫忙，我會很感激的。', '心情好，什麼事都會順利的。'],
+    dusk: ['夕陽好美呢。今天辛苦了，{name}。', '傍晚的風好舒服。'],
+    night: ['夜深了……早點休息喔。', '晚上別喝咖啡，喝杯熱牛奶吧。'],
   },
   lazy: {
-    dawn: ['呼啊……好睏……顧大夜班好累喵……', '早……要買早餐嗎？飯糰剛補貨……呼……'],
-    day: ['歡迎光臨～（打哈欠）', '罐罐是全世界最偉大的發明，你同意吧？', '我最大的夢想，就是在冷藏櫃旁邊睡一整天。'],
-    dusk: ['傍晚了，等一下要補便當……好麻煩喵。', '你知道嗎，晚上的微波爐特別溫暖。'],
-    night: ['半夜還醒著的貓，都是好貓。', '24 小時營業……代表我 24 小時都想睡。'],
+    dawn: ['呼啊……好睏……', '早……你也睡不著嗎……'],
+    day: ['（打哈欠）你好啊～', '罐罐是全世界最偉大的發明，你同意吧？', '我最大的夢想，就是睡一整天。'],
+    dusk: ['傍晚了……晚餐吃什麼好呢……', '你知道嗎，晚上的微波爐特別溫暖。'],
+    night: ['半夜還醒著的貓，都是好貓。', '……zzz……啊，我沒睡著。'],
   },
   peppy: {
-    dawn: ['早安早安！晨跑三圈了！{name} 要一起嗎？', '清晨的露水踩起來涼涼的，超舒服！'],
-    day: ['今天天氣超好！我要去追蝴蝶！', '{name}！你知道公園的噴水池會發光嗎？晚上去看！', '咖啡廳的可可姊姊人超好的，你去過了嗎？'],
+    dawn: ['早安早安！{name} 要一起晨跑嗎？', '清晨的露水踩起來涼涼的，超舒服！'],
+    day: ['今天天氣超好！', '{name}！你知道公園晚上有螢火蟲嗎？', '我今天也超有精神的！'],
     dusk: ['夕陽把我的毛染成橘色了耶！好看嗎？', '傍晚散步最舒服了～'],
     night: ['星星好多！我在數有幾顆……1、2、3……', '晚上的路燈好像月亮的小孩喔！'],
+  },
+  cool: {
+    dawn: ['……這麼早。', '清晨的空氣，還不錯。'],
+    day: ['……嗯。', '別太吵，我在想事情。', '風格這種東西，是裝不出來的。'],
+    dusk: ['夕陽……很適合發呆。', '要回去了嗎。路上小心。'],
+    night: ['夜晚才是我的時間。', '月亮很圓。……你也這麼覺得吧。'],
+  },
+  smart: {
+    dawn: ['早起的貓有魚吃——這是有研究根據的。', '清晨適合思考。'],
+    day: ['你知道嗎？貓一天平均睡 14 小時。', '學無止境，{name}。', '我最近在研究一個很有趣的題目。'],
+    dusk: ['傍晚的光線角度，最適合觀察影子。', '今天學到了什麼呢？'],
+    night: ['夜晚的星空是最大的圖書館。', '該休息了，大腦也需要睡眠。'],
   },
 }
 
 const FRIEND_LINES: Record<Personality, string[]> = {
-  gentle: ['{name}，有你在這個小鎮真好。', '下次休息日，要不要來店裡，我請你喝特調？'],
+  gentle: ['{name}，有你在這個小鎮真好。', '下次有空，我請你喝特調。'],
   lazy: ['你是少數不會吵我睡覺的貓……我喜歡你。', '給你看我的祕密午睡地點……算了，好麻煩。'],
   peppy: ['我們是最好的朋友對吧？對吧！', '{name}～下次一起去探險！'],
+  cool: ['……你，還不錯。', '有事的話，可以來找我。'],
+  smart: ['和你聊天總是很有收穫。', '{name}，你是我觀察過最有趣的貓。'],
 }
 
-export function pickLine(npc: NpcDef, period: Period, friendship: number, playerName: string) {
+export function pickLine(npc: NpcDef, period: Period, friendship: number, playerName: string, note?: string) {
   const pool = [...LINES[npc.personality][period]]
   if (friendship >= 20) pool.push(...FRIEND_LINES[npc.personality])
+  if (note) pool.push(`我現在${note}。`)
   const line = pool[Math.floor(Math.random() * pool.length)]
   return line.replaceAll('{name}', playerName)
 }
@@ -69,4 +271,21 @@ export function pickLine(npc: NpcDef, period: Period, friendship: number, player
 export function friendshipHearts(f: number) {
   const n = Math.min(5, Math.floor(f / 10))
   return '♥'.repeat(n) + '♡'.repeat(5 - n)
+}
+
+export function inRange(h: number, from: number, to: number) {
+  return from <= to ? h >= from && h < to : h >= from || h < to
+}
+
+export function activeEntry(npc: NpcDef, hour: number) {
+  return npc.schedule.find((e) => inRange(hour, e.from, e.to)) ?? null
+}
+
+export function npcsIn(scene: SceneKey, hour: number) {
+  const out: { npc: NpcDef; entry: ScheduleEntry }[] = []
+  for (const npc of Object.values(NPCS)) {
+    const e = activeEntry(npc, hour)
+    if (e && e.scene === scene) out.push({ npc, entry: e })
+  }
+  return out
 }

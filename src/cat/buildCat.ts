@@ -10,6 +10,9 @@ export interface CatRig {
   head: THREE.Object3D
   legs: THREE.Object3D[] // FL FR BL BR
   tail: THREE.Object3D
+  eyes: THREE.Object3D[]
+  anchors: { hat: THREE.Object3D; face: THREE.Object3D; neck: THREE.Object3D }
+  legH: number
   dispose: () => void
 }
 
@@ -195,21 +198,34 @@ export function buildCat(look: CatLook): CatRig {
     }
   }
 
-  // 眼睛
+  // 眼睛（每隻眼睛一個 group，方便眨眼）
+  const eyes: THREE.Object3D[] = []
   for (const sx of [-1, 1]) {
-    const ex = sx * 0.115 * hs
-    const ey = headY + 0.03 * hs
-    const ez = headZ + 0.245 * hs
-    const eye = solid(sphere(0.062 * hs, 16, 12), look.eye, new THREE.Vector3(ex, ey, ez), headHolder, neck)
+    const center = new THREE.Vector3(sx * 0.115 * hs, headY + 0.03 * hs, headZ + 0.245 * hs)
+    const eg = new THREE.Group()
+    eg.position.copy(center).sub(neck)
+    headHolder.add(eg)
+    eyes.push(eg)
+    const zero = new THREE.Vector3()
+    const eye = solid(sphere(0.062 * hs, 16, 12), look.eye, zero, eg, zero)
     eye.scale.set(1, 1.15, 0.6)
-    const pupil = solid(sphere(0.042 * hs, 12, 10), '#1d1716', new THREE.Vector3(ex, ey, ez + 0.03 * hs), headHolder, neck)
+    const pupil = solid(sphere(0.042 * hs, 12, 10), '#1d1716', new THREE.Vector3(0, 0, 0.03 * hs), eg, zero)
     pupil.scale.set(0.75, 1.2, 0.5)
     const hl = new THREE.Mesh(sphere(0.016 * hs, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' }))
     mats.push(hl.material as THREE.Material)
     geoms.push(hl.geometry)
-    hl.position.set(ex + 0.018 * hs, ey + 0.028 * hs, ez + 0.05 * hs).sub(neck)
-    headHolder.add(hl)
+    hl.position.set(0.018 * hs, 0.028 * hs, 0.05 * hs)
+    eg.add(hl)
   }
+  // 配件掛點
+  const hatAnchor = new THREE.Group()
+  hatAnchor.position.set(0, headY + 0.25 * hs, headZ - 0.02).sub(neck)
+  hatAnchor.scale.setScalar(hs)
+  headHolder.add(hatAnchor)
+  const faceAnchor = new THREE.Group()
+  faceAnchor.position.set(0, headY + 0.03 * hs, headZ + 0.27 * hs).sub(neck)
+  faceAnchor.scale.setScalar(hs)
+  headHolder.add(faceAnchor)
   // 鼻子
   const nose = solid(sphere(0.026 * hs, 10, 8), '#e57a8a', new THREE.Vector3(0, headY - 0.055 * hs, headZ + 0.29 * hs), headHolder, neck)
   nose.scale.set(1.3, 0.8, 0.8)
@@ -246,12 +262,20 @@ export function buildCat(look: CatLook): CatRig {
   tipG.translate(0, tb.y + 0.5, tb.z - 0.12)
   part(tipG, 'tail', tb, tail, tb)
 
+  const neckAnchor = new THREE.Group()
+  neckAnchor.position.set(0, bodyY + 0.1, 0.17 * breed.bodyScale).sub(bodyPivot)
+  neckAnchor.scale.setScalar(breed.bodyScale)
+  body.add(neckAnchor)
+
   return {
     root,
     body,
     head: headHolder,
     legs,
     tail,
+    eyes,
+    anchors: { hat: hatAnchor, face: faceAnchor, neck: neckAnchor },
+    legH,
     dispose: () => {
       geoms.forEach((g) => g.dispose())
       mats.forEach((m) => m.dispose())

@@ -3,10 +3,10 @@ import { persist, createJSONStorage, type StateStorage } from 'zustand/middlewar
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval'
 import type { CatLook } from '../data/cat'
 import type { FurnitureId } from '../data/furniture'
-import { ITEMS } from '../data/items'
+import { ITEMS, type WearSlot } from '../data/items'
 import { todayKey } from '../systems/time'
 
-export const SAVE_VERSION = 1
+export const SAVE_VERSION = 2
 export const MAX_ENERGY = 100
 const ENERGY_REGEN_PER_HOUR = 10
 
@@ -18,8 +18,37 @@ export interface Placed {
   rot: 0 | 1 | 2 | 3
 }
 
+export interface JobRecord {
+  shifts: number
+  best: number
+  earned: number
+}
+
+export interface Mail {
+  id: string
+  from: string // npc id 或 'system'
+  title: string
+  text: string
+  gift?: string
+  read: boolean
+  day: string
+}
+
+export interface DailyTask {
+  id: string
+  kind: 'deliver' | 'fish' | 'bug' | 'job' | 'talk'
+  text: string
+  target?: string // 物品 id 或 npc id
+  npc?: string
+  need: number
+  base: number // 接任務時的統計值
+  stat?: string
+  reward: number
+  done: boolean
+}
+
 export interface SaveData {
-  profile: { name: string; look: CatLook; createdAt: number } | null
+  profile: { name: string; look: CatLook; createdAt: number; wear: Partial<Record<WearSlot, string>> } | null
   money: number
   energy: number
   energyTs: number
@@ -28,16 +57,26 @@ export interface SaveData {
   placed: Placed[]
   wallpaper: string
   floor: string
+  homeLevel: number
   friendship: Record<string, number>
   talkedDay: Record<string, string>
   giftDay: Record<string, string>
-  barista: { shifts: number; best: number; earned: number }
+  jobs: Record<string, JobRecord>
   sleptDay: string
+  stats: Record<string, number>
+  quests: Record<string, 'done' | 'claimed'>
+  museum: string[]
+  mail: Mail[]
+  mailDay: string
+  daily: { day: string; tasks: DailyTask[] }
+  readBooks: string[]
+  settings: { bgm: number; sfx: number }
 }
 
 interface GameState extends SaveData {
   hydrated: boolean
   createCat: (name: string, look: CatLook) => void
+  setLook: (look: CatLook) => void
   addMoney: (n: number) => void
   spend: (n: number) => boolean
   useEnergy: (n: number) => boolean
@@ -46,16 +85,31 @@ interface GameState extends SaveData {
   addItem: (id: string, n?: number) => void
   removeItem: (id: string, n?: number) => boolean
   eat: (id: string) => boolean
+  sellItem: (id: string, n?: number) => number
+  equip: (slot: WearSlot, id: string | null) => void
   buyFurniture: (id: FurnitureId, price: number) => boolean
+  addFurniture: (id: FurnitureId) => void
   placeFurniture: (p: Placed) => void
   updatePlaced: (uid: string, patch: Partial<Placed>) => void
   storePlaced: (uid: string) => void
   setWallpaper: (hex: string) => void
   setFloor: (hex: string) => void
+  setHomeLevel: (lv: number) => void
   talkTo: (npcId: string) => boolean
   giftTo: (npcId: string, itemId: string, liked: boolean) => 'ok' | 'already' | 'none'
-  finishBaristaShift: (earned: number) => void
+  addFriendship: (npcId: string, n: number) => void
+  finishJob: (jobId: string, earned: number) => void
   sleep: () => boolean
+  bump: (stat: string, n?: number) => void
+  setQuest: (id: string, s: 'done' | 'claimed') => void
+  donate: (id: string) => boolean
+  addMail: (m: Omit<Mail, 'id' | 'read'>) => void
+  readMail: (id: string) => void
+  takeMailGift: (id: string) => void
+  setMailDay: (d: string) => void
+  setDaily: (d: SaveData['daily']) => void
+  markBook: (id: string) => void
+  setSettings: (s: Partial<SaveData['settings']>) => void
   exportSave: () => string
   importSave: (code: string) => boolean
   resetAll: () => void
@@ -76,11 +130,20 @@ function initialData(): SaveData {
     ],
     wallpaper: '#f4e6cf',
     floor: '#c99a6b',
+    homeLevel: 0,
     friendship: {},
     talkedDay: {},
     giftDay: {},
-    barista: { shifts: 0, best: 0, earned: 0 },
+    jobs: {},
     sleptDay: '',
+    stats: {},
+    quests: {},
+    museum: [],
+    mail: [],
+    mailDay: '',
+    daily: { day: '', tasks: [] },
+    readBooks: [],
+    settings: { bgm: 0.5, sfx: 0.7 },
   }
 }
 
@@ -106,7 +169,8 @@ export const useGame = create<GameState>()(
       ...initialData(),
       hydrated: false,
 
-      createCat: (name, look) => set({ ...initialData(), profile: { name, look, createdAt: Date.now() } }),
+      createCat: (name, look) => set({ ...initialData(), profile: { name, look, createdAt: Date.now(), wear: {} } }),
+      setLook: (look) => set((s) => (s.profile ? { profile: { ...s.profile, look } } : {})),
 
       addMoney: (n) => set((s) => ({ money: s.money + n })),
       spend: (n) => {
@@ -125,12 +189,15 @@ export const useGame = create<GameState>()(
       tickEnergy: () => {
         const s = get()
         const now = Date.now()
+        if (s.energy >= MAX_ENERGY) {
+          if (now - s.energyTs > 60_000) set({ energyTs: now })
+          return
+        }
         const gained = ((now - s.energyTs) / 3_600_000) * ENERGY_REGEN_PER_HOUR
         if (gained >= 1) {
           const whole = Math.floor(gained)
           set({ energy: Math.min(MAX_ENERGY, s.energy + whole), energyTs: s.energyTs + (whole / ENERGY_REGEN_PER_HOUR) * 3_600_000 })
         }
-        if (s.energy >= MAX_ENERGY) set({ energyTs: now })
       },
 
       addItem: (id, n = 1) => set((s) => ({ inventory: { ...s.inventory, [id]: (s.inventory[id] ?? 0) + n } })),
@@ -145,19 +212,40 @@ export const useGame = create<GameState>()(
       eat: (id) => {
         if (!get().removeItem(id)) return false
         get().restoreEnergy(ITEMS[id]?.energy ?? 0)
+        get().bump('eaten')
         return true
+      },
+      sellItem: (id, n = 1) => {
+        const price = ITEMS[id]?.sell ?? 0
+        if (!get().removeItem(id, n)) return 0
+        set((s) => ({ money: s.money + price * n }))
+        get().bump('sold', n)
+        return price * n
+      },
+      equip: (slot, id) => {
+        if (id) get().bump('equipped')
+        set((s) => {
+          if (!s.profile) return {}
+          const wear = { ...s.profile.wear }
+          if (id) wear[slot] = id
+          else delete wear[slot]
+          return { profile: { ...s.profile, wear } }
+        })
       },
 
       buyFurniture: (id, price) => {
         if (!get().spend(price)) return false
-        set((s) => ({ storage: { ...s.storage, [id]: (s.storage[id] ?? 0) + 1 } }))
+        get().addFurniture(id)
+        get().bump('furnitureBought')
         return true
       },
+      addFurniture: (id) => set((s) => ({ storage: { ...s.storage, [id]: (s.storage[id] ?? 0) + 1 } })),
       placeFurniture: (p) => {
         const have = get().storage[p.type] ?? 0
         if (have <= 0) return
         const storage = { ...get().storage, [p.type]: have - 1 }
         set((s) => ({ storage, placed: [...s.placed, p] }))
+        get().bump('furniturePlaced')
       },
       updatePlaced: (uid, patch) => set((s) => ({ placed: s.placed.map((p) => (p.uid === uid ? { ...p, ...patch } : p)) })),
       storePlaced: (uid) => {
@@ -170,32 +258,39 @@ export const useGame = create<GameState>()(
       },
       setWallpaper: (hex) => set({ wallpaper: hex }),
       setFloor: (hex) => set({ floor: hex }),
+      setHomeLevel: (homeLevel) => set({ homeLevel }),
 
       talkTo: (npcId) => {
         const today = todayKey()
         if (get().talkedDay[npcId] === today) return false
-        set((s) => ({
-          talkedDay: { ...s.talkedDay, [npcId]: today },
-          friendship: { ...s.friendship, [npcId]: (s.friendship[npcId] ?? 0) + 2 },
-        }))
+        set((s) => ({ talkedDay: { ...s.talkedDay, [npcId]: today } }))
+        get().addFriendship(npcId, 2)
+        get().bump('talked')
         return true
       },
       giftTo: (npcId, itemId, liked) => {
         const today = todayKey()
         if (get().giftDay[npcId] === today) return 'already'
         if (!get().removeItem(itemId)) return 'none'
-        set((s) => ({
-          giftDay: { ...s.giftDay, [npcId]: today },
-          friendship: { ...s.friendship, [npcId]: (s.friendship[npcId] ?? 0) + (liked ? 8 : 4) },
-        }))
+        set((s) => ({ giftDay: { ...s.giftDay, [npcId]: today } }))
+        get().addFriendship(npcId, liked ? 8 : 4)
+        get().bump('gifts')
+        get().bump(`gift:${npcId}:${itemId}`)
         return 'ok'
       },
+      addFriendship: (npcId, n) => set((s) => ({ friendship: { ...s.friendship, [npcId]: (s.friendship[npcId] ?? 0) + n } })),
 
-      finishBaristaShift: (earned) =>
-        set((s) => ({
-          money: s.money + earned,
-          barista: { shifts: s.barista.shifts + 1, best: Math.max(s.barista.best, earned), earned: s.barista.earned + earned },
-        })),
+      finishJob: (jobId, earned) => {
+        set((s) => {
+          const r = s.jobs[jobId] ?? { shifts: 0, best: 0, earned: 0 }
+          return {
+            money: s.money + earned,
+            jobs: { ...s.jobs, [jobId]: { shifts: r.shifts + 1, best: Math.max(r.best, earned), earned: r.earned + earned } },
+          }
+        })
+        get().bump('shifts')
+        get().bump(`job:${jobId}`)
+      },
 
       sleep: () => {
         const today = todayKey()
@@ -204,9 +299,34 @@ export const useGame = create<GameState>()(
         return true
       },
 
+      bump: (stat, n = 1) => set((s) => ({ stats: { ...s.stats, [stat]: (s.stats[stat] ?? 0) + n } })),
+      setQuest: (id, st) => set((s) => ({ quests: { ...s.quests, [id]: st } })),
+      donate: (id) => {
+        if (get().museum.includes(id)) return false
+        if (!get().removeItem(id)) return false
+        set((s) => ({ museum: [...s.museum, id] }))
+        get().bump('donated')
+        return true
+      },
+      addMail: (m) => set((s) => ({ mail: [{ ...m, id: newUid(), read: false }, ...s.mail].slice(0, 40) })),
+      readMail: (id) => set((s) => ({ mail: s.mail.map((m) => (m.id === id ? { ...m, read: true } : m)) })),
+      takeMailGift: (id) => {
+        const m = get().mail.find((q) => q.id === id)
+        if (!m?.gift) return
+        get().addItem(m.gift)
+        set((s) => ({ mail: s.mail.map((q) => (q.id === id ? { ...q, gift: undefined } : q)) }))
+      },
+      setMailDay: (mailDay) => set({ mailDay }),
+      setDaily: (daily) => set({ daily }),
+      markBook: (id) => set((s) => (s.readBooks.includes(id) ? {} : { readBooks: [...s.readBooks, id] })),
+      setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
+
       exportSave: () => {
         const payload = JSON.stringify({ v: SAVE_VERSION, data: pickData(get()) })
-        return btoa(String.fromCharCode(...new TextEncoder().encode(payload)))
+        const bytes = new TextEncoder().encode(payload)
+        let bin = ''
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+        return btoa(bin)
       },
       importSave: (code) => {
         try {
@@ -236,8 +356,14 @@ export const useGame = create<GameState>()(
 )
 
 /** 存檔版本升級：之後改存檔結構時在這裡補轉換 */
-function migrate(data: Partial<SaveData>, _from: number): Partial<SaveData> {
-  return { ...initialData(), ...data }
+function migrate(data: Partial<SaveData> & { barista?: JobRecord }, from: number): Partial<SaveData> {
+  const out: Partial<SaveData> = { ...initialData(), ...data }
+  if (from < 2) {
+    if (data.barista) out.jobs = { barista: data.barista }
+    if (out.profile && !out.profile.wear) out.profile = { ...out.profile, wear: {} }
+    delete (out as { barista?: unknown }).barista
+  }
+  return out
 }
 
 /** 請瀏覽器把資料標成「不要自動清除」（iOS 加入主畫面後也較不會被清） */

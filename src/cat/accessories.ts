@@ -1,0 +1,81 @@
+import * as THREE from 'three'
+import { toonMat } from '../scenes/common/materials'
+
+/** 產生配件模型；回傳的物件放在對應掛點（帽子：頭頂、臉：眼睛前、頸：胸前） */
+export function buildAccessory(id: string): { obj: THREE.Object3D; dispose: () => void } {
+  const g = new THREE.Group()
+  const geoms: THREE.BufferGeometry[] = []
+  const mats: THREE.Material[] = []
+  const add = (geom: THREE.BufferGeometry, color: string, pos: [number, number, number], rot: [number, number, number] = [0, 0, 0], scale: [number, number, number] = [1, 1, 1]) => {
+    const m = toonMat(color)
+    geoms.push(geom)
+    mats.push(m)
+    const mesh = new THREE.Mesh(geom, m)
+    mesh.position.set(...pos)
+    mesh.rotation.set(...rot)
+    mesh.scale.set(...scale)
+    mesh.castShadow = true
+    g.add(mesh)
+    return mesh
+  }
+
+  switch (id) {
+    case 'hatStraw':
+      add(new THREE.CylinderGeometry(0.34, 0.34, 0.025, 28), '#e9c97a', [0, 0.02, 0])
+      add(new THREE.CylinderGeometry(0.15, 0.17, 0.13, 20), '#e9c97a', [0, 0.09, 0])
+      add(new THREE.CylinderGeometry(0.172, 0.172, 0.035, 20), '#d9534f', [0, 0.05, 0])
+      g.rotation.x = -0.15
+      break
+    case 'hatBeanie':
+      add(new THREE.SphereGeometry(0.24, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), '#6b9bd1', [0, -0.03, 0], [0, 0, 0], [1, 0.75, 1])
+      add(new THREE.TorusGeometry(0.235, 0.035, 8, 24), '#4a78ad', [0, -0.03, 0], [Math.PI / 2, 0, 0])
+      add(new THREE.SphereGeometry(0.06, 10, 8), '#ffffff', [0, 0.17, 0])
+      break
+    case 'hatBow':
+      add(new THREE.ConeGeometry(0.07, 0.13, 10), '#f07ca0', [0.23, 0, 0.02], [0, 0, Math.PI / 2])
+      add(new THREE.ConeGeometry(0.07, 0.13, 10), '#f07ca0', [0.37, 0, 0.02], [0, 0, -Math.PI / 2])
+      add(new THREE.SphereGeometry(0.04, 10, 8), '#d95c84', [0.3, 0, 0.02])
+      g.rotation.z = -0.3
+      break
+    case 'hatCrown': {
+      add(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 16, 1, true), '#f2c33a', [0, 0.04, 0])
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2
+        add(new THREE.ConeGeometry(0.03, 0.08, 6), '#f2c33a', [Math.sin(a) * 0.12, 0.11, Math.cos(a) * 0.12])
+      }
+      add(new THREE.SphereGeometry(0.025, 8, 6), '#e0475b', [0, 0.05, 0.13])
+      break
+    }
+    case 'hatBeret':
+      add(new THREE.SphereGeometry(0.22, 20, 10), '#b04a5a', [0.04, 0.02, -0.02], [0, 0, -0.25], [1.1, 0.35, 1])
+      add(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 6), '#b04a5a', [0.06, 0.1, -0.02])
+      break
+    case 'hatSanta':
+      add(new THREE.ConeGeometry(0.2, 0.36, 18), '#d6383f', [0, 0.16, -0.03], [-0.35, 0, 0])
+      add(new THREE.TorusGeometry(0.2, 0.045, 8, 24), '#ffffff', [0, 0.0, 0], [Math.PI / 2, 0, 0])
+      add(new THREE.SphereGeometry(0.055, 10, 8), '#ffffff', [0, 0.3, -0.17])
+      break
+    case 'neckBell':
+      add(new THREE.TorusGeometry(0.17, 0.022, 8, 28), '#d6383f', [0, 0, -0.08], [Math.PI / 2 - 0.25, 0, 0])
+      add(new THREE.SphereGeometry(0.045, 12, 10), '#f2c33a', [0, -0.05, 0.08])
+      break
+    case 'neckBandana':
+      add(new THREE.TorusGeometry(0.17, 0.025, 8, 28), '#3b7dc4', [0, 0, -0.08], [Math.PI / 2 - 0.25, 0, 0])
+      add(new THREE.ConeGeometry(0.13, 0.18, 3), '#3b7dc4', [0, -0.09, 0.07], [0.35, 0, Math.PI], [1, 1, 0.3])
+      break
+    case 'neckBowtie':
+      add(new THREE.ConeGeometry(0.06, 0.1, 8), '#2e2a2b', [-0.055, -0.02, 0.07], [0, 0, -Math.PI / 2])
+      add(new THREE.ConeGeometry(0.06, 0.1, 8), '#2e2a2b', [0.055, -0.02, 0.07], [0, 0, Math.PI / 2])
+      add(new THREE.SphereGeometry(0.03, 8, 6), '#2e2a2b', [0, -0.02, 0.075])
+      break
+    case 'faceGlasses':
+      for (const sx of [-1, 1]) add(new THREE.TorusGeometry(0.07, 0.012, 6, 20), '#5a3b2e', [sx * 0.115, 0, 0.03])
+      add(new THREE.BoxGeometry(0.09, 0.015, 0.015), '#5a3b2e', [0, 0.01, 0.03])
+      break
+    case 'faceSunglasses':
+      for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.075, 0.075, 0.015, 18), '#1f1f24', [sx * 0.115, 0, 0.035], [Math.PI / 2, 0, 0])
+      add(new THREE.BoxGeometry(0.1, 0.018, 0.018), '#1f1f24', [0, 0.02, 0.035])
+      break
+  }
+  return { obj: g, dispose: () => (geoms.forEach((x) => x.dispose()), mats.forEach((x) => x.dispose())) }
+}

@@ -1,14 +1,30 @@
 import { create } from 'zustand'
 
-export type SceneId = 'creator' | 'world' | 'cafe' | 'store' | 'home'
+import type { SceneKey } from '../data/npcs'
+import type { ShopId } from '../data/shops'
+import type { Interactable } from '../scenes/common/types'
+
+export type SceneId = 'creator' | SceneKey
 export type Modal =
   | { kind: 'dialog'; npcId: string; text: string }
   | { kind: 'gift'; npcId: string }
-  | { kind: 'shop'; shopId: 'store' | 'cafe' }
-  | { kind: 'barista' }
+  | { kind: 'shop'; shopId: ShopId }
+  | { kind: 'sell' }
+  | { kind: 'job'; job: string }
   | { kind: 'bag' }
   | { kind: 'settings' }
-  | { kind: 'catalog' }
+  | { kind: 'catalog'; store?: boolean }
+  | { kind: 'catch'; mode: 'fish' | 'bug'; spot: string; bug?: string }
+  | { kind: 'gacha' }
+  | { kind: 'quests' }
+  | { kind: 'cook' }
+  | { kind: 'expand' }
+  | { kind: 'salon' }
+  | { kind: 'museum'; view?: boolean }
+  | { kind: 'library' }
+  | { kind: 'post' }
+  | { kind: 'mailbox' }
+  | { kind: 'townhall' }
   | { kind: 'message'; title: string; text: string }
   | null
 
@@ -84,6 +100,22 @@ export const useUi = create<UiState>()((set, get) => ({
 
 /** 互動的實際動作表（不放進 zustand，避免函式造成重繪） */
 export const interactActions = new Map<string, () => void>()
+
+/** 會移動或依時段出現的互動物件（居民、蝴蝶等），Player 每幀一起檢查 */
+export const dynamicInteractables = new Map<string, Interactable>()
+
+/** 註冊一批互動物件（回傳取消註冊函式） */
+export function registerInteractables(list: Interactable[], dynamic = false) {
+  for (const it of list) {
+    interactActions.set(it.id, it.action)
+    if (dynamic) dynamicInteractables.set(it.id, it)
+  }
+  return () =>
+    list.forEach((it) => {
+      if (interactActions.get(it.id) === it.action) interactActions.delete(it.id)
+      if (dynamicInteractables.get(it.id) === it) dynamicInteractables.delete(it.id)
+    })
+}
 
 export function triggerInteract() {
   const n = useUi.getState().nearby

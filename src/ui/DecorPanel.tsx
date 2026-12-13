@@ -1,9 +1,8 @@
 import { FURNITURE, FLOORS, WALLPAPERS, type FurnitureId } from '../data/furniture'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
-import { canPlace, useDecorGhost } from '../scenes/home/homeGrid'
+import { canPlace, gridSize, useDecorGhost } from '../scenes/home/homeGrid'
 import { confirmPlace } from '../scenes/home/HomeScene'
-import { HOME_GRID } from '../data/furniture'
 import { Swatches } from './CreatorPanel'
 
 export function DecorPanel() {
@@ -24,7 +23,7 @@ export function DecorPanel() {
     ui.setDecorSelected(null)
     ui.setDecorPick({ mode: 'new', type })
     dg.setRot(0)
-    dg.setGhost({ x: Math.floor(HOME_GRID / 2) - 1, z: Math.floor(HOME_GRID / 2) - 1 })
+    dg.setGhost({ x: Math.floor(gridSize() / 2) - 1, z: Math.floor(gridSize() / 2) - 1 })
   }
 
   if (pick) {

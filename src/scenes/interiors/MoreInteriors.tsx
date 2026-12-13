@@ -1,0 +1,408 @@
+import { useMemo } from 'react'
+import { RoundedBox } from '@react-three/drei'
+import { CatModel } from '../../cat/CatModel'
+import { useGame } from '../../store/game'
+import { useUi } from '../../store/ui'
+import { ITEMS } from '../../data/items'
+import { FurnitureModel } from '../home/FurnitureModel'
+import { Sign, tm } from '../common/Props'
+import { glowMats } from '../common/SceneLighting'
+import type { Collider, Interactable } from '../common/types'
+import { Counter, Mug, Pot, RoundTable, Shelf, Stool } from './Furnishings'
+import { Interior, msgInteract } from './Interior'
+
+const open = (m: Parameters<ReturnType<typeof useUi.getState>['setModal']>[0]) => () => useUi.getState().setModal(m)
+
+/** 店員櫃台：櫃台 + 後面踏台（店員站在 z=-2.6、高 0.5） */
+function ShopCounter({ x = 0, w = 3, color = '#a8724e', top = '#f1e2c8', step = '#8a5a44' }: { x?: number; w?: number; color?: string; top?: string; step?: string }) {
+  return (
+    <>
+      <Counter x={x} z={-1.9} w={w} color={color} top={top} />
+      <RoundedBox args={[1.2, 0.5, 0.9]} radius={0.05} position={[x, 0.25, -2.75]} material={tm(step)} />
+    </>
+  )
+}
+function counterColliders(x = 0, w = 3): Collider[] {
+  return [
+    { kind: 'box', x, z: -1.9, w: w + 0.1, d: 1.0 },
+    { kind: 'box', x, z: -3.2, w: w + 0.6, d: 1.6 },
+  ]
+}
+
+// ---------------- 家具店 ----------------
+export function FurnitureStoreScene() {
+  const inter = useMemo<Interactable[]>(
+    () => [
+      { id: 'fs-show1', label: '看看展示的家具', pos: { x: -2.6, z: 0.4 }, r: 1.6, action: open({ kind: 'catalog', store: true }) },
+      { id: 'fs-show2', label: '看看展示的家具', pos: { x: -2.6, z: 2.8 }, r: 1.3, action: open({ kind: 'catalog', store: true }) },
+    ],
+    [],
+  )
+  const col = useMemo<Collider[]>(
+    () => [...counterColliders(3, 2.4), { kind: 'box', x: -3.4, z: -0.6, w: 2, d: 2 }, { kind: 'box', x: -3.4, z: 1.8, w: 2, d: 1 }, { kind: 'circle', x: -1, z: -3.3, r: 0.5 }, { kind: 'box', x: -3.4, z: 3.2, w: 1, d: 1 }],
+    [],
+  )
+  return (
+    <Interior scene="furniture" buildingId="furniture" wall="#efe6d6" floor="#b98a62" trim="#6a5040" windows={[-2.5]} colliders={col} interactables={inter}>
+      <ShopCounter x={3} w={2.4} color="#7a9a5a" />
+      <Sign text="木木家具" bg="#6a5040" fg="#fff1d6" position={[2.5, 2.5, -3.88]} width={2.2} />
+      <group position={[-3.4, 0, -0.6]}><FurnitureModel type="bed" /></group>
+      <group position={[-3.4, 0, 1.8]}><FurnitureModel type="sofa" /></group>
+      <group position={[-1, 0, -3.3]}><FurnitureModel type="tower" /></group>
+      <group position={[-3.4, 0, 3.2]}><FurnitureModel type="lamp" /></group>
+      <group position={[-2, 0, -0.6]}><FurnitureModel type="plant" /></group>
+      <group position={[0.8, 0, 2.2]}><FurnitureModel type="rug" /></group>
+      <group position={[0.8, 0, 2.2]}><FurnitureModel type="table" /></group>
+      <Pot x={4.4} z={3.3} />
+    </Interior>
+  )
+}
+
+// ---------------- 服飾店 ----------------
+const MANNEQUIN_A = { breed: 'mix' as const, pattern: 'solid' as const, color1: '#e8e2d6', color2: '#e8e2d6', eye: '#9aa0a8' }
+export function BoutiqueScene() {
+  const inter = useMemo<Interactable[]>(
+    () => [
+      { id: 'bq-mirror', label: '照鏡子換裝', pos: { x: 3.6, z: 1.6 }, r: 1.3, action: open({ kind: 'bag' }) },
+      { id: 'bq-rack', label: '看看帽子架', pos: { x: -3.2, z: 0.6 }, r: 1.5, action: open({ kind: 'shop', shopId: 'boutique' }) },
+    ],
+    [],
+  )
+  const col = useMemo<Collider[]>(() => [...counterColliders(0), { kind: 'circle', x: -3.8, z: -0.6, r: 0.5 }, { kind: 'circle', x: -3.8, z: 1.8, r: 0.5 }, { kind: 'circle', x: 2.6, z: -0.4, r: 0.5 }, { kind: 'box', x: 4.6, z: 1.6, w: 0.4, d: 1.4 }], [])
+  return (
+    <Interior scene="boutique" buildingId="boutique" wall="#fbeef0" floor="#e8d6c8" trim="#a85a74" windows={[-3]} colliders={col} interactables={inter}>
+      <ShopCounter color="#d97a9a" top="#fff6f8" step="#a85a74" />
+      <Sign text="妮妮服飾" bg="#d97a9a" fg="#ffffff" position={[0, 2.5, -3.88]} width={2.2} />
+      {/* 展示用的貓模特兒 */}
+      {[
+        { x: -3.8, z: -0.6, wear: { hat: 'hatStraw', neck: 'neckBandana' } },
+        { x: -3.8, z: 1.8, wear: { hat: 'hatCrown', face: 'faceSunglasses' } },
+        { x: 2.6, z: -0.4, wear: { hat: 'hatSanta', neck: 'neckBell' } },
+      ].map((m, i) => (
+        <group key={i} position={[m.x, 0.25, m.z]} rotation-y={m.x < 0 ? 0.6 : -0.6}>
+          <mesh position-y={-0.12} material={tm('#f2c0cf')}>
+            <cylinderGeometry args={[0.45, 0.5, 0.25, 20]} />
+          </mesh>
+          <CatModel look={MANNEQUIN_A} wear={m.wear} />
+        </group>
+      ))}
+      {/* 鏡子 */}
+      <group position={[4.85, 0, 1.6]} rotation-y={-Math.PI / 2}>
+        <RoundedBox args={[1.2, 2, 0.1]} radius={0.08} position-y={1.1} material={tm('#d9b48a')} />
+        <mesh position={[0, 1.1, 0.06]} material={glowMats.fountain}>
+          <planeGeometry args={[1, 1.8]} />
+        </mesh>
+      </group>
+      <Pot x={4.4} z={-3.3} />
+    </Interior>
+  )
+}
+
+// ---------------- 食堂 ----------------
+export function RestaurantScene() {
+  const inter = useMemo<Interactable[]>(() => [msgInteract('rs-menu', '看菜單', 1.2, -1.2, '今日菜單', '歐姆蛋 🐟120\n鹽烤秋刀魚 🐟140\n貓咪咖哩 🐟130\n\n跟大福主廚點餐吧！')], [])
+  const col = useMemo<Collider[]>(
+    () => [
+      { kind: 'box', x: -2.5, z: -1.9, w: 4.1, d: 1.0 },
+      { kind: 'box', x: -2.5, z: -3.3, w: 5, d: 1.4 },
+      { kind: 'circle', x: 2.6, z: 0, r: 0.6 }, { kind: 'circle', x: 2.6, z: 2.4, r: 0.6 }, { kind: 'circle', x: -2.2, z: 1.6, r: 0.6 },
+    ],
+    [],
+  )
+  return (
+    <Interior scene="restaurant" buildingId="restaurant" wall="#f4ead8" floor="#a87a52" trim="#7a4030" windows={[2.6]} colliders={col} interactables={inter}>
+      <Counter x={-2.5} z={-1.9} w={4} color="#c9563c" top="#fff3e0" />
+      <RoundedBox args={[1.2, 0.5, 0.9]} radius={0.05} position={[-2.5, 0.25, -3.0]} material={tm('#7a4030')} />
+      {/* 爐台 */}
+      <RoundedBox args={[2.2, 1, 0.7]} radius={0.05} position={[-3.4, 0.5, -3.6]} material={tm('#c9cfd6')} />
+      {[-4, -2.8].map((x) => (
+        <mesh key={x} position={[x, 1.08, -3.6]} material={tm('#3a3a3a')}>
+          <cylinderGeometry args={[0.25, 0.25, 0.1, 16]} />
+        </mesh>
+      ))}
+      <mesh position={[-4, 1.25, -3.6]} material={tm('#8a8a8a')}>
+        <cylinderGeometry args={[0.22, 0.2, 0.25, 16]} />
+      </mesh>
+      <Sign text="大福食堂" bg="#c9563c" fg="#fff3e0" position={[-2.5, 2.4, -3.88]} width={2.2} />
+      <Sign text="今日推薦：咖哩" bg="#3d4a3f" fg="#fff6e0" position={[1.4, 1.8, -3.88]} width={1.8} />
+      <RoundTable x={2.6} z={0} color="#e8c89a" />
+      <Stool x={1.8} z={0} />
+      <Stool x={3.4} z={0} />
+      <RoundTable x={2.6} z={2.4} color="#e8c89a" />
+      <Stool x={1.8} z={2.4} />
+      <Stool x={3.4} z={2.4} />
+      <RoundTable x={-2.2} z={1.6} color="#e8c89a" />
+      <Stool x={-3} z={1.6} />
+      <Stool x={-1.4} z={1.6} />
+      <Mug x={2.5} y={0.78} z={-0.1} color="#f4c7a0" />
+      <Pot x={4.4} z={-3.3} />
+    </Interior>
+  )
+}
+
+// ---------------- 酒吧 ----------------
+export function BarScene() {
+  const inter = useMemo<Interactable[]>(
+    () => [
+      msgInteract('bar-juke', '點唱機', -4, -2.8, '點唱機', '播放著慵懶的爵士樂……「月光下的貓尾巴」。'),
+      msgInteract('bar-dart', '射飛鏢', 4.3, -1, '飛鏢', '咻——正中紅心！……其實是 3 分。'),
+    ],
+    [],
+  )
+  const col = useMemo<Collider[]>(
+    () => [...counterColliders(0, 5), { kind: 'box', x: -4, z: -3.2, w: 1, d: 0.8 }, { kind: 'circle', x: 2.6, z: 0.9, r: 0.35 }, { kind: 'circle', x: -2.4, z: 2.2, r: 0.35 }],
+    [],
+  )
+  return (
+    <Interior scene="bar" buildingId="bar" wall="#3e3a52" floor="#5a4a44" trim="#8a7ab0" colliders={col} interactables={inter}>
+      <ShopCounter w={5} color="#4a3a30" top="#8a6a4a" step="#2e2a40" />
+      {/* 酒瓶牆 */}
+      <RoundedBox args={[5, 0.08, 0.35]} radius={0.02} position={[0, 1.6, -3.8]} material={tm('#6a5040')} />
+      <RoundedBox args={[5, 0.08, 0.35]} radius={0.02} position={[0, 2.2, -3.8]} material={tm('#6a5040')} />
+      {Array.from({ length: 14 }, (_, i) => (
+        <mesh key={i} position={[-2.2 + (i % 7) * 0.72, i < 7 ? 1.82 : 2.42, -3.8]} material={i % 3 === 0 ? glowMats.bulb : tm(['#5aa0c8', '#8fd06b', '#c98df0', '#e86b5a'][i % 4])}>
+          <cylinderGeometry args={[0.07, 0.08, 0.36, 8]} />
+        </mesh>
+      ))}
+      <Sign text="月光酒吧" bg="#2e2a40" fg="#ffd56b" position={[0, 2.75, -3.88]} width={2.2} />
+      {[-1.6, -0.5, 0.6, 1.7].map((x) => <Stool key={x} x={x} z={-1.0} color="#8a7ab0" />)}
+      <Stool x={2.6} z={0.9} color="#8a7ab0" />
+      <Stool x={-2.4} z={2.2} color="#8a7ab0" />
+      <RoundTable x={-2.4} z={1.2} color="#4a3a30" />
+      <RoundTable x={2.6} z={1.9} color="#4a3a30" />
+      {/* 點唱機 */}
+      <group position={[-4, 0, -3.4]}>
+        <RoundedBox args={[0.9, 1.4, 0.6]} radius={0.2} position-y={0.7} material={tm('#c9563c')} />
+        <mesh position={[0, 1.0, 0.31]} material={glowMats.bulb}>
+          <circleGeometry args={[0.3, 20]} />
+        </mesh>
+      </group>
+      {/* 飛鏢靶 */}
+      <mesh position={[4.88, 1.6, -1]} rotation-y={-Math.PI / 2} material={tm('#e86b5a')}>
+        <circleGeometry args={[0.35, 24]} />
+      </mesh>
+      <mesh position={[4.87, 1.6, -1]} rotation-y={-Math.PI / 2} material={tm('#f7f0e0')}>
+        <ringGeometry args={[0.15, 0.25, 24]} />
+      </mesh>
+    </Interior>
+  )
+}
+
+// ---------------- 超市 ----------------
+const PRODUCE = ['#8fd06b', '#e86b5a', '#f2b84b', '#f7f0e0', '#c98df0', '#6bb2e8']
+export function SupermarketScene() {
+  const shop = open({ kind: 'shop', shopId: 'supermarket' })
+  const inter = useMemo<Interactable[]>(
+    () => [
+      { id: 'sm-a', label: '逛食材區', pos: { x: -2.4, z: 0.2 }, r: 1.5, action: shop },
+      { id: 'sm-b', label: '逛生鮮冷藏', pos: { x: 0, z: -2.6 }, r: 1.3, action: shop },
+    ],
+    [shop],
+  )
+  const col = useMemo<Collider[]>(
+    () => [
+      { kind: 'box', x: -3.7, z: 0.2, w: 0.7, d: 2.5 }, { kind: 'box', x: -1.1, z: 0.2, w: 0.7, d: 2.5 },
+      { kind: 'box', x: 0, z: -3.6, w: 7, d: 0.9 }, { kind: 'box', x: 3.2, z: 0.6, w: 2.4, d: 0.9 }, { kind: 'box', x: 3.2, z: -0.5, w: 2.8, d: 1.2 },
+    ],
+    [],
+  )
+  return (
+    <Interior scene="supermarket" buildingId="supermarket" wall="#fff8e6" floor="#e4dcc8" trim="#b07a2a" colliders={col} interactables={inter}>
+      <RoundedBox args={[7, 1.2, 0.8]} radius={0.06} position={[0, 0.6, -3.6]} castShadow material={tm('#d9e2e8')} />
+      {Array.from({ length: 12 }, (_, i) => (
+        <mesh key={i} position={[-3 + i * 0.55, 1.28, -3.55]} material={tm(PRODUCE[i % PRODUCE.length])}>
+          <sphereGeometry args={[0.18, 10, 8]} />
+        </mesh>
+      ))}
+      <Sign text="新鮮食材" bg="#e8a03a" fg="#ffffff" position={[0, 2.4, -3.88]} width={2.2} />
+      <Shelf x={-3.7} z={0.2} colors={PRODUCE} rot={Math.PI / 2} />
+      <Shelf x={-1.1} z={0.2} colors={[...PRODUCE].reverse()} rot={-Math.PI / 2} />
+      <Counter x={3.2} z={0.6} w={2.3} color="#e8a03a" top="#fff8e6" />
+      <RoundedBox args={[1.2, 0.5, 0.9]} radius={0.05} position={[3.2, 0.25, -0.4]} material={tm('#b07a2a')} />
+      {/* 購物車 */}
+      <group position={[1.4, 0, 2.8]}>
+        <RoundedBox args={[0.8, 0.5, 0.5]} radius={0.04} position-y={0.6} material={tm('#c9cfd6')} />
+        {[-0.3, 0.3].map((x) => (
+          <mesh key={x} position={[x, 0.1, 0]} rotation-z={Math.PI / 2} material={tm('#3a3a3a')}>
+            <cylinderGeometry args={[0.08, 0.08, 0.05, 10]} />
+          </mesh>
+        ))}
+      </group>
+    </Interior>
+  )
+}
+
+// ---------------- 郵局 ----------------
+export function PostScene() {
+  const inter = useMemo<Interactable[]>(() => [{ id: 'po-box', label: '寄信', pos: { x: -3.6, z: 0.6 }, r: 1.3, action: open({ kind: 'post' }) }], [])
+  const col = useMemo<Collider[]>(() => [...counterColliders(0), { kind: 'circle', x: -4.2, z: 0.6, r: 0.45 }, { kind: 'box', x: 3.8, z: 1, w: 1.4, d: 1.4 }], [])
+  return (
+    <Interior scene="post" buildingId="post" wall="#fff4e0" floor="#c9b49a" trim="#9a3a36" windows={[3]} colliders={col} interactables={inter}>
+      <ShopCounter color="#d9534f" top="#fff4e0" step="#9a3a36" />
+      {/* 信箱格 */}
+      {Array.from({ length: 12 }, (_, i) => (
+        <RoundedBox key={i} args={[0.5, 0.4, 0.2]} radius={0.03} position={[-1.4 + (i % 6) * 0.56, 1.5 + Math.floor(i / 6) * 0.46, -3.88]} material={tm(i % 2 ? '#e8d6b0' : '#d9c39a')} />
+      ))}
+      <Sign text="郵局" bg="#d9534f" fg="#ffffff" position={[0, 2.65, -3.88]} width={1.6} />
+      {/* 郵筒 */}
+      <group position={[-4.2, 0, 0.6]}>
+        <mesh position-y={0.6} castShadow material={tm('#d9534f')}>
+          <cylinderGeometry args={[0.32, 0.32, 1.2, 16]} />
+        </mesh>
+        <mesh position-y={1.25} material={tm('#d9534f')}>
+          <sphereGeometry args={[0.32, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        </mesh>
+      </group>
+      {/* 包裹 */}
+      {[[3.5, 0.6, 0.3], [4.1, 1.2, 0.25], [3.7, 1.4, 0.2]].map(([x, z, s], i) => (
+        <RoundedBox key={i} args={[s * 2.4, s * 2, s * 2]} radius={0.02} position={[x, s, z]} castShadow material={tm('#d2a468')} />
+      ))}
+    </Interior>
+  )
+}
+
+// ---------------- 圖書館 ----------------
+const BOOKS = ['#e86b5a', '#6bb2e8', '#f2b84b', '#8fd06b', '#c98df0', '#f7f0e0', '#8a5a3c']
+export function LibraryScene() {
+  const read = open({ kind: 'library' })
+  const inter = useMemo<Interactable[]>(
+    () => [
+      { id: 'lb-shelf1', label: '找書來讀', pos: { x: 1.5, z: -2.6 }, r: 1.4, action: read },
+      { id: 'lb-shelf2', label: '找書來讀', pos: { x: -3.8, z: 1 }, r: 1.4, action: read },
+    ],
+    [read],
+  )
+  const col = useMemo<Collider[]>(
+    () => [
+      { kind: 'box', x: -2.5, z: -1.9, w: 3.1, d: 1.0 }, { kind: 'box', x: -2.5, z: -3.2, w: 3.6, d: 1.6 },
+      { kind: 'box', x: 2, z: -3.6, w: 5, d: 0.7 }, { kind: 'box', x: -4.6, z: 1, w: 0.7, d: 3 },
+      { kind: 'circle', x: 2.5, z: 1, r: 0.6 },
+    ],
+    [],
+  )
+  return (
+    <Interior scene="library" buildingId="library" wall="#e6dccb" floor="#8f6446" trim="#4a4a5a" windows={[]} colliders={col} interactables={inter}>
+      <Counter x={-2.5} z={-1.9} w={3} color="#5a6a8a" top="#e6dccb" />
+      <RoundedBox args={[1.2, 0.5, 0.9]} radius={0.05} position={[-2.5, 0.25, -2.75]} material={tm('#4a4a5a')} />
+      <Shelf x={0.8} z={-3.6} w={2.4} h={2.4} colors={BOOKS} />
+      <Shelf x={3.3} z={-3.6} w={2.4} h={2.4} colors={[...BOOKS].reverse()} />
+      <Shelf x={-4.6} z={1} w={2.8} h={2.2} colors={BOOKS} rot={Math.PI / 2} />
+      <RoundTable x={2.5} z={1} color="#c9935e" />
+      <Stool x={1.7} z={1} color="#5a6a8a" />
+      <Stool x={3.3} z={1} color="#5a6a8a" />
+      <Mug x={2.3} y={0.78} z={0.9} />
+      <Sign text="安靜閱讀" bg="#4a4a5a" fg="#f0e6d0" position={[-2.5, 2.4, -3.88]} width={1.8} />
+      <Pot x={4.4} z={3.2} />
+    </Interior>
+  )
+}
+
+// ---------------- 美容沙龍 ----------------
+export function SalonScene() {
+  const inter = useMemo<Interactable[]>(() => [{ id: 'sl-chair', label: '坐上美容椅', pos: { x: -2.6, z: 0.6 }, r: 1.3, action: open({ kind: 'salon' }) }], [])
+  const col = useMemo<Collider[]>(() => [...counterColliders(0), { kind: 'circle', x: -2.6, z: -0.4, r: 0.5 }, { kind: 'circle', x: 2.6, z: -0.4, r: 0.5 }], [])
+  return (
+    <Interior scene="salon" buildingId="salon" wall="#e8f2f0" floor="#f4f0ea" trim="#3a8070" windows={[3.4]} colliders={col} interactables={inter}>
+      <ShopCounter color="#5ab0a0" top="#ffffff" step="#3a8070" />
+      <Sign text="剪剪沙龍" bg="#3a8070" fg="#ffffff" position={[0, 2.5, -3.88]} width={2.2} />
+      {[-2.6, 2.6].map((x) => (
+        <group key={x} position={[x, 0, -0.4]}>
+          <mesh position-y={0.2} material={tm('#5a5a5a')}>
+            <cylinderGeometry args={[0.1, 0.3, 0.4, 12]} />
+          </mesh>
+          <RoundedBox args={[0.8, 0.25, 0.7]} radius={0.08} position-y={0.5} material={tm('#5ab0a0')} />
+          <RoundedBox args={[0.8, 0.7, 0.15]} radius={0.06} position={[0, 0.9, -0.3]} material={tm('#5ab0a0')} />
+        </group>
+      ))}
+      {[-2.6, 2.6].map((x) => (
+        <group key={x} position={[x, 1.5, -3.88]}>
+          <RoundedBox args={[1.1, 1.4, 0.06]} radius={0.1} material={tm('#d9b48a')} />
+          <mesh position-z={0.04} material={glowMats.fountain}>
+            <planeGeometry args={[0.9, 1.2]} />
+          </mesh>
+        </group>
+      ))}
+      <Pot x={4.4} z={3.2} />
+    </Interior>
+  )
+}
+
+// ---------------- 鎮公所 ----------------
+export function TownhallScene() {
+  const inter = useMemo<Interactable[]>(() => [{ id: 'th-board', label: '看佈告欄', pos: { x: -3.4, z: -2.4 }, r: 1.4, action: open({ kind: 'townhall' }) }], [])
+  const col = useMemo<Collider[]>(() => [...counterColliders(0), { kind: 'box', x: -3.4, z: -3.7, w: 2.2, d: 0.4 }], [])
+  return (
+    <Interior scene="townhall" buildingId="townhall" wall="#f2ead8" floor="#b98a62" trim="#3a5a44" windows={[3.2]} colliders={col} interactables={inter}>
+      <ShopCounter color="#4a7a5a" top="#f2ead8" step="#3a5a44" />
+      <Sign text="貓貓小鎮 鎮公所" bg="#3a5a44" fg="#fff6e0" position={[0, 2.55, -3.88]} width={2.6} />
+      {/* 佈告欄 */}
+      <group position={[-3.4, 0, -3.8]}>
+        <RoundedBox args={[2.2, 1.4, 0.1]} radius={0.05} position-y={1.5} material={tm('#b07a4a')} />
+        {[[-0.6, 1.7, '#fff6e0'], [0.1, 1.55, '#ffe7b0'], [0.7, 1.75, '#d8f0e0'], [-0.3, 1.2, '#f6d8d2'], [0.5, 1.15, '#fff6e0']].map(([x, y, c], i) => (
+          <mesh key={i} position={[x as number, y as number, 0.07]} rotation-z={(i - 2) * 0.06} material={tm(c as string)}>
+            <planeGeometry args={[0.45, 0.4]} />
+          </mesh>
+        ))}
+      </group>
+      {/* 旗子 */}
+      {[3, 4.2].map((x, i) => (
+        <group key={x} position={[x, 0, -3.4]}>
+          <mesh position-y={1.1} material={tm('#8a6a4a')}>
+            <cylinderGeometry args={[0.03, 0.03, 2.2, 6]} />
+          </mesh>
+          <mesh position={[0.3, 1.9, 0]} material={tm(i ? '#f2b84b' : '#5aa0c8')}>
+            <planeGeometry args={[0.6, 0.4]} />
+          </mesh>
+        </group>
+      ))}
+      <Pot x={-4.4} z={3.2} />
+      <Pot x={4.4} z={3.2} />
+    </Interior>
+  )
+}
+
+// ---------------- 博物館 ----------------
+export function MuseumScene() {
+  const museum = useGame((s) => s.museum)
+  const inter = useMemo<Interactable[]>(
+    () => [
+      { id: 'ms-fish', label: '看魚類展區', pos: { x: -3.2, z: 0.6 }, r: 1.5, action: open({ kind: 'museum', view: true }) },
+      { id: 'ms-bug', label: '看昆蟲展區', pos: { x: 3.2, z: 0.6 }, r: 1.5, action: open({ kind: 'museum', view: true }) },
+    ],
+    [],
+  )
+  const col = useMemo<Collider[]>(() => [...counterColliders(0), { kind: 'box', x: -4.3, z: 0.6, w: 1.0, d: 4 }, { kind: 'box', x: 4.3, z: 0.6, w: 1.0, d: 4 }], [])
+  const fish = museum.filter((id) => ITEMS[id]?.cat === 'fish')
+  const bugs = museum.filter((id) => ITEMS[id]?.cat === 'bug')
+  return (
+    <Interior scene="museum" buildingId="museum" wall="#ece6da" floor="#d9d2c5" trim="#6a645a" colliders={col} interactables={inter}>
+      <ShopCounter color="#8a8478" top="#ece6da" step="#6a645a" />
+      <Sign text="小鎮博物館" bg="#6a645a" fg="#fff6e0" position={[0, 2.55, -3.88]} width={2.2} />
+      {/* 水族箱 */}
+      <group position={[-4.3, 0, 0.6]}>
+        <RoundedBox args={[0.9, 0.7, 3.8]} radius={0.04} position-y={0.35} material={tm('#6a645a')} />
+        <mesh position-y={1.2} material={glowMats.fountain}>
+          <boxGeometry args={[0.8, 1, 3.6]} />
+        </mesh>
+        {fish.map((id, i) => (
+          <mesh key={id} position={[0, 1.0 + (i % 3) * 0.2, -1.5 + i * 0.45]} rotation-y={Math.PI / 2} material={tm(['#f2b84b', '#e86b5a', '#6bb2e8', '#f7f0e0'][i % 4])} scale={[1, 0.5, 0.3]}>
+            <sphereGeometry args={[0.15, 10, 8]} />
+          </mesh>
+        ))}
+      </group>
+      {/* 昆蟲標本櫃 */}
+      <group position={[4.3, 0, 0.6]}>
+        <RoundedBox args={[0.9, 0.9, 3.8]} radius={0.04} position-y={0.45} material={tm('#8a6a4a')} />
+        <mesh position-y={0.95} rotation-x={-Math.PI / 2} material={tm('#f7f0e0')}>
+          <planeGeometry args={[0.8, 3.6]} />
+        </mesh>
+        {bugs.map((id, i) => (
+          <mesh key={id} position={[0, 0.97, -1.5 + i * 0.5]} rotation-x={-Math.PI / 2} material={tm(['#f2b84b', '#6bb2e8', '#e86b5a', '#8fd06b', '#c98df0'][i % 5])}>
+            <circleGeometry args={[0.13, 4]} />
+          </mesh>
+        ))}
+      </group>
+      <Pot x={-4.4} z={3.4} s={0.8} />
+    </Interior>
+  )
+}

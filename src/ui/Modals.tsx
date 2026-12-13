@@ -1,14 +1,21 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { CATALOG_ORDER, FURNITURE } from '../data/furniture'
-import { ITEMS, STORE_STOCK } from '../data/items'
-import { NPCS, friendshipHearts } from '../data/npcs'
+import { CAT_LABEL, ITEMS, type ItemCat, type WearSlot } from '../data/items'
+import { JOBS, canStartJob } from '../data/jobs'
+import { NPCS, friendshipHearts, type NpcAction } from '../data/npcs'
+import { SHOPS, type ShopId } from '../data/shops'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
+import { setVolumes, sfx } from '../systems/audio'
 import { openNpcDialog } from '../systems/npc'
 import { formatHour } from '../systems/time'
-import { BaristaGame } from './BaristaGame'
+import { AssemblyJob } from './AssemblyJob'
+import { CashierGame } from './CashierGame'
+import {
+  CatchGame, CookSheet, ExpandSheet, Gacha, LibrarySheet, Mailbox, MuseumSheet, PostSheet, QuestSheet, SalonSheet, TownhallSheet,
+} from './ActivityModals'
 
-function Sheet({ title, children, onClose, wide }: { title: ReactNode; children: ReactNode; onClose?: () => void; wide?: boolean }) {
+export function Sheet({ title, children, onClose, wide }: { title: ReactNode; children: ReactNode; onClose?: () => void; wide?: boolean }) {
   const close = onClose ?? (() => useUi.getState().setModal(null))
   return (
     <div className="backdrop" onPointerDown={(e) => e.target === e.currentTarget && close()}>
@@ -40,21 +47,78 @@ export function Modals() {
       return <GiftPicker npcId={modal.npcId} />
     case 'shop':
       return <Shop shopId={modal.shopId} />
+    case 'sell':
+      return <SellSheet />
     case 'bag':
       return <Bag />
     case 'catalog':
-      return <Catalog />
+      return <Catalog store={modal.store} />
     case 'settings':
       return <Settings />
-    case 'barista':
-      return <BaristaGame />
+    case 'job': {
+      const job = JOBS[modal.job]
+      return job.kind === 'cashier' ? <CashierGame /> : <AssemblyJob job={job} />
+    }
+    case 'catch':
+      return <CatchGame mode={modal.mode} bug={modal.bug} spot={modal.spot} />
+    case 'gacha':
+      return <Gacha />
+    case 'quests':
+      return <QuestSheet />
+    case 'cook':
+      return <CookSheet />
+    case 'expand':
+      return <ExpandSheet />
+    case 'salon':
+      return <SalonSheet />
+    case 'museum':
+      return <MuseumSheet />
+    case 'library':
+      return <LibrarySheet />
+    case 'post':
+      return <PostSheet />
+    case 'mailbox':
+      return <Mailbox />
+    case 'townhall':
+      return <TownhallSheet />
   }
+}
+
+function runAction(npcId: string, a: NpcAction) {
+  const ui = useUi.getState()
+  switch (a.kind) {
+    case 'shop':
+      return ui.setModal({ kind: 'shop', shopId: a.shop })
+    case 'sell':
+      return ui.setModal({ kind: 'sell' })
+    case 'job':
+      return startJob(a.job)
+    case 'furniture':
+      return ui.setModal({ kind: 'catalog', store: true })
+    case 'expand':
+      return ui.setModal({ kind: 'expand' })
+    case 'salon':
+      return ui.setModal({ kind: 'salon' })
+    case 'museum':
+      return ui.setModal({ kind: 'museum' })
+    case 'library':
+      return ui.setModal({ kind: 'library' })
+    case 'post':
+      return ui.setModal({ kind: 'post' })
+    case 'townhall':
+      return ui.setModal({ kind: 'townhall' })
+  }
+  void npcId
 }
 
 function NpcDialog({ npcId, text }: { npcId: string; text: string }) {
   const npc = NPCS[npcId]
   const f = useGame((s) => s.friendship[npcId] ?? 0)
+  const scene = useUi((s) => s.scene)
   const ui = useUi.getState()
+  // 店員只有在自己店裡才提供店家服務
+  const atWork = npc.schedule.some((e) => e.scene === scene && e.scene !== 'world' && e.y)
+  const actions = atWork ? npc.actions ?? [] : []
   return (
     <div className="dialog-wrap" onPointerDown={(e) => e.target === e.currentTarget && ui.setModal(null)}>
       <div className="dialog">
@@ -67,18 +131,9 @@ function NpcDialog({ npcId, text }: { npcId: string; text: string }) {
         <div className="dialog-options">
           <button className="btn" onClick={() => openNpcDialog(npcId)}>💬 聊天</button>
           <button className="btn" onClick={() => ui.setModal({ kind: 'gift', npcId })}>🎁 送禮</button>
-          {npcId === 'coco' && (
-            <>
-              <button className="btn" onClick={() => ui.setModal({ kind: 'shop', shopId: 'cafe' })}>☕ 點飲料</button>
-              <button className="btn primary" onClick={startBarista}>💼 打工：咖啡師</button>
-            </>
-          )}
-          {npcId === 'afei' && (
-            <>
-              <button className="btn" onClick={() => ui.setModal({ kind: 'shop', shopId: 'store' })}>🛒 買東西</button>
-              <button className="btn" onClick={() => ui.setModal({ kind: 'message', title: '收銀員招募中', text: '阿肥：「收銀員的工作……下個版本再說吧……（呼）」' })}>🧾 打工：收銀員</button>
-            </>
-          )}
+          {actions.map((a) => (
+            <button key={a.label} className={`btn ${a.kind === 'job' ? 'primary' : ''}`} onClick={() => runAction(npcId, a)}>{a.label}</button>
+          ))}
           <button className="btn" onClick={() => ui.setModal(null)}>👋 再見</button>
         </div>
       </div>
@@ -86,36 +141,42 @@ function NpcDialog({ npcId, text }: { npcId: string; text: string }) {
   )
 }
 
-const BARISTA_COST = 20
-function startBarista() {
+export function startJob(jobId: string) {
   const ui = useUi.getState()
-  const h = ui.hour
-  if (h >= 19.5) return ui.setModal({ kind: 'message', title: '快打烊了', text: `可可：「${formatHour(h)} 了，今天的班就到這裡，明天再來幫忙吧。」` })
-  if (!useGame.getState().useEnergy(BARISTA_COST)) {
-    return ui.setModal({ kind: 'message', title: '體力不夠', text: `打工需要 ⚡${BARISTA_COST} 體力。吃點東西，或回家睡一覺吧。` })
+  const job = JOBS[jobId]
+  const boss = NPCS[job.npc]
+  if (!canStartJob(job, ui.hour)) return ui.setModal({ kind: 'message', title: '快打烊了', text: `${boss.name}：「${formatHour(ui.hour)} 了，今天的班就到這裡，下次再來幫忙吧。」` })
+  if (!useGame.getState().useEnergy(job.energy)) {
+    return ui.setModal({ kind: 'message', title: '體力不夠', text: `打工需要 ⚡${job.energy} 體力。吃點東西，或回家睡一覺吧。` })
   }
-  ui.setModal({ kind: 'barista' })
+  ui.setModal({ kind: 'job', job: jobId })
 }
 
 function GiftPicker({ npcId }: { npcId: string }) {
   const inv = useGame((s) => s.inventory)
   const npc = NPCS[npcId]
-  const ids = Object.keys(inv).filter((k) => inv[k] > 0 && ITEMS[k])
+  const ids = Object.keys(inv).filter((k) => inv[k] > 0 && ITEMS[k] && ITEMS[k].cat !== 'tool')
   const give = (id: string) => {
     const liked = npc.likes.includes(id)
     const r = useGame.getState().giftTo(npcId, id, liked)
     const ui = useUi.getState()
     if (r === 'already') return ui.setModal({ kind: 'dialog', npcId, text: '今天已經收過你的禮物了，謝謝你～' })
     if (r === 'none') return
+    // 每日委託：送指定物品給指定居民
+    const daily = useGame.getState().daily
+    const t = daily.tasks.find((q) => q.kind === 'deliver' && !q.done && q.npc === npcId && q.target === id)
+    if (t) useGame.getState().setDaily({ ...daily, tasks: daily.tasks.map((q) => (q === t ? { ...q, done: true } : q)) })
+    sfx('sparkle')
     ui.setModal({
       kind: 'dialog',
       npcId,
       text: liked ? `哇！是${ITEMS[id].name}！我最喜歡這個了，謝謝你！♥` : `${ITEMS[id].name}？謝謝你，我會好好珍惜的。`,
     })
-    ui.showToast(liked ? `${npc.name}超開心！好感度大幅提升 ♥♥` : `${npc.name}收下了禮物 ♥`)
+    ui.showToast(t ? '完成委託！回鎮公所領獎勵吧' : liked ? `${npc.name}超開心！好感度大幅提升 ♥♥` : `${npc.name}收下了禮物 ♥`)
   }
   return (
     <Sheet title={`送禮給${npc.name}`} onClose={() => openNpcDialog(npcId)}>
+      <p className="muted">{npc.name}喜歡：{npc.likes.map((l) => ITEMS[l]?.icon).join(' ')}</p>
       {ids.length === 0 ? (
         <p className="muted">背包裡沒有可以送的東西。去便利商店買點什麼吧！</p>
       ) : (
@@ -133,29 +194,42 @@ function GiftPicker({ npcId }: { npcId: string }) {
   )
 }
 
-function Shop({ shopId }: { shopId: 'store' | 'cafe' }) {
+function Shop({ shopId }: { shopId: ShopId }) {
   const money = useGame((s) => s.money)
-  const stock = shopId === 'store' ? STORE_STOCK : ['latte', 'pudding']
+  const inv = useGame((s) => s.inventory)
+  const wear = useGame((s) => s.profile?.wear)
+  const shop = SHOPS[shopId]
   const buy = (id: string) => {
     const it = ITEMS[id]
     if (!useGame.getState().spend(it.price)) return useUi.getState().showToast('魚乾幣不夠……')
     useGame.getState().addItem(id)
+    useGame.getState().bump('bought')
+    sfx('buy')
     useUi.getState().showToast(`買了 ${it.icon} ${it.name}，放進背包了`)
   }
   return (
-    <Sheet title={shopId === 'store' ? '🏪 喵喵便利商店' : '☕ 咖啡廳菜單'}>
-      <p className="muted">持有 🐟 {money.toLocaleString()}</p>
+    <Sheet title={shop.title}>
+      <div className="row">
+        <p className="muted grow">持有 🐟 {money.toLocaleString()}</p>
+        {shop.buys && <button className="btn small" onClick={() => useUi.getState().setModal({ kind: 'sell' })}>💰 賣東西</button>}
+      </div>
       <div className="list">
-        {stock.map((id) => {
+        {shop.items.map((id) => {
           const it = ITEMS[id]
+          const owned = it.cat === 'tool' && (inv[id] ?? 0) > 0
+          const worn = it.cat === 'wear' && ((inv[id] ?? 0) > 0 || Object.values(wear ?? {}).includes(id))
           return (
             <div key={id} className="list-row">
               <span className="item-icon">{it.icon}</span>
               <div className="grow">
                 <b>{it.name}</b>
-                <small>{it.desc}・體力 +{it.energy}</small>
+                <small>{it.desc}{it.energy ? `・體力 +${it.energy}` : ''}</small>
               </div>
-              <button className="btn primary small" disabled={money < it.price} onClick={() => buy(id)}>🐟 {it.price}</button>
+              {owned || worn ? (
+                <span className="tag">已擁有</span>
+              ) : (
+                <button className="btn primary small" disabled={money < it.price} onClick={() => buy(id)}>🐟 {it.price}</button>
+              )}
             </div>
           )
         })}
@@ -164,13 +238,14 @@ function Shop({ shopId }: { shopId: 'store' | 'cafe' }) {
   )
 }
 
-function Bag() {
+function SellSheet() {
   const inv = useGame((s) => s.inventory)
-  const ids = Object.keys(inv).filter((k) => inv[k] > 0 && ITEMS[k])
+  const ids = Object.keys(inv).filter((k) => inv[k] > 0 && ITEMS[k]?.sell)
   return (
-    <Sheet title="🎒 背包">
+    <Sheet title="💰 賣東西">
+      <p className="muted">魚、蟲和自己做的料理都能賣。稀有的魚蟲也可以捐給博物館喔。</p>
       {ids.length === 0 ? (
-        <p className="muted">背包空空的。</p>
+        <p className="muted">沒有可以賣的東西。去公園釣魚、抓蟲吧！</p>
       ) : (
         <div className="list">
           {ids.map((id) => (
@@ -178,15 +253,26 @@ function Bag() {
               <span className="item-icon">{ITEMS[id].icon}</span>
               <div className="grow">
                 <b>{ITEMS[id].name} ×{inv[id]}</b>
-                <small>{ITEMS[id].desc}</small>
+                <small>每個 🐟{ITEMS[id].sell}</small>
               </div>
               <button
                 className="btn small"
                 onClick={() => {
-                  useGame.getState().eat(id)
-                  useUi.getState().showToast(`好吃！體力 +${ITEMS[id].energy}`)
+                  const got = useGame.getState().sellItem(id)
+                  sfx('coin')
+                  useUi.getState().showToast(`賣出 ${ITEMS[id].name}，+🐟${got}`)
                 }}
-              >吃掉</button>
+              >賣 1 個</button>
+              {inv[id] > 1 && (
+                <button
+                  className="btn small"
+                  onClick={() => {
+                    const got = useGame.getState().sellItem(id, inv[id])
+                    sfx('coin')
+                    useUi.getState().showToast(`全部賣出，+🐟${got}`)
+                  }}
+                >全賣</button>
+              )}
             </div>
           ))}
         </div>
@@ -195,15 +281,102 @@ function Bag() {
   )
 }
 
-function Catalog() {
+const BAG_ORDER: ItemCat[] = ['food', 'dish', 'ingredient', 'fish', 'bug', 'wear', 'tool', 'letter']
+const SLOT_LABEL: Record<WearSlot, string> = { hat: '頭', neck: '脖子', face: '臉' }
+
+function Bag() {
+  const inv = useGame((s) => s.inventory)
+  const wear = useGame((s) => s.profile?.wear ?? {})
+  const [tab, setTab] = useState<ItemCat | 'all'>('all')
+  const ids = Object.keys(inv)
+    .filter((k) => inv[k] > 0 && ITEMS[k] && (tab === 'all' || ITEMS[k].cat === tab))
+    .sort((a, b) => BAG_ORDER.indexOf(ITEMS[a].cat) - BAG_ORDER.indexOf(ITEMS[b].cat))
+  const cats = BAG_ORDER.filter((c) => Object.keys(inv).some((k) => inv[k] > 0 && ITEMS[k]?.cat === c))
+  const g = useGame.getState()
+
+  const putOn = (id: string) => {
+    const slot = ITEMS[id].slot!
+    const prev = wear[slot]
+    g.removeItem(id)
+    if (prev) g.addItem(prev)
+    g.equip(slot, id)
+    sfx('sparkle')
+  }
+  const takeOff = (slot: WearSlot) => {
+    const id = wear[slot]
+    if (!id) return
+    g.equip(slot, null)
+    g.addItem(id)
+  }
+
+  return (
+    <Sheet title="🎒 背包">
+      {Object.keys(wear).length > 0 && (
+        <>
+          <div className="field-label">穿戴中</div>
+          <div className="row wrap">
+            {(Object.keys(wear) as WearSlot[]).map((slot) => (
+              <button key={slot} className="btn small" onClick={() => takeOff(slot)}>
+                {SLOT_LABEL[slot]}：{ITEMS[wear[slot]!]?.icon} {ITEMS[wear[slot]!]?.name} ✕
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {cats.length > 1 && (
+        <div className="chips row tabs">
+          <button className={`chip small ${tab === 'all' ? 'on' : ''}`} onClick={() => setTab('all')}>全部</button>
+          {cats.map((c) => (
+            <button key={c} className={`chip small ${tab === c ? 'on' : ''}`} onClick={() => setTab(c)}>{CAT_LABEL[c]}</button>
+          ))}
+        </div>
+      )}
+      {ids.length === 0 ? (
+        <p className="muted">背包空空的。</p>
+      ) : (
+        <div className="list">
+          {ids.map((id) => {
+            const it = ITEMS[id]
+            return (
+              <div key={id} className="list-row">
+                <span className="item-icon">{it.icon}</span>
+                <div className="grow">
+                  <b>{it.name} ×{inv[id]}</b>
+                  <small>{it.desc}</small>
+                </div>
+                {it.energy ? (
+                  <button
+                    className="btn small"
+                    onClick={() => {
+                      g.eat(id)
+                      sfx('bite')
+                      useUi.getState().showToast(`好吃！體力 +${it.energy}`)
+                    }}
+                  >吃掉</button>
+                ) : null}
+                {it.cat === 'wear' && <button className="btn small primary" onClick={() => putOn(id)}>穿上</button>}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </Sheet>
+  )
+}
+
+function Catalog({ store }: { store?: boolean }) {
   const money = useGame((s) => s.money)
   const storage = useGame((s) => s.storage)
   return (
-    <Sheet title="📖 家具型錄" wide>
-      <p className="muted">持有 🐟 {money.toLocaleString()}・買的家具會送到收納，按 🛠️ 佈置來擺放。</p>
+    <Sheet title={store ? '🛋️ 木木家具' : '📖 家具型錄'} wide>
+      <p className="muted">
+        持有 🐟 {money.toLocaleString()}・買的家具會送到收納，回家按 🛠️ 佈置來擺放。
+        {!store && '型錄郵購要多收 10% 運費，去家具店買比較划算。'}
+      </p>
       <div className="item-grid catalog">
         {CATALOG_ORDER.map((id) => {
           const f = FURNITURE[id]
+          const price = store ? f.price : Math.round(f.price * 1.1)
           return (
             <div key={id} className="item">
               <span className="item-icon">{f.icon}</span>
@@ -211,11 +384,14 @@ function Catalog() {
               <small className="muted">{f.w}×{f.d} 格{storage[id] ? `・收納 ${storage[id]}` : ''}</small>
               <button
                 className="btn primary small"
-                disabled={money < f.price}
+                disabled={money < price}
                 onClick={() => {
-                  if (useGame.getState().buyFurniture(id, f.price)) useUi.getState().showToast(`${f.name} 已送到收納！`)
+                  if (useGame.getState().buyFurniture(id, price)) {
+                    sfx('buy')
+                    useUi.getState().showToast(`${f.name} 已送到收納！`)
+                  }
                 }}
-              >🐟 {f.price}</button>
+              >🐟 {price}</button>
             </div>
           )
         })}
@@ -224,9 +400,12 @@ function Catalog() {
   )
 }
 
+const JOB_NAME: Record<string, string> = { barista: '咖啡師', cashier: '收銀員', chef: '廚師', bartender: '調酒師' }
+
 function Settings() {
   const override = useUi((s) => s.hourOverride)
-  const barista = useGame((s) => s.barista)
+  const jobs = useGame((s) => s.jobs)
+  const settings = useGame((s) => s.settings)
   const [code, setCode] = useState('')
   const [confirmReset, setConfirmReset] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -246,9 +425,24 @@ function Settings() {
       useUi.getState().showToast('存檔讀取成功！')
     } else useUi.getState().showToast('存檔格式不正確')
   }
+  const vol = (k: 'bgm' | 'sfx', v: number) => {
+    useGame.getState().setSettings({ [k]: v })
+    const s = useGame.getState().settings
+    setVolumes(s.bgm, s.sfx)
+  }
 
   return (
     <Sheet title="⚙️ 設定">
+      <div className="field-label">音量</div>
+      <label className="row">
+        <span>🎵 音樂</span>
+        <input type="range" min={0} max={1} step={0.05} value={settings.bgm} onChange={(e) => vol('bgm', Number(e.target.value))} className="grow" />
+      </label>
+      <label className="row">
+        <span>🔔 音效</span>
+        <input type="range" min={0} max={1} step={0.05} value={settings.sfx} onChange={(e) => vol('sfx', Number(e.target.value))} onPointerUp={() => sfx('ding')} className="grow" />
+      </label>
+
       <div className="field-label">時間預覽（除錯用）</div>
       <label className="row">
         <input type="checkbox" checked={override !== null} onChange={(e) => useUi.getState().setHourOverride(e.target.checked ? useUi.getState().hour : null)} />
@@ -262,7 +456,13 @@ function Settings() {
       )}
 
       <div className="field-label">打工紀錄</div>
-      <p className="muted">咖啡師：上班 {barista.shifts} 次・累計賺 🐟 {barista.earned}・單次最高 🐟 {barista.best}</p>
+      {Object.keys(jobs).length === 0 ? (
+        <p className="muted">還沒打過工。</p>
+      ) : (
+        Object.entries(jobs).map(([id, r]) => (
+          <p key={id} className="muted">{JOB_NAME[id] ?? id}：上班 {r.shifts} 次・累計 🐟 {r.earned}・單次最高 🐟 {r.best}</p>
+        ))
+      )}
 
       <div className="field-label">存檔</div>
       <p className="muted">存檔會自動存在這個瀏覽器裡。換裝置或清除瀏覽器資料前，請先匯出備份。</p>

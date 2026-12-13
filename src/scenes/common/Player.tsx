@@ -3,7 +3,10 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CatModel, type CatMotion } from '../../cat/CatModel'
 import { useGame } from '../../store/game'
-import { useUi } from '../../store/ui'
+import { useUi, dynamicInteractables } from '../../store/ui'
+
+/** 玩家目前位置（給居民轉頭、蝴蝶逃跑等使用） */
+export const playerPos = { x: 0, z: 0 }
 import { input, moveVector } from '../../systems/input'
 import { resolveCollisions, type Bounds, type Collider, type Interactable, type Trigger } from './types'
 
@@ -21,6 +24,8 @@ const SPEED = 3.4
 
 export function Player({ colliders, bounds, interactables, triggers = [], camOffset = [0, 12, 12.5], camClamp, frozen }: Props) {
   const look = useGame((s) => s.profile?.look)
+  const wear = useGame((s) => s.profile?.wear)
+  const idle = useRef(0)
   const spawn = useUi((s) => s.spawn)
   const group = useRef<THREE.Group>(null)
   const motion = useRef<CatMotion>({ speed: 0 })
@@ -100,6 +105,9 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
       yaw.current += diff * Math.min(1, dt * 12)
     }
     motion.current.speed += (mag - motion.current.speed) * Math.min(1, dt * 10)
+    // 閒置太久會坐下，再久一點就趴著睡
+    idle.current = mag > 0 || blocked ? 0 : idle.current + dt
+    motion.current.pose = idle.current > 25 ? 'sleep' : idle.current > 5 ? 'sit' : 'stand'
 
     const g = group.current
     if (g) {
@@ -121,14 +129,19 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
     // 最近的可互動物件
     let best: Interactable | null = null
     let bestD = Infinity
-    for (const it of interactables) {
+    const check = (it: Interactable) => {
       const d = Math.hypot(it.pos.x - pos.current.x, it.pos.z - pos.current.z)
       if (d < it.r && d < bestD) {
         best = it
         bestD = d
       }
     }
-    ui.setNearby(best && !ui.decor ? { id: best.id, label: best.label } : null)
+    interactables.forEach(check)
+    dynamicInteractables.forEach(check)
+    playerPos.x = pos.current.x
+    playerPos.z = pos.current.z
+    const b = best as Interactable | null
+    ui.setNearby(b && !ui.decor ? { id: b.id, label: b.label } : null)
 
     // 攝影機跟隨
     camPos(desired.current)
@@ -141,7 +154,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
   if (!look) return null
   return (
     <group ref={group}>
-      <CatModel look={look} motion={motion} />
+      <CatModel look={look} wear={wear} motion={motion} />
       <mesh rotation-x={-Math.PI / 2} position-y={0.01}>
         <circleGeometry args={[0.38, 20]} />
         <meshBasicMaterial color="#000" transparent opacity={0.15} depthWrite={false} />

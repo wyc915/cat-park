@@ -1,51 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { AssemblyJobDef, JobRecipe } from '../data/jobs'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
-
-type Ing = 'espresso' | 'water' | 'milk' | 'foam' | 'choco' | 'caramel'
-
-const INGS: Record<Ing, { name: string; color: string; icon: string }> = {
-  espresso: { name: '濃縮', color: '#4a2c20', icon: '☕' },
-  water: { name: '熱水', color: '#bcdcec', icon: '💧' },
-  milk: { name: '牛奶', color: '#f6efe2', icon: '🥛' },
-  foam: { name: '奶泡', color: '#ffffff', icon: '☁️' },
-  choco: { name: '巧克力', color: '#6b3a26', icon: '🍫' },
-  caramel: { name: '焦糖', color: '#d9913a', icon: '🍯' },
-}
-
-interface Recipe {
-  id: string
-  name: string
-  steps: Ing[]
-  unlock: number // 需要的上班次數
-}
-const RECIPES: Recipe[] = [
-  { id: 'americano', name: '美式', steps: ['espresso', 'water'], unlock: 0 },
-  { id: 'latte', name: '拿鐵', steps: ['espresso', 'milk'], unlock: 0 },
-  { id: 'cappuccino', name: '卡布奇諾', steps: ['espresso', 'milk', 'foam'], unlock: 0 },
-  { id: 'mocha', name: '摩卡', steps: ['espresso', 'choco', 'milk'], unlock: 1 },
-  { id: 'macchiato', name: '焦糖瑪奇朵', steps: ['caramel', 'milk', 'espresso'], unlock: 3 },
-]
-const CUSTOMERS = ['🐱 橘子', '🐈 黑糖', '🐱 湯圓', '🐈 芝麻', '🐱 布丁', '🐈 小卷', '🐱 豆花', '🐈 年糕']
-
-const SHIFT = 60
-const PATIENCE = 18
-const BASE_PAY = 35
-const MAX_TIP = 25
+import { sfx } from '../systems/audio'
 
 interface Order {
-  recipe: Recipe
+  recipe: JobRecipe
   who: string
   left: number
 }
 
-export function BaristaGame() {
-  const shifts = useGame((s) => s.barista.shifts)
-  const pool = useMemo(() => RECIPES.filter((r) => shifts >= r.unlock), [shifts])
+/** 通用的組裝型打工：咖啡師、廚師、調酒師都用這個 */
+export function AssemblyJob({ job }: { job: AssemblyJobDef }) {
+  const shifts = useGame((s) => s.jobs[job.id]?.shifts ?? 0)
+  const pool = useMemo(() => job.recipes.filter((r) => shifts >= r.unlock), [shifts, job])
+  const nextUnlock = job.recipes.find((r) => shifts < r.unlock)
   const [phase, setPhase] = useState<'intro' | 'play' | 'result'>('intro')
-  const [time, setTime] = useState(SHIFT)
+  const [time, setTime] = useState(job.shift)
   const [order, setOrder] = useState<Order | null>(null)
-  const [cup, setCup] = useState<Ing[]>([])
+  const [cup, setCup] = useState<string[]>([])
   const [earned, setEarned] = useState(0)
   const [served, setServed] = useState(0)
   const [missed, setMissed] = useState(0)
@@ -53,11 +26,13 @@ export function BaristaGame() {
   const [showRecipes, setShowRecipes] = useState(shifts < 3)
   const paid = useRef(false)
   const earnedRef = useRef(0)
+  const servedRef = useRef(0)
 
   const newOrder = () => {
     const recipe = pool[Math.floor(Math.random() * pool.length)]
-    setOrder({ recipe, who: CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)], left: PATIENCE })
+    setOrder({ recipe, who: job.customers[Math.floor(Math.random() * job.customers.length)], left: job.patience })
     setCup([])
+    sfx('ding')
   }
 
   useEffect(() => {
@@ -82,6 +57,7 @@ export function BaristaGame() {
     if (phase === 'play' && order && order.left <= 0) {
       setMissed((m) => m + 1)
       flash(`${order.who} 等太久，走掉了…`, false)
+      sfx('fail')
       newOrder()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,21 +69,26 @@ export function BaristaGame() {
     if (paid.current) return
     paid.current = true
     setPhase('result')
-    useGame.getState().finishBaristaShift(earnedRef.current)
+    useGame.getState().finishJob(job.id, earnedRef.current)
+    useGame.getState().bump(`served:${job.id}`, servedRef.current)
+    sfx('coin')
   }
 
   const serve = () => {
     if (!order) return
     const ok = cup.length === order.recipe.steps.length && cup.every((c, i) => c === order.recipe.steps[i])
     if (ok) {
-      const tip = Math.round((Math.max(0, order.left) / PATIENCE) * MAX_TIP)
-      earnedRef.current += BASE_PAY + tip
+      const tip = Math.round((Math.max(0, order.left) / job.patience) * job.maxTip)
+      earnedRef.current += job.basePay + tip
+      servedRef.current += 1
       setEarned(earnedRef.current)
       setServed((s) => s + 1)
-      flash(`完美的${order.recipe.name}！+${BASE_PAY}${tip ? `（小費 +${tip}）` : ''}`, true)
+      flash(`完美的${order.recipe.name}！+${job.basePay}${tip ? `（小費 +${tip}）` : ''}`, true)
+      sfx('coin')
     } else {
       setMissed((m) => m + 1)
       flash(`這不是${order.recipe.name}啦……`, false)
+      sfx('fail')
     }
     newOrder()
   }
@@ -117,21 +98,23 @@ export function BaristaGame() {
     else useUi.getState().setModal(null)
   }
 
+  const ingKeys = Object.keys(job.ings)
   return (
     <div className="backdrop">
       <div className="sheet wide barista">
         <div className="sheet-head">
-          <h2>☕ 打工：咖啡師</h2>
+          <h2>{job.title}</h2>
           <button className="btn small" onClick={close}>{phase === 'play' ? '提早下班' : '✕'}</button>
         </div>
 
         {phase === 'intro' && (
           <div className="sheet-body">
-            <p className="prose">
-              可可：「謝謝你來幫忙！客人點什麼，就照食譜的<b>順序</b>把材料加進杯子，再按『出杯』。動作越快小費越多喔。」
+            <p className="prose" dangerouslySetInnerHTML={{ __html: job.intro }} />
+            <p className="muted">
+              一班 {job.shift} 秒・每份 🐟{job.basePay} + 最多 🐟{job.maxTip} 小費・已上班 {shifts} 次
+              {nextUnlock ? `（上班 ${nextUnlock.unlock} 次解鎖${nextUnlock.name}）` : ''}
             </p>
-            <p className="muted">一班 {SHIFT} 秒・每杯 🐟{BASE_PAY} + 最多 🐟{MAX_TIP} 小費・已上班 {shifts} 次{shifts < 3 ? '（上班 3 次解鎖焦糖瑪奇朵）' : ''}</p>
-            <RecipeList pool={pool} />
+            <RecipeList job={job} pool={pool} />
             <button className="btn primary big" onClick={() => { setPhase('play'); newOrder() }}>開始上班！</button>
           </div>
         )}
@@ -146,31 +129,39 @@ export function BaristaGame() {
             <div className="order">
               <div>
                 <div className="order-who">{order.who}</div>
-                <div className="order-drink">「一杯<b>{order.recipe.name}</b>，謝謝！」</div>
+                <div className="order-drink">「一份<b>{order.recipe.name}</b>，謝謝！」</div>
               </div>
-              <div className="patience"><i style={{ width: `${Math.max(0, order.left / PATIENCE) * 100}%` }} /></div>
+              <div className="patience"><i style={{ width: `${Math.max(0, order.left / job.patience) * 100}%` }} /></div>
             </div>
             <div className="bench">
               <div className="cup">
-                {cup.length === 0 && <span className="cup-empty">空杯</span>}
+                {cup.length === 0 && <span className="cup-empty">{job.vessel}</span>}
                 {cup.map((c, i) => (
-                  <div key={i} className="cup-layer" style={{ background: INGS[c].color, color: c === 'espresso' || c === 'choco' ? '#fff' : '#5a4636' }}>
-                    {INGS[c].name}
+                  <div key={i} className="cup-layer" style={{ background: job.ings[c].color, color: job.ings[c].dark ? '#fff' : '#5a4636' }}>
+                    {job.ings[c].name}
                   </div>
                 ))}
               </div>
               <div className="ings">
-                {(Object.keys(INGS) as Ing[]).map((k) => (
-                  <button key={k} className="btn ing" disabled={cup.length >= 4} onClick={() => setCup((c) => [...c, k])}>
-                    <span>{INGS[k].icon}</span>
-                    {INGS[k].name}
+                {ingKeys.map((k) => (
+                  <button
+                    key={k}
+                    className="btn ing"
+                    disabled={cup.length >= 4}
+                    onClick={() => {
+                      setCup((c) => [...c, k])
+                      sfx('pour')
+                    }}
+                  >
+                    <span>{job.ings[k].icon}</span>
+                    {job.ings[k].name}
                   </button>
                 ))}
               </div>
             </div>
             <div className="row">
-              <button className="btn" onClick={() => setCup([])}>🗑 倒掉重做</button>
-              <button className="btn primary grow" disabled={cup.length === 0} onClick={serve}>出杯！</button>
+              <button className="btn" onClick={() => setCup([])}>🗑 重做</button>
+              <button className="btn primary grow" disabled={cup.length === 0} onClick={serve}>{job.serveLabel}</button>
             </div>
             {feedback && (
               <div key={feedback.id} className={`feedback ${feedback.good ? 'good' : 'bad'}`}>
@@ -178,15 +169,15 @@ export function BaristaGame() {
               </div>
             )}
             <button className="btn small link" onClick={() => setShowRecipes((v) => !v)}>{showRecipes ? '收起食譜' : '看食譜'}</button>
-            {showRecipes && <RecipeList pool={pool} />}
+            {showRecipes && <RecipeList job={job} pool={pool} />}
           </div>
         )}
 
         {phase === 'result' && (
           <div className="sheet-body center">
             <div className="result-big">🐟 {earned}</div>
-            <p>做了 {served} 杯・失誤 {missed} 次</p>
-            <p className="prose">可可：「{served >= 6 ? '太厲害了！你天生就是咖啡師！' : served >= 3 ? '辛苦了！做得很好喔。' : '第一次難免手忙腳亂，下次會更好的！'}」</p>
+            <p>完成 {served} 份・失誤 {missed} 次</p>
+            <p className="prose">「{served >= 6 ? job.praise[0] : served >= 3 ? job.praise[1] : job.praise[2]}」</p>
             <button className="btn primary big" onClick={() => useUi.getState().setModal(null)}>下班</button>
           </div>
         )}
@@ -195,13 +186,13 @@ export function BaristaGame() {
   )
 }
 
-function RecipeList({ pool }: { pool: Recipe[] }) {
+function RecipeList({ job, pool }: { job: AssemblyJobDef; pool: JobRecipe[] }) {
   return (
     <div className="recipes">
       {pool.map((r) => (
         <div key={r.id} className="recipe">
           <b>{r.name}</b>
-          <span>{r.steps.map((s) => `${INGS[s].icon}${INGS[s].name}`).join(' → ')}</span>
+          <span>{r.steps.map((s) => `${job.ings[s].icon}${job.ings[s].name}`).join(' → ')}</span>
         </div>
       ))}
     </div>
