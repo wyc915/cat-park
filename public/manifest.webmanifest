@@ -1,0 +1,10 @@
+{
+  "name": "貓貓小鎮",
+  "short_name": "貓貓小鎮",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6ead7",
+  "theme_color": "#f6ead7",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -1,0 +1,110 @@
+import { useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import { lightingAt, type Lighting } from '../../systems/time'
+import { useUi } from '../../store/ui'
+
+function radialTexture() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const g = c.getContext('2d')!
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+  grd.addColorStop(0, 'rgba(255,255,255,1)')
+  grd.addColorStop(0.5, 'rgba(255,255,255,0.45)')
+  grd.addColorStop(1, 'rgba(255,255,255,0)')
+  g.fillStyle = grd
+  g.fillRect(0, 0, 128, 128)
+  return new THREE.CanvasTexture(c)
+}
+
+/** 會隨時間發光的共用材質（窗戶、路燈） */
+export const glowMats = {
+  window: new THREE.MeshStandardMaterial({ color: '#cfe6f2', emissive: '#ffd27a', emissiveIntensity: 0, roughness: 0.4 }),
+  bulb: new THREE.MeshStandardMaterial({ color: '#fff4d6', emissive: '#ffcf6b', emissiveIntensity: 0 }),
+  fountain: new THREE.MeshStandardMaterial({ color: '#8fd3f0', emissive: '#6fc6ff', emissiveIntensity: 0, transparent: true, opacity: 0.85 }),
+  /** 路燈照在地上的光暈 */
+  pool: new THREE.MeshBasicMaterial({ color: '#ffc76a', map: radialTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
+  /** 室內往外看的窗：直接顯示天空色 */
+  sky: new THREE.MeshBasicMaterial({ color: '#a9d8f2', toneMapped: false }),
+}
+
+interface Props {
+  indoor?: boolean
+  shadowSize?: number
+}
+
+export function SceneLighting({ indoor, shadowSize = 22 }: Props) {
+  const sun = useRef<THREE.DirectionalLight>(null)
+  const amb = useRef<THREE.HemisphereLight>(null)
+  const { scene, camera } = useThree()
+  const L = useRef<Lighting | null>(null)
+  const fog = useRef(new THREE.Fog('#ffffff', 22, 48))
+  const bg = useRef(new THREE.Color())
+
+  useFrame(() => {
+    const h = useUi.getState().hour
+    L.current = lightingAt(h, L.current ?? undefined)
+    const l = L.current
+    glowMats.window.emissiveIntensity = l.lamps * 1.1
+    glowMats.bulb.emissiveIntensity = 0.2 + l.lamps * 1.6
+    glowMats.fountain.emissiveIntensity = l.lamps * 0.8
+    glowMats.sky.color.copy(l.sky)
+    glowMats.pool.opacity = l.lamps * 0.55
+
+    if (indoor) {
+      scene.background = bg.current.set('#2b2320')
+      scene.fog = null
+      if (amb.current) {
+        amb.current.color.set('#fff1dc')
+        amb.current.groundColor.set('#b89a80')
+        amb.current.intensity = 1.5
+      }
+      if (sun.current) {
+        sun.current.color.set('#fff0d8').lerp(l.sun, 0.3)
+        sun.current.intensity = 1.6
+        sun.current.position.set(camera.position.x + 3, 10, camera.position.z - 2)
+        sun.current.target.position.set(camera.position.x, 0, camera.position.z - 9)
+        sun.current.target.updateMatrixWorld()
+      }
+      return
+    }
+    scene.background = bg.current.copy(l.sky)
+    fog.current.color.copy(l.fog)
+    scene.fog = fog.current
+    if (amb.current) {
+      amb.current.color.copy(l.amb)
+      amb.current.groundColor.copy(l.amb).multiplyScalar(0.55)
+      amb.current.intensity = l.ambI * 1.05
+    }
+    if (sun.current && !indoor) {
+      sun.current.color.copy(l.sun)
+      sun.current.intensity = l.sunI * 1.1
+      // 陰影跟著攝影機看的地方走
+      const fx = camera.position.x
+      const fz = camera.position.z - 9
+      sun.current.position.set(fx + l.sunDir[0], l.sunDir[1], fz + l.sunDir[2])
+      sun.current.target.position.set(fx, 0, fz)
+      sun.current.target.updateMatrixWorld()
+    }
+  })
+
+  return (
+    <>
+      <hemisphereLight ref={amb} intensity={1.2} />
+      <directionalLight
+        ref={sun}
+        castShadow
+        intensity={1.5}
+        shadow-mapSize={[1024, 1024]}
+        shadow-camera-left={-shadowSize / 2}
+        shadow-camera-right={shadowSize / 2}
+        shadow-camera-top={shadowSize / 2}
+        shadow-camera-bottom={-shadowSize / 2}
+        shadow-camera-near={0.5}
+        shadow-camera-far={50}
+        shadow-bias={-0.0008}
+        shadow-normalBias={0.03}
+      />
+    </>
+  )
+}

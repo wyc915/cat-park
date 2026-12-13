@@ -1,0 +1,41 @@
+import { triggerInteract } from '../store/ui'
+
+/** 每幀讀取的輸入狀態（可變物件，不觸發 React 重繪） */
+export const input = {
+  keys: new Set<string>(),
+  joy: { x: 0, y: 0 }, // 虛擬搖桿 -1~1
+  target: null as null | { x: number; z: number }, // 點擊移動目標
+}
+
+export function moveVector() {
+  let x = input.joy.x
+  let z = input.joy.y
+  const k = input.keys
+  if (k.has('KeyA') || k.has('ArrowLeft')) x -= 1
+  if (k.has('KeyD') || k.has('ArrowRight')) x += 1
+  if (k.has('KeyW') || k.has('ArrowUp')) z -= 1
+  if (k.has('KeyS') || k.has('ArrowDown')) z += 1
+  const len = Math.hypot(x, z)
+  if (len > 1) {
+    x /= len
+    z /= len
+  }
+  return { x, z, len: Math.min(1, len) }
+}
+
+let installed = false
+export function installKeyboard() {
+  if (installed) return
+  installed = true
+  window.addEventListener('keydown', (e) => {
+    if ((e.target as HTMLElement)?.tagName === 'INPUT') return
+    input.keys.add(e.code)
+    if (e.code.startsWith('Arrow') || e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD') input.target = null
+    if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault()
+      triggerInteract()
+    }
+  })
+  window.addEventListener('keyup', (e) => input.keys.delete(e.code))
+  window.addEventListener('blur', () => input.keys.clear())
+}
