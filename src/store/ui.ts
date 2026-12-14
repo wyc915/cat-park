@@ -45,6 +45,8 @@ interface UiState {
   decor: boolean
   decorPick: { mode: 'new'; type: string } | { mode: 'move'; uid: string } | null
   decorSelected: string | null
+  photo: boolean
+  setPhoto: (on: boolean) => void
   goTo: (scene: SceneId, spawn: [number, number, number]) => void
   setModal: (m: Modal) => void
   setNearby: (n: Nearby | null) => void
@@ -70,11 +72,13 @@ export const useUi = create<UiState>()((set, get) => ({
   decor: false,
   decorPick: null,
   decorSelected: null,
+  photo: false,
+  setPhoto: (photo) => set({ photo, modal: null }),
   goTo: (scene, spawn) => {
     if (get().fading) return
     set({ fading: true })
     setTimeout(() => {
-      set({ scene, spawn, nearby: null, modal: null, decor: false, decorPick: null, decorSelected: null })
+      set({ scene, spawn, nearby: null, modal: null, photo: false, decor: false, decorPick: null, decorSelected: null })
       setTimeout(() => set({ fading: false }), 80)
     }, 320)
   },

@@ -9,6 +9,7 @@ import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { useWorld } from '../store/world'
 import { sfx } from '../systems/audio'
+import { act, emote, setPhase as setAct, setTool, splashAt } from '../systems/playerAction'
 import { festivalOf } from '../systems/festival'
 import { todayKey } from '../systems/time'
 import { shiftForExpand } from '../scenes/home/homeGrid'
@@ -50,6 +51,12 @@ export function CatchGame({ mode, bug, spot }: { mode: 'fish' | 'bug'; bug?: str
     return () => cancelAnimationFrame(raf)
   }, [phase, speed])
   useEffect(() => () => clearTimeout(waitTimer.current), [])
+  // 角色手上的工具：打開時拿出來，關掉時收起
+  useEffect(() => {
+    if (!hasTool) return
+    setTool(tool)
+    return () => setTool(null)
+  }, [hasTool, tool])
 
   if (!hasTool)
     return (
@@ -65,16 +72,26 @@ export function CatchGame({ mode, bug, spot }: { mode: 'fish' | 'bug'; bug?: str
       const id = rollFish(useUi.getState().hour)
       setTarget(id)
       setPhase('wait')
-      sfx('splash')
+      setAct('cast')
+      window.setTimeout(() => {
+        sfx('splash')
+        splashAt(act.bobber.x, act.bobber.z)
+        setAct('wait')
+      }, 600)
       waitTimer.current = window.setTimeout(() => {
         setPhase('reel')
+        setAct('bite')
+        splashAt(act.bobber.x, act.bobber.z)
+        emote('player', '！')
         sfx('bite')
-      }, 1200 + Math.random() * 2600)
+      }, 1800 + Math.random() * 2600)
     } else setPhase('reel')
   }
   const hit = () => {
+    setAct(mode === 'fish' ? 'reel' : 'swing')
     if (phase === 'wait') {
       clearTimeout(waitTimer.current)
+      emote('player', '💦')
       setMsg('太早拉竿，魚被嚇跑了……')
       sfx('fail')
       return setPhase('lose')
@@ -86,10 +103,13 @@ export function CatchGame({ mode, bug, spot }: { mode: 'fish' | 'bug'; bug?: str
       useGame.getState().bump(`got:${target}`)
       setMsg(`抓到了 ${ITEMS[target].icon} ${ITEMS[target].name}！`)
       sfx('catch')
+      emote('player', ITEMS[target].icon)
+      if (mode === 'fish') splashAt(act.bobber.x, act.bobber.z, true)
       setPhase('win')
     } else {
       setMsg(mode === 'fish' ? '啊，魚跑掉了……' : '揮空了！蟲飛走了……')
       sfx('fail')
+      emote('player', '💦')
       setPhase('lose')
     }
     if (mode === 'bug') useWorld.getState().setGone(spot)
@@ -97,7 +117,7 @@ export function CatchGame({ mode, bug, spot }: { mode: 'fish' | 'bug'; bug?: str
   const isNew = target && !useGame.getState().museum.includes(target) && (useGame.getState().stats[`got:${target}`] ?? 0) === 1
 
   return (
-    <Sheet title={mode === 'fish' ? '🎣 釣魚' : '🥅 捕蟲'}>
+    <Sheet title={mode === 'fish' ? '🎣 釣魚' : '🥅 捕蟲'} dock>
       {phase === 'ready' && (
         <>
           <p className="prose">{mode === 'fish' ? '甩竿後等浮標動，再在指針進入綠色區域時按「收竿」。' : `有一隻${ITEMS[target]?.name ?? '蟲'}！在指針進入綠色區域時揮網。`}</p>
@@ -121,7 +141,7 @@ export function CatchGame({ mode, bug, spot }: { mode: 'fish' | 'bug'; bug?: str
           <p className={`prose center ${phase === 'win' ? '' : 'muted'}`}>{msg}</p>
           {phase === 'win' && <p className="center muted">{ITEMS[target].desc}・可賣 🐟{ITEMS[target].sell}{isNew ? '・✨新發現！可以捐給博物館' : ''}</p>}
           <div className="row">
-            {mode === 'fish' && <button className="btn primary grow" onClick={() => { setMsg(''); setPhase('ready') }}>再釣一次</button>}
+            {mode === 'fish' && <button className="btn primary grow" onClick={() => { setMsg(''); setPhase('ready'); setAct('hold') }}>再釣一次</button>}
             <button className="btn grow" onClick={close}>{mode === 'fish' ? '收工' : '好'}</button>
           </div>
         </>

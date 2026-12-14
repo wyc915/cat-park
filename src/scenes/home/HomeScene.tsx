@@ -6,6 +6,7 @@ import { useGame, newUid } from '../../store/game'
 import { useUi, registerInteractables } from '../../store/ui'
 import { input } from '../../systems/input'
 import { sfx } from '../../systems/audio'
+import { emote, sitAt } from '../../systems/playerAction'
 import { Player } from '../common/Player'
 import { Room, exitTrigger, roomBounds } from '../common/Room'
 import { SceneLighting } from '../common/SceneLighting'
@@ -17,7 +18,6 @@ const FUN: Partial<Record<FurnitureId, [string, string]>> = {
   box: ['鑽進紙箱', '你縮成一團擠進紙箱……剛剛好！這就是貓的幸福。'],
   yarn: ['玩毛線球', '撥一下、滾一圈、再撲上去！玩得毛都亂了。'],
   tower: ['爬上貓跳台', '從最高處俯瞰整個房間，你是這裡的國王。'],
-  sofa: ['躺在沙發上', '軟綿綿的沙發，讓人不想起來……'],
   scratcher: ['磨爪子', '唰唰唰！爪子變得好俐落。'],
   rug: ['在地毯上打滾', '你在地毯上翻了個肚子，好舒服。'],
   aquarium: ['看魚缸', '小魚游來游去……你的眼睛也跟著轉來轉去。'],
@@ -59,10 +59,28 @@ export function HomeScene() {
       const c = centerOf(p.type, p.x, p.z, p.rot, S)
       const fp = footprint(p.type, p.rot)
       const r = Math.max(fp.w, fp.d) / 2 + 0.7
-      if (p.type === 'bed') {
+      // 坐上（躺上）家具：面向家具正面，站起來時回到正前方
+      const yaw = (-p.rot * Math.PI) / 2
+      const fx = Math.sin(yaw)
+      const fz = Math.cos(yaw)
+      const front = FURNITURE[p.type].d / 2 + 0.45
+      const seat = (y: number, pose: 'sit' | 'sleep', off = 0) =>
+        sitAt({ x: c.x + fx * off, z: c.z + fz * off, y, yaw, pose, back: { x: c.x + fx * front, z: c.z + fz * front } })
+      if (p.type === 'chair' || p.type === 'sofa') {
+        list.push({
+          id: `f-${p.uid}`, label: p.type === 'sofa' ? '窩進沙發' : '坐下', pos: c, r,
+          action: () => {
+            seat(p.type === 'sofa' ? 0.44 : 0.46, 'sit', p.type === 'sofa' ? 0.08 : 0.02)
+            sfx('place')
+            emote('player', p.type === 'sofa' ? '♪' : '…')
+            useUi.getState().showToast(p.type === 'sofa' ? '軟綿綿的沙發，讓人不想起來……' : '你端正地坐好。（移動就會站起來）')
+          },
+        })
+      } else if (p.type === 'bed') {
         list.push({
           id: `f-${p.uid}`, label: '睡覺', pos: c, r,
           action: () => {
+            seat(0.42, 'sleep', 0.1)
             const ok = useGame.getState().sleep()
             if (ok) sfx('sparkle')
             useUi.getState().setModal(

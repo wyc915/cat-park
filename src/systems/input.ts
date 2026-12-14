@@ -5,6 +5,7 @@ export const input = {
   keys: new Set<string>(),
   joy: { x: 0, y: 0 }, // 虛擬搖桿 -1~1
   target: null as null | { x: number; z: number }, // 點擊移動目標
+  run: false, // 點擊移動時，目標夠遠就一路跑過去
 }
 
 export function moveVector() {

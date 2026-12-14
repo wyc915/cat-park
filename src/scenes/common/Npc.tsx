@@ -6,6 +6,8 @@ import { activeEntry, NPCS, type NpcDef, type SceneKey, type ScheduleEntry } fro
 import { registerInteractables, useUi } from '../../store/ui'
 import { openNpcDialog } from '../../systems/npc'
 import { NameTag } from './Props'
+import { Emote } from './Emote'
+import { talking } from '../../systems/playerAction'
 import { playerPos } from './Player'
 import type { Interactable } from './types'
 
@@ -60,6 +62,7 @@ export function Npc({ def, pos, yaw = 0, waypoints, y = 0, pose = 'stand' }: Pro
     }
     motion.current.speed += (speed - motion.current.speed) * Math.min(1, dt * 8)
     motion.current.pose = pose
+    motion.current.talk = talking.id === def.id && performance.now() < talking.until
     if (g.current) {
       g.current.position.set(pos.x, y, pos.z)
       g.current.rotation.y = curYaw.current
@@ -70,6 +73,7 @@ export function Npc({ def, pos, yaw = 0, waypoints, y = 0, pose = 'stand' }: Pro
     <group ref={g} position={[pos.x, y, pos.z]}>
       <CatModel look={def.look} wear={def.wear} motion={motion} />
       <NameTag text={def.name} y={pose === 'sleep' ? 0.9 : 1.35} />
+      <Emote id={def.id} y={pose === 'sleep' ? 1.35 : 1.85} />
       {y === 0 && (
         <mesh rotation-x={-Math.PI / 2} position-y={0.01}>
           <circleGeometry args={[0.38, 20]} />

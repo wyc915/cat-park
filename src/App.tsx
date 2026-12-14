@@ -11,6 +11,7 @@ import { WorldScene } from './scenes/WorldScene'
 import { CafeScene } from './scenes/interiors/CafeScene'
 import { StoreScene } from './scenes/interiors/StoreScene'
 import { useQuality } from './systems/quality'
+import { setThreeGetter } from './systems/capture'
 import { HomeScene } from './scenes/home/HomeScene'
 import { initAudio, setVolumes } from './systems/audio'
 import { todayKey } from './systems/time'
@@ -112,6 +113,7 @@ export default function App() {
         camera={{ fov: 38, near: 0.1, far: 120, position: [0, 10, 12] }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
         onCreated={({ gl, scene, get }) => {
+          setThreeGetter(get)
           if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __three: get })
         }}
       >

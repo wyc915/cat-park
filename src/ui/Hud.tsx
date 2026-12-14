@@ -6,6 +6,7 @@ import { useQuestBadge } from './questBadge'
 import { PERIOD_LABEL, formatHour, periodOf } from '../systems/time'
 import { Joystick } from './Joystick'
 import { DecorPanel } from './DecorPanel'
+import { PhotoMode } from './PhotoMode'
 
 const sceneName = (scene: SceneId) => (scene === 'world' ? '貓貓小鎮' : scene === 'creator' ? '' : buildingOf(scene)?.name ?? '')
 
@@ -33,6 +34,8 @@ export function Hud() {
   const questBadge = useQuestBadge()
   const unread = useGame((s) => s.mail.some((m) => !m.read))
   const period = PERIOD_LABEL[periodOf(hour)]
+  const photo = useUi((s) => s.photo)
+  if (photo) return <PhotoMode />
 
   return (
     <div className="hud">
@@ -61,6 +64,7 @@ export function Hud() {
             )}
             <button className="btn round badge-wrap" onClick={() => useUi.getState().setModal({ kind: 'quests' })} title="生活指南">📋{questBadge && <i className="badge" />}</button>
             <button className="btn round badge-wrap" onClick={() => useUi.getState().setModal({ kind: 'mailbox' })} title="信箱">✉️{unread && <i className="badge" />}</button>
+            <button className="btn round" onClick={() => useUi.getState().setPhoto(true)} title="拍照">📷</button>
             <button className="btn round" onClick={() => useUi.getState().setModal({ kind: 'bag' })} title="背包">🎒</button>
             <button className="btn round" onClick={() => useUi.getState().setModal({ kind: 'settings' })} title="設定">⚙️</button>
           </div>

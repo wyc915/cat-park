@@ -8,7 +8,8 @@ import { useGame } from '../store/game'
 import { registerInteractables, useUi } from '../store/ui'
 import { useWorld } from '../store/world'
 import { input } from '../systems/input'
-import { sfx } from '../systems/audio'
+import { ambient, sfx, type Surface } from '../systems/audio'
+import { act, emote, sitAt } from '../systems/playerAction'
 import { festivalOf } from '../systems/festival'
 import { formatHour, periodOf } from '../systems/time'
 import { Building } from './common/Building'
@@ -120,21 +121,27 @@ export function WorldScene() {
     const list: Interactable[] = [
       { id: 'fountain', label: '看看噴水池', pos: { x: 0, z: 1.9 }, r: 1.2, action: () => ui().setModal({ kind: 'message', title: '噴水池', text: '水面閃閃發亮。丟一枚魚乾幣許個願吧……（你許了一個「明天釣到錦鯉」的願望）' }) },
       { id: 'mailbox', label: '看信箱', pos: { x: MAILBOX.x, z: MAILBOX.z + 0.3 }, r: 1.0, action: () => ui().setModal({ kind: 'mailbox' }) },
-      ...PONDS.map((p) => ({ id: p.id, label: '🎣 釣魚', pos: { x: p.x, z: p.z + p.r + 0.4 }, r: 1.5, action: () => ui().setModal({ kind: 'catch', mode: 'fish', spot: p.id }) }) as Interactable),
+      ...PONDS.map((p) => ({ id: p.id, label: '🎣 釣魚', pos: { x: p.x, z: p.z + p.r + 0.4 }, r: 1.5, action: () => {
+          act.focus = { x: p.x, z: p.z, r: p.r }
+          ui().setModal({ kind: 'catch', mode: 'fish', spot: p.id })
+        } }) as Interactable),
       ...BENCHES.map(([x, z, r], i) => ({
         id: `bench-${i}`,
         label: '坐下來曬太陽',
-        pos: { x: x - Math.sin(r) * 0.8, z: z - Math.cos(r) * 0.8 },
+        pos: { x: x + Math.sin(r) * 0.75, z: z + Math.cos(r) * 0.75 },
         r: 0.9,
         action: () => {
+          sitAt({ x: x + Math.sin(r) * 0.04, z: z + Math.cos(r) * 0.04, y: 0.45, yaw: r, pose: 'sit', back: { x: x + Math.sin(r) * 0.8, z: z + Math.cos(r) * 0.8 } })
+          sfx('place')
           const h = ui().hour
           const p = periodOf(h)
-          if (p === 'night') return ui().setModal({ kind: 'message', title: '長椅', text: '晚上的風涼涼的。你望著星星發了一會兒呆。' })
-          if (Date.now() - sunCooldown.t < 30 * 60_000) return ui().showToast('剛剛才曬過，暖洋洋的～')
+          if (p === 'night') return emote('player', '🌙'), ui().showToast('晚上的風涼涼的，你望著星星發呆。')
+          if (Date.now() - sunCooldown.t < 30 * 60_000) return ui().showToast('剛剛才曬過，暖洋洋的～（移動就會站起來）')
           sunCooldown.t = Date.now()
           useGame.getState().restoreEnergy(8)
           useGame.getState().bump('sunbathe')
-          ui().setModal({ kind: 'message', title: '曬太陽', text: '暖暖的陽光灑在背上，你瞇起眼睛打了個呼嚕。體力 +8' })
+          emote('player', '☀️')
+          ui().showToast('暖暖的陽光灑在背上……呼嚕～ 體力 +8')
         },
       })),
     ]
@@ -229,9 +236,17 @@ export function WorldScene() {
         <BugSpot key={id} id={id} x={x} z={z} />
       ))}
       <SceneNpcs scene="world" />
-      <Player colliders={colliders} bounds={BOUNDS} interactables={interactables} triggers={triggers} />
+      <Player colliders={colliders} bounds={BOUNDS} interactables={interactables} triggers={triggers} surface={surfaceAt} />
     </>
   )
+}
+
+const STONE = [...ROADS, ...doorPaths()]
+/** 腳下是石板路還是草地 */
+function surfaceAt(x: number, z: number): Surface {
+  if (Math.hypot(x, z) < 4.6) return 'stone'
+  for (const [cx, cz, w, d] of STONE) if (Math.abs(x - cx) <= w / 2 && Math.abs(z - cz) <= d / 2) return 'stone'
+  return 'grass'
 }
 
 /** 進入室內時的出生點：門口內側，面向房間裡面 */
@@ -329,6 +344,7 @@ function BugSpot({ id, x, z }: { id: string; x: number; z: number }) {
           useWorld.getState().setGone(id, 60_000)
           return useUi.getState().setModal({ kind: 'message', title: ITEMS[bug].name, text: `${ITEMS[bug].name}被你嚇跑了！要用捕蟲網才抓得到（便利商店有賣）。` })
         }
+        act.focus = { x: pos.current.x, z: pos.current.z }
         useUi.getState().setModal({ kind: 'catch', mode: 'bug', bug, spot: id })
       },
     }
@@ -384,13 +400,16 @@ function BugSpot({ id, x, z }: { id: string; x: number; z: number }) {
 function OcclusionFade() {
   useEffect(() => {
     fadeUniforms.uFadeOn.value = 1
+    ambient.outdoor = true
     return () => {
       fadeUniforms.uFadeOn.value = 0
+      ambient.outdoor = false
     }
   }, [])
   useFrame(({ camera }) => {
     fadeUniforms.uFadePlayer.value.set(playerPos.x, 0.8, playerPos.z)
     fadeUniforms.uFadeCam.value.copy(camera.position)
+    ambient.fountain = Math.hypot(playerPos.x, playerPos.z)
   })
   return null
 }

@@ -2,7 +2,8 @@ import { NPCS, pickLine } from '../data/npcs'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { periodOf } from './time'
-import { sfx } from './audio'
+import { emote } from './playerAction'
+import type { NpcDef } from '../data/npcs'
 
 export function openNpcDialog(npcId: string, note?: string) {
   const npc = NPCS[npcId]
@@ -13,6 +14,24 @@ export function openNpcDialog(npcId: string, note?: string) {
   if (!met) useGame.getState().bump(`met:${npcId}`)
   const text = met ? pickLine(npc, periodOf(ui.hour), useGame.getState().friendship[npcId] ?? 0, g.profile?.name ?? '', note) : npc.hello
   ui.setModal({ kind: 'dialog', npcId, text })
-  sfx('meow')
+  const f = useGame.getState().friendship[npcId] ?? 0
+  const pool = f >= 60 && Math.random() < 0.5 ? ['♥'] : !met ? ['！'] : EMOTES[npc.personality]
+  emote(npcId, pool[Math.floor(Math.random() * pool.length)])
   if (first) ui.showToast(`和${npc.name}聊天，好感度提升了 ♥`)
+}
+
+const EMOTES: Record<NpcDef['personality'], string[]> = {
+  peppy: ['♪', '✨', '！'],
+  gentle: ['♥', '🌸', '♪'],
+  lazy: ['💤', '🍙', '♪'],
+  smart: ['💡', '…', '！'],
+  cool: ['♪', '😎', '…'],
+}
+const BASE: Record<NpcDef['personality'], number> = { peppy: 1.35, gentle: 1.12, smart: 0.98, cool: 0.86, lazy: 0.74 }
+
+/** 每位居民固定的說話音高（個性 + 名字微調） */
+export function voicePitch(npc: NpcDef) {
+  let h = 0
+  for (const c of npc.id) h = (h * 31 + c.charCodeAt(0)) % 997
+  return BASE[npc.personality] * (0.92 + (h % 17) / 100)
 }

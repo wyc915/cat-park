@@ -8,6 +8,7 @@ import { periodOf, type Period } from './time'
 let ctx: AudioContext | null = null
 let bgmGain: GainNode
 let sfxGain: GainNode
+let ambGain: GainNode
 let vol = { bgm: 0.5, sfx: 0.7 }
 let getHour: () => number = () => 12
 
@@ -16,6 +17,7 @@ export function setVolumes(bgm: number, sfx: number) {
   if (!ctx) return
   bgmGain.gain.setTargetAtTime(bgm * 0.22, ctx.currentTime, 0.2)
   sfxGain.gain.setTargetAtTime(sfx * 0.5, ctx.currentTime, 0.05)
+  ambGain.gain.setTargetAtTime(sfx * 0.35, ctx.currentTime, 0.2)
 }
 
 export function initAudio(hourGetter: () => number) {
@@ -42,8 +44,11 @@ export function initAudio(hourGetter: () => number) {
     fb.connect(delay)
     delay.connect(ctx.destination)
     sfxGain.connect(ctx.destination)
+    ambGain = ctx.createGain()
+    ambGain.connect(ctx.destination)
     setVolumes(vol.bgm, vol.sfx)
     startBgm()
+    startAmbient()
     window.removeEventListener('pointerdown', start)
     window.removeEventListener('keydown', start)
   }
@@ -67,7 +72,7 @@ function tone(freq: number, t: number, dur: number, type: OscillatorType, gain: 
   o.stop(t + dur + 0.05)
 }
 
-function noise(t: number, dur: number, gain: number, freq: number) {
+function noise(t: number, dur: number, gain: number, freq: number, q = 1, dest?: AudioNode) {
   if (!ctx) return
   const len = Math.floor(ctx.sampleRate * dur)
   const buf = ctx.createBuffer(1, len, ctx.sampleRate)
@@ -78,11 +83,12 @@ function noise(t: number, dur: number, gain: number, freq: number) {
   const f = ctx.createBiquadFilter()
   f.type = 'bandpass'
   f.frequency.value = freq
+  f.Q.value = q
   const g = ctx.createGain()
   g.gain.value = gain
   src.connect(f)
   f.connect(g)
-  g.connect(sfxGain)
+  g.connect(dest ?? sfxGain)
   src.start(t)
 }
 
@@ -159,4 +165,83 @@ function scheduleStep() {
   if (bar === 14 && Math.random() < 0.5) tone(midi(s.root + 24 + s.steps[Math.floor(Math.random() * 4)]), nextTime, beat * 2, 'sine', 0.08, bgmGain)
   nextTime += beat
   step++
+}
+
+// ---------- 貓語（對話逐字的聲音） ----------
+/** pitch 約 0.7~1.4；每個字一聲短短的「喵」 */
+export function voice(pitch: number, ch: string) {
+  if (!ctx || vol.sfx <= 0) return
+  const t = ctx.currentTime
+  const code = ch.charCodeAt(0)
+  const base = 380 * pitch * (1 + ((code % 7) - 3) * 0.05)
+  const dur = 0.06 + (code % 3) * 0.012
+  tone(base, t, dur, 'triangle', 0.16, sfxGain, base * (code % 2 ? 1.25 : 0.85))
+  tone(base * 2.02, t, dur * 0.8, 'sine', 0.05, sfxGain)
+}
+
+// ---------- 腳步聲 ----------
+export type Surface = 'grass' | 'stone' | 'wood'
+export function footstep(surface: Surface, run: boolean) {
+  if (!ctx || vol.sfx <= 0) return
+  const t = ctx.currentTime
+  const g = run ? 1.25 : 1
+  if (surface === 'grass') noise(t, 0.07, 0.22 * g, 2600 + Math.random() * 800, 0.8)
+  else if (surface === 'stone') {
+    noise(t, 0.04, 0.2 * g, 1500 + Math.random() * 300, 2)
+    tone(900 + Math.random() * 120, t, 0.03, 'sine', 0.03 * g, sfxGain)
+  } else {
+    noise(t, 0.05, 0.22 * g, 700 + Math.random() * 150, 3)
+    tone(170 + Math.random() * 30, t, 0.06, 'sine', 0.12 * g, sfxGain)
+  }
+}
+
+// ---------- 環境音 ----------
+/** 由場景設定：是否在戶外、離噴水池多遠 */
+export const ambient = { outdoor: false, fountain: 99 }
+let waterGain: GainNode | null = null
+
+function startAmbient() {
+  if (!ctx) return
+  // 噴水池：持續的濾波噪音，音量依距離調整
+  const len = ctx.sampleRate * 2
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
+  const src = ctx.createBufferSource()
+  src.buffer = buf
+  src.loop = true
+  const f = ctx.createBiquadFilter()
+  f.type = 'bandpass'
+  f.frequency.value = 1400
+  f.Q.value = 0.6
+  waterGain = ctx.createGain()
+  waterGain.gain.value = 0
+  src.connect(f)
+  f.connect(waterGain)
+  waterGain.connect(ambGain)
+  src.start()
+
+  setInterval(() => {
+    if (!ctx || !waterGain) return
+    const t = ctx.currentTime
+    const w = ambient.outdoor ? Math.max(0, 1 - ambient.fountain / 9) ** 2 * 0.5 : 0
+    waterGain.gain.setTargetAtTime(w, t, 0.3)
+    if (!ambient.outdoor || document.hidden) return
+    const p = periodOf(getHour())
+    if ((p === 'dawn' || p === 'day') && Math.random() < (p === 'dawn' ? 0.12 : 0.07)) chirp(t)
+    if ((p === 'night' || p === 'dusk') && Math.random() < (p === 'night' ? 0.35 : 0.12)) cricket(t)
+  }, 250)
+}
+
+function chirp(t: number) {
+  const base = 2600 + Math.random() * 1600
+  const n = 2 + Math.floor(Math.random() * 4)
+  for (let i = 0; i < n; i++) {
+    const s = t + i * (0.07 + Math.random() * 0.05)
+    tone(base * (1 + Math.random() * 0.15), s, 0.06, 'sine', 0.18, ambGain, base * (Math.random() < 0.5 ? 1.35 : 0.8))
+  }
+}
+function cricket(t: number) {
+  const f = 4200 + Math.random() * 500
+  for (let i = 0; i < 3; i++) tone(f, t + i * 0.045, 0.03, 'square', 0.03, ambGain)
 }

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useRef, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CATALOG_ORDER, FURNITURE } from '../data/furniture'
 import { CAT_LABEL, ITEMS, type ItemCat, type WearSlot } from '../data/items'
 import { JOBS, canStartJob } from '../data/jobs'
@@ -6,8 +6,9 @@ import { NPCS, friendshipHearts, type NpcAction } from '../data/npcs'
 import { SHOPS, type ShopId } from '../data/shops'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
-import { setVolumes, sfx } from '../systems/audio'
-import { openNpcDialog } from '../systems/npc'
+import { setVolumes, sfx, voice } from '../systems/audio'
+import { openNpcDialog, voicePitch } from '../systems/npc'
+import { emote, talking } from '../systems/playerAction'
 import { formatHour } from '../systems/time'
 import { QUALITY_LABEL, autoTier } from '../systems/quality'
 // 小遊戲與活動視窗延後載入
@@ -27,10 +28,10 @@ const QuestSheet = act('QuestSheet')
 const SalonSheet = act('SalonSheet')
 const TownhallSheet = act('TownhallSheet')
 
-export function Sheet({ title, children, onClose, wide }: { title: ReactNode; children: ReactNode; onClose?: () => void; wide?: boolean }) {
+export function Sheet({ title, children, onClose, wide, dock }: { title: ReactNode; children: ReactNode; onClose?: () => void; wide?: boolean; dock?: boolean }) {
   const close = onClose ?? (() => useUi.getState().setModal(null))
   return (
-    <div className="backdrop" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+    <div className={`backdrop ${dock ? 'dock' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className={`sheet ${wide ? 'wide' : ''}`}>
         <div className="sheet-head">
           <h2>{title}</h2>
@@ -133,6 +134,36 @@ function runAction(npcId: string, a: NpcAction) {
   void npcId
 }
 
+/** 逐字顯示對話，每個字配一聲貓語；點一下直接顯示全部 */
+function TypeText({ text, npcId }: { text: string; npcId: string }) {
+  const [n, setN] = useState(0)
+  const chars = useMemo(() => Array.from(text), [text])
+  const pitch = useMemo(() => voicePitch(NPCS[npcId]), [npcId])
+  useEffect(() => {
+    if (n >= chars.length) {
+      talking.until = 0
+      return
+    }
+    const ch = chars[n]
+    const pause = /[，。！？…～、]/.test(ch) ? 140 : /\s/.test(ch) ? 20 : 38
+    talking.id = npcId
+    talking.until = performance.now() + 400
+    const t = window.setTimeout(() => {
+      if (n % 2 === 0 && !/[\s，。！？…～、「」（）]/.test(ch)) voice(pitch, ch)
+      setN(n + 1)
+    }, pause)
+    return () => clearTimeout(t)
+  }, [n, chars, npcId, pitch])
+  const done = n >= chars.length
+  return (
+    <p className="dialog-text" onPointerDown={() => setN(chars.length)}>
+      {chars.slice(0, n).join('')}
+      <span className="ghost">{chars.slice(n).join('')}</span>
+      {done && <i className="dialog-next">▼</i>}
+    </p>
+  )
+}
+
 function NpcDialog({ npcId, text }: { npcId: string; text: string }) {
   const npc = NPCS[npcId]
   const f = useGame((s) => s.friendship[npcId] ?? 0)
@@ -149,7 +180,7 @@ function NpcDialog({ npcId, text }: { npcId: string; text: string }) {
           <small>{npc.title}</small>
           <span className="hearts">{friendshipHearts(f)}</span>
         </div>
-        <p className="dialog-text">{text}</p>
+        <TypeText key={text} text={text} npcId={npcId} />
         <div className="dialog-options">
           <button className="btn" onClick={() => openNpcDialog(npcId)}>💬 聊天</button>
           <button className="btn" onClick={() => ui.setModal({ kind: 'gift', npcId })}>🎁 送禮</button>
@@ -189,6 +220,7 @@ function GiftPicker({ npcId }: { npcId: string }) {
     const t = daily.tasks.find((q) => q.kind === 'deliver' && !q.done && q.npc === npcId && q.target === id)
     if (t) useGame.getState().setDaily({ ...daily, tasks: daily.tasks.map((q) => (q === t ? { ...q, done: true } : q)) })
     sfx('sparkle')
+    emote(npcId, liked ? '♥' : '♪')
     ui.setModal({
       kind: 'dialog',
       npcId,

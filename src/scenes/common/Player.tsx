@@ -1,14 +1,17 @@
-import { useEffect, useRef } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CatModel, type CatMotion } from '../../cat/CatModel'
 import { useGame } from '../../store/game'
 import { useUi, dynamicInteractables } from '../../store/ui'
+import { input, moveVector } from '../../systems/input'
+import { act, standUp } from '../../systems/playerAction'
+import { footstep, type Surface } from '../../systems/audio'
+import { Emote } from './Emote'
+import { resolveCollisions, type Bounds, type Collider, type Interactable, type Trigger } from './types'
 
 /** 玩家目前位置（給居民轉頭、蝴蝶逃跑等使用） */
 export const playerPos = { x: 0, z: 0 }
-import { input, moveVector } from '../../systems/input'
-import { resolveCollisions, type Bounds, type Collider, type Interactable, type Trigger } from './types'
 
 interface Props {
   colliders: Collider[]
@@ -18,36 +21,55 @@ interface Props {
   camOffset?: [number, number, number]
   camClamp?: Bounds // 攝影機跟隨範圍
   frozen?: boolean
+  surface?: (x: number, z: number) => Surface // 腳下的地面（決定腳步聲）
 }
 
 const SPEED = 3.4
+const RUN = 1.7 // 跑步倍率
+const STRIDE = 0.62 // 每走多遠一聲腳步
 
-export function Player({ colliders, bounds, interactables, triggers = [], camOffset = [0, 12, 12.5], camClamp, frozen }: Props) {
+export function Player({ colliders, bounds, interactables, triggers = [], camOffset = [0, 12, 12.5], camClamp, frozen, surface }: Props) {
   const look = useGame((s) => s.profile?.look)
   const wear = useGame((s) => s.profile?.wear)
   const idle = useRef(0)
   const spawn = useUi((s) => s.spawn)
   const group = useRef<THREE.Group>(null)
-  const motion = useRef<CatMotion>({ speed: 0 })
+  const shadow = useRef<THREE.Mesh>(null)
+  const motion = useRef<CatMotion>({ speed: 0, tip: new THREE.Vector3() })
   const pos = useRef({ x: spawn[0], z: spawn[1] })
   const yaw = useRef(spawn[2])
   const insideTriggers = useRef(new Set<string>())
-  const { camera, size } = useThree()
+  const { camera, size, gl } = useThree()
   const camTarget = useRef(new THREE.Vector3())
+  const walked = useRef(0)
+  const dust = useRef<{ emit: (x: number, z: number) => void }>(null)
+  const dustTimer = useRef(0)
 
   // 進場：放在出生點，並把出生點上的觸發區標記為「已在裡面」，避免一進來就又被送走
   useEffect(() => {
     pos.current = { x: spawn[0], z: spawn[1] }
     yaw.current = spawn[2]
     input.target = null
+    standUp()
     insideTriggers.current = new Set(triggers.filter((t) => inRect(pos.current, t)).map((t) => t.id))
     snapCamera()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spawn])
 
+  // 滾輪縮放鏡頭
+  useEffect(() => {
+    const el = gl.domElement
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      act.zoom = Math.max(0.55, Math.min(1.25, act.zoom * (1 + e.deltaY * 0.0012)))
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [gl])
+
+  const camK = () => (size.width < size.height ? 1.45 : 1) * act.zoom
   function camPos(out: THREE.Vector3) {
-    const portrait = size.width < size.height
-    const k = portrait ? 1.45 : 1
+    const k = camK()
     let cx = pos.current.x
     let cz = pos.current.z
     if (camClamp) {
@@ -55,7 +77,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
       cz = Math.max(camClamp.minZ, Math.min(camClamp.maxZ, cz))
     }
     camTarget.current.set(cx, 0.5, cz)
-    return out.set(cx + camOffset[0], 0.5 + camOffset[1] * k, cz + camOffset[2] * k)
+    return out.set(cx + camOffset[0] * k, 0.5 + camOffset[1] * k, cz + camOffset[2] * k)
   }
   function snapCamera() {
     camPos(camera.position)
@@ -66,10 +88,11 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     const ui = useUi.getState()
-    const blocked = frozen || ui.modal !== null || ui.fading || ui.decor
+    const blocked = frozen || ui.modal !== null || ui.fading || ui.decor || ui.photo
     let mx = 0
     let mz = 0
     let mag = 0
+    let run = false
     if (!blocked) {
       const mv = moveVector()
       if (mv.len > 0.05) {
@@ -77,6 +100,8 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
         mz = mv.z
         mag = mv.len
         input.target = null
+        // Shift 或搖桿推到底 = 跑步
+        run = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') || Math.hypot(input.joy.x, input.joy.y) > 0.97
       } else if (input.target) {
         const dx = input.target.x - pos.current.x
         const dz = input.target.z - pos.current.z
@@ -86,34 +111,81 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
           mx = dx / dist
           mz = dz / dist
           mag = Math.min(1, dist * 2)
+          if (dist > 4.5 || input.run) run = true
+          if (dist > 4.5) input.run = true
         }
       }
+      if (!input.target) input.run = false
     } else {
       input.target = null
     }
 
-    if (mag > 0) {
-      const prev = { ...pos.current }
-      pos.current.x += mx * SPEED * mag * dt
-      pos.current.z += mz * SPEED * mag * dt
-      resolveCollisions(pos.current, colliders, bounds)
-      // 被卡住時取消點擊目標
-      if (input.target && Math.hypot(pos.current.x - prev.x, pos.current.z - prev.z) < SPEED * mag * dt * 0.15) input.target = null
-      const targetYaw = Math.atan2(mx, mz)
-      let diff = targetYaw - yaw.current
-      diff = Math.atan2(Math.sin(diff), Math.cos(diff))
-      yaw.current += diff * Math.min(1, dt * 12)
+    // 坐著時：一移動就站起來
+    const seat = act.seat
+    if (seat && mag > 0) {
+      pos.current = { ...seat.back }
+      standUp()
     }
-    motion.current.speed += (mag - motion.current.speed) * Math.min(1, dt * 10)
+    const sitting = act.seat
+
+    const spd = mag * (run ? RUN : 1)
+    if (mag > 0 && !sitting) {
+      const prev = { ...pos.current }
+      pos.current.x += mx * SPEED * spd * dt
+      pos.current.z += mz * SPEED * spd * dt
+      resolveCollisions(pos.current, colliders, bounds)
+      const moved = Math.hypot(pos.current.x - prev.x, pos.current.z - prev.z)
+      // 被卡住時取消點擊目標
+      if (input.target && moved < SPEED * spd * dt * 0.15) input.target = null
+      const targetYaw = Math.atan2(mx, mz)
+      turnTo(targetYaw, dt * 12)
+      // 腳步聲
+      walked.current += moved
+      if (walked.current > STRIDE * (run ? 1.25 : 1)) {
+        walked.current = 0
+        footstep(surface ? surface(pos.current.x, pos.current.z) : 'wood', run)
+      }
+      // 跑步揚塵
+      if (run && moved > 0.01) {
+        dustTimer.current -= dt
+        if (dustTimer.current < 0) {
+          dustTimer.current = 0.09
+          dust.current?.emit(pos.current.x - mx * 0.3, pos.current.z - mz * 0.3)
+        }
+      }
+    }
+    if (sitting) {
+      pos.current.x = sitting.x
+      pos.current.z = sitting.z
+      turnTo(sitting.yaw, dt * 10)
+    } else if (act.tool && act.focus) {
+      turnTo(Math.atan2(act.focus.x - pos.current.x, act.focus.z - pos.current.z), dt * 8)
+    } else if (ui.photo && act.lookAtCam) {
+      turnTo(Math.atan2(camera.position.x - pos.current.x, camera.position.z - pos.current.z), dt * 8)
+    }
+
+    motion.current.speed += (spd - motion.current.speed) * Math.min(1, dt * 10)
     // 閒置太久會坐下，再久一點就趴著睡
-    idle.current = mag > 0 || blocked ? 0 : idle.current + dt
-    motion.current.pose = idle.current > 25 ? 'sleep' : idle.current > 5 ? 'sit' : 'stand'
+    idle.current = mag > 0 || (blocked && !ui.photo) || act.tool ? 0 : idle.current + dt
+    motion.current.pose = sitting
+      ? sitting.pose
+      : ui.photo && act.photoPose
+        ? act.photoPose
+        : idle.current > 25
+          ? 'sleep'
+          : idle.current > 5
+            ? 'sit'
+            : 'stand'
+    motion.current.tool = act.tool
+    motion.current.toolPhase = act.phase
+    motion.current.toolT = (performance.now() - act.phaseAt) / 1000
 
     const g = group.current
     if (g) {
-      g.position.set(pos.current.x, 0, pos.current.z)
+      g.position.set(pos.current.x, sitting ? sitting.y : 0, pos.current.z)
       g.rotation.y = yaw.current
     }
+    if (shadow.current) shadow.current.visible = !sitting
 
     // 觸發區（門口）
     if (!blocked) {
@@ -126,7 +198,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
       }
     }
 
-    // 最近的可互動物件
+    // 最近的可互動物件（坐著時不顯示，避免一直跳出「坐下」）
     let best: Interactable | null = null
     let bestD = Infinity
     const check = (it: Interactable) => {
@@ -136,8 +208,10 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
         bestD = d
       }
     }
-    interactables.forEach(check)
-    dynamicInteractables.forEach(check)
+    if (!sitting) {
+      interactables.forEach(check)
+      dynamicInteractables.forEach(check)
+    }
     playerPos.x = pos.current.x
     playerPos.z = pos.current.z
     const b = best as Interactable | null
@@ -147,22 +221,146 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
     camPos(desired.current)
     camera.position.lerp(desired.current, Math.min(1, dt * 5))
     // 攝影機角度固定：看向「目前相機位置 - 偏移」，就不會因 lerp 而晃動
-    const k = size.width < size.height ? 1.45 : 1
-    camera.lookAt(camera.position.x - camOffset[0], camera.position.y - camOffset[1] * k, camera.position.z - camOffset[2] * k)
+    const k = camK()
+    camera.lookAt(camera.position.x - camOffset[0] * k, camera.position.y - camOffset[1] * k, camera.position.z - camOffset[2] * k)
   })
+
+  function turnTo(target: number, rate: number) {
+    let diff = target - yaw.current
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff))
+    yaw.current += diff * Math.min(1, rate)
+  }
 
   if (!look) return null
   return (
-    <group ref={group}>
-      <CatModel look={look} wear={wear} motion={motion} />
-      <mesh rotation-x={-Math.PI / 2} position-y={0.01}>
-        <circleGeometry args={[0.38, 20]} />
-        <meshBasicMaterial color="#000" transparent opacity={0.15} depthWrite={false} />
-      </mesh>
-    </group>
+    <>
+      <group ref={group}>
+        <CatModel look={look} wear={wear} motion={motion} />
+        <Emote id="player" y={1.55} />
+        <mesh ref={shadow} rotation-x={-Math.PI / 2} position-y={0.01}>
+          <circleGeometry args={[0.38, 20]} />
+          <meshBasicMaterial color="#000" transparent opacity={0.15} depthWrite={false} />
+        </mesh>
+      </group>
+      <Dust ref={dust} />
+      <FishingFx tip={motion.current.tip!} />
+    </>
   )
 }
 
 function inRect(p: { x: number; z: number }, t: { x: number; z: number; w: number; d: number }) {
   return Math.abs(p.x - t.x) <= t.w / 2 && Math.abs(p.z - t.z) <= t.d / 2
+}
+
+// ======================= 跑步揚塵 =======================
+const DUST_N = 14
+const Dust = forwardRef<{ emit: (x: number, z: number) => void }>(function Dust(_, ref) {
+  const mesh = useRef<THREE.InstancedMesh>(null)
+  const parts = useMemo(() => Array.from({ length: DUST_N }, () => ({ x: 0, z: 0, t: 99, s: 1 })), [])
+  const next = useRef(0)
+  const m4 = useMemo(() => new THREE.Matrix4(), [])
+  useImperativeHandle(ref, () => ({
+    emit: (x, z) => {
+      const p = parts[next.current++ % DUST_N]
+      p.x = x + (Math.random() - 0.5) * 0.2
+      p.z = z + (Math.random() - 0.5) * 0.2
+      p.t = 0
+      p.s = 0.7 + Math.random() * 0.5
+    },
+  }))
+  useFrame((_, dt) => {
+    const m = mesh.current
+    if (!m) return
+    parts.forEach((p, i) => {
+      p.t += dt
+      const life = p.t / 0.5
+      const k = life >= 1 ? 0 : Math.sin(life * Math.PI) * 0.16 * p.s
+      m4.makeScale(k, k * 0.8, k).setPosition(p.x, 0.08 + life * 0.18, p.z)
+      m.setMatrixAt(i, m4)
+    })
+    m.instanceMatrix.needsUpdate = true
+  })
+  return (
+    <instancedMesh ref={mesh} args={[undefined, undefined, DUST_N]} frustumCulled={false}>
+      <sphereGeometry args={[1, 8, 6]} />
+      <meshBasicMaterial color="#efe4d2" transparent opacity={0.8} depthWrite={false} />
+    </instancedMesh>
+  )
+})
+
+// ======================= 釣魚：浮標、釣線、水波 =======================
+function FishingFx({ tip }: { tip: THREE.Vector3 }) {
+  const bob = useRef<THREE.Group>(null)
+  const line = useMemo(() => {
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3))
+    return new THREE.Line(geo, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 }))
+  }, [])
+  const rings = useRef<(THREE.Mesh | null)[]>([])
+  useFrame((s) => {
+    const fishing = act.tool === 'rod' && act.focus
+    const tt = (performance.now() - act.phaseAt) / 1000
+    // 浮標在池塘裡、玩家前方
+    const showBob = fishing && (act.phase === 'wait' || act.phase === 'bite' || (act.phase === 'cast' && tt > 0.4))
+    if (fishing && act.focus) {
+      const dx = act.focus.x - playerPos.x
+      const dz = act.focus.z - playerPos.z
+      const d = Math.hypot(dx, dz) || 1
+      const reach = Math.max(2, d - (act.focus.r ?? 1) * 0.15)
+      act.bobber.x = playerPos.x + (dx / d) * reach
+      act.bobber.z = playerPos.z + (dz / d) * reach
+    }
+    if (bob.current) {
+      bob.current.visible = !!showBob
+      const dip = act.phase === 'bite' ? (Math.sin(s.clock.elapsedTime * 22) > 0.2 ? -0.09 : -0.02) : Math.sin(s.clock.elapsedTime * 2.2) * 0.015
+      const land = act.phase === 'cast' ? Math.max(0, 1 - (tt - 0.4) / 0.25) * 0.8 : 0
+      bob.current.position.set(act.bobber.x, 0.06 + dip + land, act.bobber.z)
+    }
+    line.visible = !!showBob
+    if (showBob && bob.current) {
+      const a = line.geometry.attributes.position as THREE.BufferAttribute
+      a.setXYZ(0, tip.x, tip.y, tip.z)
+      a.setXYZ(1, bob.current.position.x, bob.current.position.y + 0.06, bob.current.position.z)
+      a.needsUpdate = true
+      line.geometry.computeBoundingSphere()
+    }
+    // 水波：擴散的圓圈
+    const now = performance.now()
+    rings.current.forEach((r, i) => {
+      if (!r) return
+      const sp = act.splashes[act.splashes.length - 1 - Math.floor(i / 2)]
+      const age = sp ? (now - sp.t) / 1000 - (i % 2) * 0.25 : 99
+      const life = age / (sp?.big ? 1.3 : 1)
+      if (!sp || age < 0 || life > 1) {
+        r.visible = false
+        return
+      }
+      r.visible = true
+      const k = (sp.big ? 0.4 : 0.2) + life * (sp.big ? 1.4 : 0.8)
+      r.scale.set(k, k, 1)
+      r.position.set(sp.x, 0.07, sp.z)
+      ;(r.material as THREE.MeshBasicMaterial).opacity = (1 - life) * 0.8
+    })
+  })
+  return (
+    <>
+      <group ref={bob} visible={false}>
+        <mesh position-y={0.05}>
+          <sphereGeometry args={[0.1, 10, 8]} />
+          <meshBasicMaterial color="#e8505b" />
+        </mesh>
+        <mesh position-y={0.14}>
+          <sphereGeometry args={[0.07, 10, 8]} />
+          <meshBasicMaterial color="#ffffff" />
+        </mesh>
+      </group>
+      <primitive object={line} />
+      {[0, 1, 2, 3].map((i) => (
+        <mesh key={i} ref={(m) => void (rings.current[i] = m)} rotation-x={-Math.PI / 2} visible={false}>
+          <ringGeometry args={[0.85, 1, 28]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.7} depthWrite={false} />
+        </mesh>
+      ))}
+    </>
+  )
 }
