@@ -8,6 +8,7 @@ export type Personality = 'gentle' | 'lazy' | 'peppy' | 'cool' | 'smart'
 export type SceneKey =
   | 'world' | 'cafe' | 'store' | 'home' | 'furniture' | 'boutique' | 'restaurant' | 'bar' | 'supermarket'
   | 'post' | 'library' | 'salon' | 'townhall' | 'museum' | 'visit' | 'florist' | 'bakery' | 'sweets'
+  | 'photo' | 'clinic' | 'observatory' | 'greenhouse' | 'bath' | 'tackle'
 
 export interface ScheduleEntry {
   from: number
@@ -57,6 +58,72 @@ export interface NpcDef {
 const L = (breed: CatLook['breed'], pattern: CatLook['pattern'], color1: string, color2: string, eye: string): CatLook => ({ breed, pattern, color1, color2, eye })
 
 export const NPCS: Record<string, NpcDef> = {
+  shan: {
+    id: 'shan', name: '閃閃', title: '照相館老闆', personality: 'peppy',
+    look: L('fold', 'tortie', '#5b4a44', '#e8a05a', '#e0a526'), wear: { hat: 'hatCap', neck: 'neckCamera' },
+    likes: ['starPiece', 'iceMacaron', 'flowerRose'],
+    hello: '來來來，笑一個！我是閃閃，小鎮的每個好時刻我都想拍下來！',
+    schedule: [
+      { from: 9, to: 19, scene: 'photo', x: 0, z: -2.6, y: 0.5 },
+      { from: 19, to: 21, scene: 'world', x: 2.3, z: 1.6, roam: true, note: '在廣場找夜景的好角度' },
+    ],
+    actions: [{ kind: 'shop', shop: 'photo', label: '📷 看看商品' }],
+  },
+  baibai: {
+    id: 'baibai', name: '白白', title: '貓咪醫生', personality: 'smart',
+    look: L('mix', 'solid', '#f7f3ec', '#f7f3ec', '#6bb2e8'), wear: { face: 'faceGlasses' },
+    likes: ['herbTea', 'fishKoi', 'apple'],
+    hello: '你好，我是白白醫生。累了、不舒服了就來找我，別硬撐喔。',
+    schedule: [
+      { from: 8, to: 20, scene: 'clinic', x: 0, z: -2.6, y: 0.5 },
+      { from: 20, to: 22, scene: 'bath', x: -3.0, z: 1.2, yaw: Math.PI / 2, pose: 'sit', note: '下班後泡個湯放鬆' },
+    ],
+    actions: [{ kind: 'shop', shop: 'clinic', label: '💊 買保健品' }],
+  },
+  wang: {
+    id: 'wang', name: '小望', title: '天文台台長', personality: 'lazy',
+    look: L('longhair', 'solid', '#3c4a6b', '#3c4a6b', '#f2c94c'), wear: { hat: 'hatStar' },
+    likes: ['starPiece', 'starCandy', 'milk'],
+    hello: '呼啊……我是小望。白天都在睡，晚上才看星星。你也喜歡星星嗎？',
+    schedule: [
+      { from: 18, to: 3, scene: 'observatory', x: 0, z: -2.6, y: 0.5 },
+      { from: 10, to: 15, scene: 'world', x: 4.2, z: -19.6, yaw: 0, pose: 'sleep', note: '在天文台旁的草地睡覺' },
+    ],
+    actions: [{ kind: 'shop', shop: 'observatory', label: '⭐ 看看星星小物' }],
+  },
+  alu: {
+    id: 'alu', name: '阿綠', title: '溫室園丁', personality: 'gentle',
+    look: L('munchkin', 'tabby', '#9a8a5a', '#6b5f3c', '#6cbf5a'), wear: { hat: 'hatStraw' },
+    likes: ['seedGold', 'flowerTulip', 'clover'],
+    hello: '歡迎來到溫室。這裡一年四季都是春天，種子也一直都有喔。',
+    schedule: [
+      { from: 7, to: 18, scene: 'greenhouse', x: 0, z: -2.6, y: 0.5 },
+      { from: 18, to: 20, scene: 'world', x: -21, z: 24.8, roam: true, note: '在溫室外面澆花' },
+    ],
+    actions: [{ kind: 'shop', shop: 'greenhouse', label: '🌱 買種子' }],
+  },
+  nuan: {
+    id: 'nuan', name: '阿暖', title: '澡堂老闆', personality: 'gentle',
+    look: L('mix', 'calico', '#f5f1ea', '#c98a4e', '#e0a526'), wear: { hat: 'hatTowel' },
+    likes: ['bathMilk', 'orange', 'pudding'],
+    hello: '歡迎歡迎～我是阿暖。泡個熱水澡，什麼煩惱都會融化的。',
+    schedule: [
+      { from: 14, to: 2, scene: 'bath', x: 0, z: -2.6, y: 0.5 },
+      { from: 9, to: 12, scene: 'world', x: 22, z: 27, roam: true, note: '在澡堂前打掃' },
+    ],
+    actions: [{ kind: 'shop', shop: 'bath', label: '🥛 買澡堂牛奶' }],
+  },
+  ayu: {
+    id: 'ayu', name: '阿漁', title: '釣具店老闆', personality: 'cool',
+    look: L('mix', 'tuxedo', '#4a5560', '#f5f1ea', '#58a6e0'), wear: { hat: 'hatFisher' },
+    likes: ['fishKoi', 'fishGlow', 'onigiri'],
+    hello: '……阿漁。魚和蟲我都收，價錢公道。釣竿壞了也來找我。',
+    schedule: [
+      { from: 6, to: 18, scene: 'tackle', x: 0, z: -2.6, y: 0.5 },
+      { from: 18, to: 20, scene: 'world', x: 15.5, z: 14.6, yaw: 0, pose: 'sit', note: '在河邊釣晚上的魚' },
+    ],
+    actions: [{ kind: 'shop', shop: 'tackle', label: '🎣 買釣具・賣魚蟲' }],
+  },
   hakka: {
     id: 'hakka', name: '薄荷', title: '甜點店店長', personality: 'cool',
     look: L('longhair', 'pointed', '#f5f1ea', '#9aa6b0', '#5ab0a0'), wear: { neck: 'neckBowtie' },

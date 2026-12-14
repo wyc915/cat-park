@@ -15,6 +15,9 @@ import { setMusicMode, sfx, type MusicMode } from '../../systems/audio'
 import type { Collider, Interactable } from '../common/types'
 import { Counter, Mug, Pot, RoundTable, Shelf, Stool } from './Furnishings'
 import { Interior, msgInteract } from './Interior'
+import { seedRand } from '../../systems/daily'
+import { todayKey } from '../../systems/time'
+import { MAX_ENERGY } from '../../store/game'
 
 const open = (m: Parameters<ReturnType<typeof useUi.getState>['setModal']>[0]) => () => useUi.getState().setModal(m)
 
@@ -815,6 +818,382 @@ export function SweetsScene() {
       </mesh>
       <group position={[4.2, 0.3, 3.0]} scale={3.2}>
         <Cone x={0} y={0} z={0} a="#f4a3b4" b="#a8e0cc" />
+      </group>
+    </Interior>
+  )
+}
+
+// ---------------- 共用：付費回滿體力（診所、澡堂） ----------------
+const say = (title: string, text: string) => useUi.getState().setModal({ kind: 'message', title, text })
+function healFull(price: number, title: string, done: string, full: string) {
+  return () => {
+    const g = useGame.getState()
+    if (g.energy >= MAX_ENERGY) return say(title, full)
+    if (!g.spend(price)) return say(title, `需要 ${price} 小魚乾，錢好像不太夠……`)
+    g.restoreEnergy(MAX_ENERGY)
+    sfx('sparkle')
+    say(title, done)
+  }
+}
+
+// ---------------- 照相館 ----------------
+export function PhotoScene() {
+  const inter = useMemo<Interactable[]>(
+    () => [
+      { id: 'ph-backdrop', label: '📷 在佈景前拍紀念照', pos: { x: -2.8, z: 0.6 }, r: 1.5, action: () => useUi.getState().setPhoto(true) },
+      { id: 'ph-shelf', label: '看看商品', pos: { x: 3.2, z: 0.8 }, r: 1.4, action: open({ kind: 'shop', shopId: 'photo' }) },
+    ],
+    [],
+  )
+  const col = useMemo<Collider[]>(
+    () => [...counterColliders(0), { kind: 'box', x: -2.8, z: -1.4, w: 3.2, d: 0.4 }, { kind: 'circle', x: -1.0, z: 1.4, r: 0.45 }, { kind: 'box', x: 4.3, z: 0.8, w: 0.8, d: 2.6 }],
+    [],
+  )
+  return (
+    <Interior scene="photo" buildingId="photo" wall="#fbeee9" floor="#d9b89a" trim="#d9776a" windows={[3.6]} colliders={col} interactables={inter}>
+      <ShopCounter color="#e9786a" top="#fffaf0" step="#b85a4e" />
+      {/* 粉藍漸層的拍照佈景＋兩盞柔光燈 */}
+      <RoundedBox args={[3.2, 2.6, 0.1]} radius={0.05} position={[-2.8, 1.3, -1.4]} material={tm('#cfe3f2')} />
+      <RoundedBox args={[3.2, 0.9, 0.12]} radius={0.05} position={[-2.8, 0.45, -1.35]} material={tm('#f6d6dc')} />
+      {[-4.4, -1.2].map((x) => (
+        <group key={x} position={[x, 0, -0.6]}>
+          <mesh position-y={0.8} material={tm('#5d6a7a')}>
+            <cylinderGeometry args={[0.03, 0.05, 1.6, 8]} />
+          </mesh>
+          <mesh position-y={1.75} rotation-x={0.4} material={tm('#ffffff')}>
+            <boxGeometry args={[0.5, 0.5, 0.06]} />
+          </mesh>
+        </group>
+      ))}
+      {/* 腳架相機對著佈景 */}
+      <group position={[-1.0, 0, 1.4]} rotation-y={Math.PI + 0.3}>
+        {[0, 2.1, 4.2].map((a) => (
+          <mesh key={a} position={[Math.sin(a) * 0.15, 0.55, Math.cos(a) * 0.15]} rotation={[Math.cos(a) * 0.25, 0, -Math.sin(a) * 0.25]} material={tm('#8a6448')}>
+            <cylinderGeometry args={[0.025, 0.025, 1.15, 6]} />
+          </mesh>
+        ))}
+        <RoundedBox args={[0.45, 0.32, 0.3]} radius={0.05} position-y={1.25} material={tm('#5d6a7a')} />
+        <mesh position={[0, 1.25, 0.22]} rotation-x={Math.PI / 2} material={tm('#3c4552')}>
+          <cylinderGeometry args={[0.11, 0.13, 0.18, 16]} />
+        </mesh>
+      </group>
+      {/* 牆上一排相框 */}
+      {['#f4a3b4', '#8fc4f0', '#f7d36a', '#a8e0cc', '#c9a4e8'].map((c, i) => (
+        <group key={i} position={[-0.7 + i * 0.62, 2.35 + (i % 2) * 0.22, -3.88]}>
+          <RoundedBox args={[0.6, 0.48, 0.05]} radius={0.02} material={tm('#8a6448')} />
+          <RoundedBox args={[0.48, 0.36, 0.03]} radius={0.01} position-z={0.02} material={tm(c)} />
+        </group>
+      ))}
+      {/* 右牆商品架 */}
+      <Shelf x={4.3} z={0.8} w={2.4} h={1.6} rot={-Math.PI / 2} colors={['#5d6a7a', '#f29aa8', '#e9786a', '#8fc4f0']} />
+    </Interior>
+  )
+}
+
+// ---------------- 診所 ----------------
+export function ClinicScene() {
+  const inter = useMemo<Interactable[]>(
+    () => [
+      { id: 'cl-check', label: '🩺 看診（80 小魚乾，體力回滿）', pos: { x: 2.6, z: 0.6 }, r: 1.4, action: healFull(80, '白白醫生', '白白醫生幫你仔細檢查了一遍，「多休息、多喝水喔。」你覺得全身都充滿力氣了！', '白白醫生看了看你：「你很健康喔！累了再來吧。」') },
+      { id: 'cl-shelf', label: '看看保健品', pos: { x: -3.2, z: 0.6 }, r: 1.4, action: open({ kind: 'shop', shopId: 'clinic' }) },
+    ],
+    [],
+  )
+  const col = useMemo<Collider[]>(
+    () => [...counterColliders(0), { kind: 'box', x: 3.8, z: 0.6, w: 1.6, d: 2.2 }, { kind: 'box', x: -4.3, z: 0.6, w: 0.8, d: 2.6 }, { kind: 'box', x: -2.4, z: 3.1, w: 2.6, d: 0.7 }],
+    [],
+  )
+  return (
+    <Interior scene="clinic" buildingId="clinic" wall="#f4fafb" floor="#dbe9ee" trim="#8fc4f0" windows={[-3, 3]} colliders={col} interactables={inter}>
+      <ShopCounter color="#9cc9e8" top="#ffffff" step="#6f9cc0" />
+      {/* 牆上的粉紅十字 */}
+      <RoundedBox args={[0.22, 0.7, 0.06]} radius={0.03} position={[0, 2.5, -3.88]} material={tm('#f08a9a')} />
+      <RoundedBox args={[0.7, 0.22, 0.06]} radius={0.03} position={[0, 2.5, -3.88]} material={tm('#f08a9a')} />
+      {/* 看診床：白色床墊＋淺藍枕頭＋旁邊的身高尺 */}
+      <group position={[3.8, 0, 0.6]}>
+        <RoundedBox args={[1.5, 0.6, 2.1]} radius={0.08} position-y={0.3} castShadow material={tm('#dfeef5')} />
+        <RoundedBox args={[1.4, 0.15, 2.0]} radius={0.06} position-y={0.66} material={tm('#ffffff')} />
+        <RoundedBox args={[0.9, 0.16, 0.5]} radius={0.08} position={[0, 0.8, -0.7]} material={tm('#9cc9e8')} />
+      </group>
+      <group position={[4.85, 0, -2.4]}>
+        <RoundedBox args={[0.08, 2.2, 0.4]} radius={0.03} position-y={1.1} material={tm('#ffffff')} />
+        {[0, 1, 2, 3, 4].map((i) => (
+          <RoundedBox key={i} args={[0.1, 0.03, 0.3]} radius={0.01} position={[-0.03, 0.4 + i * 0.4, 0]} material={tm('#f08a9a')} />
+        ))}
+      </group>
+      {/* 保健品架 */}
+      <Shelf x={-4.3} z={0.6} w={2.4} h={1.6} rot={Math.PI / 2} colors={['#f29aa8', '#ffffff', '#a8e0cc', '#f7d36a']} />
+      {/* 候診椅 */}
+      <RoundedBox args={[2.4, 0.45, 0.55]} radius={0.08} position={[-2.4, 0.3, 3.1]} material={tm('#9cc9e8')} />
+      <RoundedBox args={[2.4, 0.55, 0.12]} radius={0.05} position={[-2.4, 0.75, 3.35]} material={tm('#9cc9e8')} />
+      <Pot x={4.4} z={3.3} />
+    </Interior>
+  )
+}
+
+// ---------------- 天文台 ----------------
+const CONSTELLATIONS = [
+  ['貓掌座', '四顆小星星圍著一顆大星星，像一個貓掌印。'],
+  ['毛線球座', '一圈繞來繞去的星星，好像有誰把毛線球滾了出去。'],
+  ['小魚座', '一條彎彎的星星，尾巴還在擺動的樣子。'],
+  ['睡貓座', '星星排成一隻捲成一團睡覺的貓。'],
+  ['鈴鐺座', '三顆排成三角形的星星，中間有一顆特別亮。'],
+  ['逗貓棒座', '一長串星星，末端有一顆閃個不停。'],
+]
+function stargaze() {
+  const h = useUi.getState().hour
+  if (h >= 6 && h < 18) return say('望遠鏡', '白天太亮了，什麼星星都看不到。晚上再來吧！')
+  const [name, text] = CONSTELLATIONS[Math.floor(seedRand(`${todayKey()}-stars`) * CONSTELLATIONS.length)]
+  useGame.getState().bump('stargaze')
+  sfx('sparkle')
+  say(`今晚的星座：${name}`, `你湊近望遠鏡……${text}小望說：「每天晚上看到的星座都不一樣喔。」`)
+}
+export function ObservatoryScene() {
+  const inter = useMemo<Interactable[]>(
+    () => [
+      { id: 'ob-scope', label: '🔭 看望遠鏡', pos: { x: 0, z: 1.3 }, r: 1.6, action: stargaze },
+      { id: 'ob-shelf', label: '看看星星小物', pos: { x: -3.2, z: 0.6 }, r: 1.4, action: open({ kind: 'shop', shopId: 'observatory' }) },
+      msgInteract('ob-map', '看看星圖', 3.6, 1.0, '星圖', '牆上的星圖畫滿了貓咪形狀的星座。旁邊寫著：「天文台晚上六點開門，看星星要趁夜晚。」', 1.3),
+    ],
+    [],
+  )
+  const col = useMemo<Collider[]>(
+    () => [...counterColliders(0), { kind: 'circle', x: 0, z: 0.2, r: 0.6 }, { kind: 'box', x: -4.3, z: 0.6, w: 0.8, d: 2.6 }],
+    [],
+  )
+  return (
+    <Interior scene="observatory" buildingId="observatory" wall="#2f3a5c" floor="#4a5578" trim="#f2c94c" windows={[-3, 3]} colliders={col} interactables={inter}>
+      <ShopCounter color="#5c6a9a" top="#e8e6f2" step="#3c4a6b" />
+      {/* 天花板與牆上的星星 */}
+      {Array.from({ length: 22 }, (_, i) => (
+        <mesh key={i} position={[-4.5 + seedRand(`st${i}`) * 9, 1.6 + seedRand(`sy${i}`) * 1.6, -3.86]} material={glowMats.bulb}>
+          <sphereGeometry args={[0.04 + seedRand(`sr${i}`) * 0.05, 8, 6]} />
+        </mesh>
+      ))}
+      {/* 大望遠鏡 */}
+      <group position={[0, 0, 0.2]}>
+        <mesh position-y={0.35} castShadow material={tm('#3c4a6b')}>
+          <cylinderGeometry args={[0.45, 0.55, 0.7, 20]} />
+        </mesh>
+        <mesh position={[0, 1.2, -0.2]} rotation-x={0.7} castShadow material={tm('#f4ead4')}>
+          <cylinderGeometry args={[0.2, 0.26, 1.9, 18]} />
+        </mesh>
+        <mesh position={[0, 1.83, -0.75]} rotation-x={0.7} material={tm('#f2c94c')}>
+          <cylinderGeometry args={[0.28, 0.28, 0.12, 18]} />
+        </mesh>
+      </group>
+      {/* 星圖（牆上的圓盤） */}
+      <group position={[4.88, 1.7, 1.0]} rotation-y={-Math.PI / 2}>
+        <mesh material={tm('#1f2a48')}>
+          <circleGeometry args={[0.75, 32]} />
+        </mesh>
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+          <mesh key={i} position={[Math.cos(i * 0.9) * 0.45 * (i % 2 ? 0.5 : 1), Math.sin(i * 0.9) * 0.45 * (i % 2 ? 0.5 : 1), 0.01]} material={glowMats.bulb}>
+            <circleGeometry args={[0.05, 10]} />
+          </mesh>
+        ))}
+      </group>
+      <Shelf x={-4.3} z={0.6} w={2.4} h={1.6} rot={Math.PI / 2} colors={['#f2c94c', '#e8e6f2', '#c9a4e8', '#8fc4f0']} />
+    </Interior>
+  )
+}
+
+// ---------------- 溫室 ----------------
+function greenhouseRest() {
+  const g = useGame.getState()
+  if (!g.gatherOnce('gh-rest')) return say('溫室長椅', '今天已經在這裡休息過了。明天再來曬太陽吧。')
+  g.restoreEnergy(20)
+  sfx('rustle')
+  say('溫室長椅', '溫室裡暖洋洋的，花香讓你打了個小盹。體力回復了 20！')
+}
+export function GreenhouseScene() {
+  const inter = useMemo<Interactable[]>(
+    () => [
+      { id: 'gh-rest', label: '🌞 坐在長椅上曬太陽', pos: { x: -2.4, z: 2.4 }, r: 1.4, action: greenhouseRest },
+      { id: 'gh-seeds', label: '看看種子', pos: { x: 3.2, z: 0.4 }, r: 1.4, action: open({ kind: 'shop', shopId: 'greenhouse' }) },
+    ],
+    [],
+  )
+  const col = useMemo<Collider[]>(
+    () => [...counterColliders(0), { kind: 'box', x: -3.4, z: -0.2, w: 2.4, d: 1.2 }, { kind: 'box', x: 4.1, z: 0.4, w: 1.2, d: 3.2 }, { kind: 'box', x: -2.4, z: 3.3, w: 2.2, d: 0.6 }],
+    [],
+  )
+  return (
+    <Interior scene="greenhouse" buildingId="greenhouse" wall="#e9f6ef" floor="#c9b49a" trim="#7fbf68" windows={[-3.5, -1.2, 1.2, 3.5]} colliders={col} interactables={inter}>
+      <ShopCounter color="#7fbf68" top="#fffaf0" step="#5f9e5a" />
+      {/* 玻璃牆的白色格線 */}
+      {Array.from({ length: 9 }, (_, i) => (
+        <RoundedBox key={i} args={[0.06, 3, 0.05]} radius={0.02} position={[-4.4 + i * 1.1, 1.5, -3.88]} material={tm('#ffffff')} />
+      ))}
+      {/* 左邊的大種植床 */}
+      <group position={[-3.4, 0, -0.2]}>
+        <RoundedBox args={[2.4, 0.5, 1.2]} radius={0.06} position-y={0.25} castShadow material={tm('#c99a74')} />
+        <RoundedBox args={[2.2, 0.1, 1.0]} radius={0.04} position-y={0.52} material={tm('#7a5a40')} />
+        {Array.from({ length: 8 }, (_, i) => (
+          <group key={i} position={[-0.9 + (i % 4) * 0.6, 0.55, i < 4 ? -0.25 : 0.25]}>
+            <mesh position-y={0.2} material={tm('#6fae62')}>
+              <sphereGeometry args={[0.2, 10, 8]} />
+            </mesh>
+            <mesh position-y={0.38} material={tm(BLOOMS[i % BLOOMS.length])}>
+              <sphereGeometry args={[0.09, 10, 8]} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+      {/* 右邊的階梯花架 */}
+      <group position={[4.1, 0, 0.4]}>
+        {[-1.55, 1.55].map((zz) => (
+          <RoundedBox key={zz} args={[1.1, 1.3, 0.08]} radius={0.03} position={[0.25, 0.65, zz]} material={tm('#fffaf0')} />
+        ))}
+        {[0, 1, 2].map((t) => (
+          <group key={t}>
+            <RoundedBox args={[1.0 - t * 0.2, 0.08, 3.0]} radius={0.03} position={[0.2 * t, 0.35 + t * 0.42, 0]} material={tm('#fffaf0')} />
+            {[-1.1, -0.35, 0.4, 1.15].map((zz, i) => (
+              <FlowerPot key={i} x={0.2 * t} z={zz} y={0.39 + t * 0.42} s={0.55} seed={t * 4 + i} />
+            ))}
+          </group>
+        ))}
+      </group>
+      {/* 長椅與吊掛植物 */}
+      <RoundedBox args={[2.0, 0.12, 0.5]} radius={0.04} position={[-2.4, 0.48, 3.3]} material={tm('#c99a74')} />
+      {[-3.2, -1.6].map((x) => (
+        <RoundedBox key={x} args={[0.12, 0.45, 0.4]} radius={0.03} position={[x, 0.22, 3.3]} material={tm('#7a5a40')} />
+      ))}
+      <Pot x={-4.4} z={2.2} s={1.2} />
+      <Pot x={4.4} z={3.3} s={1.1} />
+    </Interior>
+  )
+}
+
+// ---------------- 澡堂 ----------------
+export function BathScene() {
+  const inter = useMemo<Interactable[]>(
+    () => [
+      { id: 'bt-soak', label: '♨️ 泡湯（60 小魚乾，體力回滿）', pos: { x: 0.6, z: 1.6 }, r: 1.6, action: healFull(60, '暖暖澡堂', '你泡進熱呼呼的湯裡……呼——全身都放鬆了。體力回滿了！', '阿暖：「你看起來精神很好呢！累了再來泡吧～」') },
+      { id: 'bt-fridge', label: '看看牛奶冰箱', pos: { x: 3.6, z: -1.6 }, r: 1.3, action: open({ kind: 'shop', shopId: 'bath' }) },
+    ],
+    [],
+  )
+  const col = useMemo<Collider[]>(
+    () => [...counterColliders(0), { kind: 'box', x: 1.6, z: 1.9, w: 4.4, d: 2.6 }, { kind: 'box', x: 4.4, z: -2.6, w: 0.9, d: 1.2 }, { kind: 'box', x: -3.4, z: 1.2, w: 0.6, d: 2.4 }],
+    [],
+  )
+  return (
+    <Interior scene="bath" buildingId="bath" wall="#f6ecdc" floor="#cfdbe0" trim="#5f8fb0" windows={[-3]} colliders={col} interactables={inter}>
+      <ShopCounter color="#c99a74" top="#f6ead8" step="#8a6448" />
+      {/* 門簾 */}
+      {[-1, 0, 1].map((i) => (
+        <RoundedBox key={i} args={[0.55, 0.9, 0.04]} radius={0.03} position={[i * 0.6, 2.6, -3.85]} material={tm('#5f7fb0')} />
+      ))}
+      {/* 浴池：木框＋水面＋岩石，牆上一幅山的磁磚畫 */}
+      <group position={[1.6, 0, 1.9]}>
+        <RoundedBox args={[4.4, 0.55, 2.6]} radius={0.1} position-y={0.27} castShadow material={tm('#c99a74')} />
+        <mesh position-y={0.5} rotation-x={-Math.PI / 2} material={glowMats.fountain}>
+          <planeGeometry args={[4.0, 2.2]} />
+        </mesh>
+        {[[-1.7, -0.9, 0.35], [-1.2, -1.0, 0.25], [1.8, 0.8, 0.3]].map(([x, z, r], i) => (
+          <mesh key={i} position={[x, 0.55, z]} scale={[1.2, 0.7, 1]} material={tm('#a9a39a')}>
+            <sphereGeometry args={[r, 12, 10]} />
+          </mesh>
+        ))}
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} position={[-0.6 + i * 0.7, 1.0 + (i % 2) * 0.25, 0]} material={tm('#ffffff')}>
+            <sphereGeometry args={[0.22 + i * 0.04, 12, 10]} />
+          </mesh>
+        ))}
+      </group>
+      <group position={[4.88, 1.9, 1.9]} rotation-y={-Math.PI / 2}>
+        <mesh material={tm('#9cc9e8')}>
+          <planeGeometry args={[2.6, 1.4]} />
+        </mesh>
+        <mesh position={[0, -0.15, 0.01]} material={tm('#5f8fb0')}>
+          <coneGeometry args={[0.8, 0.9, 3]} />
+        </mesh>
+        <mesh position={[0, 0.17, 0.02]} material={tm('#ffffff')}>
+          <coneGeometry args={[0.26, 0.28, 3]} />
+        </mesh>
+      </group>
+      {/* 牛奶冰箱 */}
+      <group position={[4.4, 0, -2.6]}>
+        <RoundedBox args={[0.8, 1.8, 1.0]} radius={0.08} position-y={0.9} castShadow material={tm('#e9f3f6')} />
+        {[0, 1, 2].map((r) =>
+          [0, 1, 2].map((c) => (
+            <mesh key={`${r}${c}`} position={[-0.42, 0.6 + r * 0.42, -0.3 + c * 0.3]} material={tm(['#c98a4e', '#f4a3b4', '#ffffff'][c])}>
+              <cylinderGeometry args={[0.06, 0.06, 0.25, 10]} />
+            </mesh>
+          )),
+        )}
+      </group>
+      {/* 木凳＋木桶 */}
+      <RoundedBox args={[0.5, 0.4, 2.2]} radius={0.05} position={[-3.4, 0.2, 1.2]} material={tm('#c99a74')} />
+      {[-3.4, -2.6].map((x, i) => (
+        <mesh key={x} position={[x, 0.2 + (i ? 0 : 0.4), i ? 3.0 : 0.5]} material={tm('#e0b88a')}>
+          <cylinderGeometry args={[0.22, 0.18, 0.35, 14]} />
+        </mesh>
+      ))}
+    </Interior>
+  )
+}
+
+// ---------------- 釣具昆蟲屋 ----------------
+export function TackleScene() {
+  const shop = open({ kind: 'shop', shopId: 'tackle' })
+  const inter = useMemo<Interactable[]>(
+    () => [
+      { id: 'tk-rods', label: '看看釣竿與捕蟲網', pos: { x: -3.2, z: 0.6 }, r: 1.4, action: shop },
+      { id: 'tk-tank', label: '看看水族箱', pos: { x: 3.2, z: 0.6 }, r: 1.4, action: () => say('水族箱', '水族箱裡游著阿漁今天釣到的魚。「想賣魚或蟲，跟我說一聲就好。」') },
+    ],
+    [shop],
+  )
+  const col = useMemo<Collider[]>(
+    () => [...counterColliders(0), { kind: 'box', x: -4.4, z: 0.6, w: 0.6, d: 2.8 }, { kind: 'box', x: 4.2, z: 0.6, w: 1.0, d: 2.4 }, { kind: 'box', x: -2.6, z: 3.1, w: 1.6, d: 0.8 }],
+    [],
+  )
+  return (
+    <Interior scene="tackle" buildingId="tackle" wall="#ecdcc0" floor="#b98a62" trim="#5f9e8f" windows={[3]} colliders={col} interactables={inter}>
+      <ShopCounter color="#5f9e8f" top="#f1e2c8" step="#3f7a6e" />
+      {/* 櫃台後方牆上的魚拓 */}
+      {[-1.2, 0, 1.2].map((x, i) => (
+        <group key={x} position={[x, 2.4, -3.86]}>
+          <RoundedBox args={[0.9, 0.55, 0.04]} radius={0.02} material={tm('#fff6e6')} />
+          <mesh position-z={0.03} scale={[1.6, 0.7, 0.3]} material={tm(['#6fa8d6', '#e9786a', '#5d6a7a'][i])}>
+            <sphereGeometry args={[0.18, 12, 10]} />
+          </mesh>
+        </group>
+      ))}
+      {/* 左牆：釣竿架與捕蟲網 */}
+      <group position={[-4.5, 0, 0.6]}>
+        <RoundedBox args={[0.3, 0.3, 2.8]} radius={0.04} position-y={0.15} material={tm('#8a6448')} />
+        {[-1.1, -0.55, 0, 0.55, 1.1].map((z, i) => (
+          <mesh key={z} position={[0.05, 1.2, z]} rotation-z={-0.08} material={tm(i === 4 ? '#e9786a' : '#8a6448')}>
+            <cylinderGeometry args={[0.025, 0.03, 2.2, 6]} />
+          </mesh>
+        ))}
+        <mesh position={[0.1, 2.3, 1.1]} rotation-y={Math.PI / 2} material={tm('#ffffff')}>
+          <torusGeometry args={[0.2, 0.02, 6, 20]} />
+        </mesh>
+      </group>
+      {/* 右邊：水族箱 */}
+      <group position={[4.2, 0, 0.6]}>
+        <RoundedBox args={[0.9, 0.8, 2.2]} radius={0.05} position-y={0.4} material={tm('#8a6448')} />
+        <mesh position-y={1.25} material={glowMats.fountain}>
+          <boxGeometry args={[0.8, 0.9, 2.1]} />
+        </mesh>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} position={[0, 1.1 + i * 0.18, -0.6 + i * 0.6]} scale={[0.5, 0.7, 1.5]} material={tm(['#e9786a', '#f2c94c', '#ffffff'][i])}>
+            <sphereGeometry args={[0.12, 10, 8]} />
+          </mesh>
+        ))}
+      </group>
+      {/* 門口的木箱與蟲籠 */}
+      <RoundedBox args={[1.4, 0.6, 0.7]} radius={0.04} position={[-2.6, 0.3, 3.1]} material={tm('#c99a74')} />
+      <group position={[-2.6, 0.6, 3.1]}>
+        <mesh position-y={0.22} material={tm('#a8e0cc')}>
+          <cylinderGeometry args={[0.22, 0.22, 0.4, 12, 1, true]} />
+        </mesh>
+        <mesh position-y={0.45} material={tm('#5f9e8f')}>
+          <cylinderGeometry args={[0.24, 0.24, 0.06, 12]} />
+        </mesh>
       </group>
     </Interior>
   )

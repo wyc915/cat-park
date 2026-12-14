@@ -68,6 +68,54 @@ export function buildAccessory(id: string): { obj: THREE.Object3D; dispose: () =
       }
       add(new THREE.SphereGeometry(0.1, 10, 8), '#ffffff', [0, 0.21, 0])
       break
+    case 'hatCap':
+      add(new THREE.SphereGeometry(0.2, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#e9786a', [0, -0.02, 0], [0, 0, 0], [1, 0.6, 1])
+      add(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 20, 1, false, -Math.PI / 2, Math.PI), '#d9604f', [0, -0.02, 0.12])
+      add(new THREE.SphereGeometry(0.025, 8, 6), '#fffaf0', [0, 0.1, 0])
+      break
+    case 'hatStar': {
+      const sh = new THREE.Shape()
+      for (let i = 0; i < 10; i++) {
+        const a = Math.PI / 2 + (i * Math.PI) / 5
+        const r = i % 2 ? 0.045 : 0.1
+        if (i === 0) sh.moveTo(Math.cos(a) * r, Math.sin(a) * r)
+        else sh.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+      }
+      add(new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 1 }), '#f2c94c', [0.15, 0.03, 0.05], [0, 0, -0.3])
+      break
+    }
+    case 'hatTowel':
+      add(new THREE.BoxGeometry(0.26, 0.05, 0.2), '#ffffff', [0, 0.02, 0], [0, 0.3, 0])
+      add(new THREE.BoxGeometry(0.26, 0.015, 0.03), '#8fc4f0', [0, 0.05, 0.05], [0, 0.3, 0])
+      break
+    case 'hatFisher':
+      add(new THREE.CylinderGeometry(0.15, 0.18, 0.13, 20), '#c9b48a', [0, 0.05, 0])
+      add(new THREE.CylinderGeometry(0.29, 0.29, 0.02, 24), '#c9b48a', [0, -0.01, 0], [0.12, 0, 0])
+      add(new THREE.CylinderGeometry(0.155, 0.155, 0.03, 20), '#6fa8d6', [0, 0.0, 0])
+      break
+    case 'neckCamera':
+      add(new THREE.TorusGeometry(0.17, 0.016, 8, 28), '#3c4552', [0, 0, -0.08], [Math.PI / 2 - 0.25, 0, 0])
+      add(new THREE.BoxGeometry(0.16, 0.1, 0.07), '#5d6a7a', [0, -0.1, 0.09], [0.25, 0, 0])
+      add(new THREE.CylinderGeometry(0.035, 0.035, 0.04, 14), '#8fc4f0', [0, -0.1, 0.13], [Math.PI / 2 + 0.25, 0, 0])
+      break
+    case 'neckMoon': {
+      add(new THREE.TorusGeometry(0.17, 0.01, 6, 28), '#f2c94c', [0, 0, -0.08], [Math.PI / 2 - 0.25, 0, 0])
+      const m = new THREE.Shape()
+      m.absarc(0, 0, 0.05, 0.6, Math.PI * 2 - 0.6, false)
+      m.absarc(0.03, 0, 0.04, Math.PI * 2 - 0.9, 0.9, true)
+      add(new THREE.ExtrudeGeometry(m, { depth: 0.015, bevelEnabled: false }), '#f2c94c', [0, -0.08, 0.09], [0.25, 0, Math.PI / 2])
+      break
+    }
+    case 'faceHeart':
+      for (const sx of [-1, 1]) {
+        const h = new THREE.Shape()
+        h.moveTo(0, -0.06)
+        h.bezierCurveTo(-0.09, 0, -0.05, 0.07, 0, 0.03)
+        h.bezierCurveTo(0.05, 0.07, 0.09, 0, 0, -0.06)
+        add(new THREE.ExtrudeGeometry(h, { depth: 0.012, bevelEnabled: false }), '#f29aa8', [sx * 0.115, 0, 0.03])
+      }
+      add(new THREE.BoxGeometry(0.08, 0.012, 0.012), '#e9786a', [0, 0.015, 0.035])
+      break
     case 'hatScoop':
       // 戴在頭上的小甜筒（倒著的餅乾筒＋兩球）
       add(new THREE.ConeGeometry(0.08, 0.18, 14), '#e3a35e', [0.06, 0.04, 0], [Math.PI, 0, -0.3])

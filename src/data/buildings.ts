@@ -31,10 +31,17 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'post', scene: 'post', name: '郵局', x: 7, z: 4.75, open: [8, 17], style: shop('#fbe8b5', '#e9967e', '#e9967e', 'letter', undefined, { roofType: 'hip', extras: ['mailbox'] }) },
   { id: 'salon', scene: 'salon', name: '剪剪沙龍', x: 22, z: 4.75, open: [10, 19], style: shop('#e4f3ef', '#7fc3b4', '#f6d2d8', 'scissors', ['#7fc3b4', C], { roofType: 'round', extras: ['pole'] }) },
   { id: 'bakery', scene: 'bakery', name: '麥麥麵包坊', x: -13.5, z: -15.25, open: [6, 15], style: shop('#fbecd2', '#c98a4e', '#9a6a44', 'bread', ['#f0c27a', C], { w: 5.4, chimney: true, extras: ['breads'] }) },
+  { id: 'photo', scene: 'photo', name: '閃閃照相館', x: -26, z: -15.25, open: [9, 19], style: shop('#f7e3dc', '#d9776a', '#5d6a7a', 'camera', ['#e9786a', C], { w: 5, extras: ['tripod'] }) },
+  { id: 'clinic', scene: 'clinic', name: '白白貓咪診所', x: 26, z: -15.25, open: [8, 20], style: shop('#f7fbfb', '#9cc9e8', '#8fc4f0', 'cross', undefined, { w: 5, roofType: 'hip', extras: ['clinic'] }) },
+  // 北邊小山丘
+  { id: 'observatory', scene: 'observatory', name: '星空天文台', x: 0, z: -20.5, open: [18, 3], style: shop('#e8e6f2', '#5c6a9a', '#3c4a6b', 'star', undefined, { w: 5, h: 3.2, roofType: 'flat', flowers: false, extras: ['observatory'] }) },
   { id: 'sweets', scene: 'sweets', name: '薄荷冰淇淋', x: 13.5, z: -15.25, open: [11, 21], style: shop('#eaf7f1', '#8fd3c0', '#f4a3b4', 'icecream', ['#a8e0cc', C], { w: 5.4, roofType: 'round', extras: ['cone'] }) },
   { id: 'florist', scene: 'florist', name: '小葵花店', x: -7, z: 4.75, open: [8, 18], style: shop('#eef6e6', '#f2a7b6', '#8cc5b0', 'flower', undefined, { w: 6.2, roofType: 'steep', extras: ['flowerstand'] }) },
   // 運河南岸
   { id: 'museum', scene: 'museum', name: '小鎮博物館', x: -15, z: 23.5, open: [9, 18], style: shop('#f1ece3', '#dcd3c6', '#6f8fc4', 'telescope', undefined, { w: 7, dome: '#8fb4dc' }) },
+  { id: 'greenhouse', scene: 'greenhouse', name: '玻璃溫室', x: -24, z: 23.5, open: [7, 18], style: shop('#e2f3ec', '#c4e8d8', '#7fbf68', 'leaf', undefined, { roofType: 'steep', windows: 'wide', doorStyle: 'double', extras: ['glass'] }) },
+  { id: 'tackle', scene: 'tackle', name: '阿漁釣具昆蟲屋', x: 23.5, z: 31.5, open: [6, 18], style: shop('#e2cfae', '#5f9e8f', '#7a5a40', 'fish', ['#6fa8d6', C], { w: 5, extras: ['nets'] }) },
+  { id: 'bath', scene: 'bath', name: '暖暖澡堂', x: 24, z: 23.5, open: [14, 2], style: shop('#f6ead8', '#5f8fb0', '#5f7fb0', 'bath', undefined, { w: 6.4, roofType: 'hip', extras: ['noren', 'steam'] }) },
   { id: 'townhall', scene: 'townhall', name: '鎮公所', x: 0, z: 23.5, open: [8, 20], style: shop('#f4ecdc', '#9cbf98', '#a8805e', 'clock', undefined, { w: 7, tower: true }) },
 ]
 
