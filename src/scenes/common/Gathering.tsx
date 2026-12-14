@@ -13,6 +13,7 @@ import type { Season } from '../../systems/weather'
 import { playerPos } from './Player'
 import type { Interactable } from './types'
 import { clay } from './Building'
+import { DropModel, hasDropModel } from './DropModel'
 import { GROUND_SPOTS, ROCKS } from '../../data/townMap'
 
 export { ROCKS }
@@ -279,7 +280,41 @@ function pickUp(d: Drop) {
 const DROP_SIZE = 1.0
 const REST = DROP_SIZE * 0.55
 
+/** 立體掉落物的放大倍率（配合放大的貓） */
+const MODEL_SCALE = 2.5
+
 function DropItem({ d }: { d: Drop }) {
+  return hasDropModel(d.item) ? <DropItem3D d={d} /> : <DropSprite d={d} />
+}
+
+/** 立體模型：從高處掉下、彈一下，然後躺在地上 */
+function DropItem3D({ d }: { d: Drop }) {
+  const g = useRef<THREE.Group>(null)
+  const yaw = useMemo(() => ((d.key * 2.399) % (Math.PI * 2)), [d.key])
+  useFrame(() => {
+    if (!g.current) return
+    const t = (performance.now() - d.t) / 1000
+    let y = 0
+    if (t < 0) y = -10
+    else if (t < 0.45) y = d.fromY * (1 - (t / 0.45) ** 2)
+    else if (t < 0.7) y = Math.sin(((t - 0.45) / 0.25) * Math.PI) * 0.25
+    g.current.position.set(d.x, y, d.z)
+  })
+  return (
+    <>
+      <group ref={g} position={[d.x, -10, d.z]} rotation-y={yaw} scale={MODEL_SCALE}>
+        <DropModel item={d.item} />
+      </group>
+      <mesh rotation-x={-Math.PI / 2} position={[d.x, 0.015, d.z]}>
+        <circleGeometry args={[0.3, 14]} />
+        <meshBasicMaterial color="#000" transparent opacity={0.12} depthWrite={false} />
+      </mesh>
+    </>
+  )
+}
+
+/** 沒有立體模型的東西才用圖示（保險用） */
+function DropSprite({ d }: { d: Drop }) {
   const sp = useRef<THREE.Sprite>(null)
   const tex = useMemo(() => iconTexture(iconOf(d.item)), [d.item])
   useFrame((s) => {

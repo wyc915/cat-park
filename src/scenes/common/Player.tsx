@@ -306,6 +306,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
         if (sz < -0.01) r = Math.min(r, (bounds.minZ - m - pos.current.z) / (sz * cp))
         ray.set(new THREE.Vector3(pos.current.x, cy, pos.current.z), new THREE.Vector3(sx * cp, Math.sin(pitch), sz * cp))
         ray.far = r
+        ray.camera = camera // 名牌、表情泡泡是 Sprite，射線檢查需要鏡頭
         for (const hit of ray.intersectObjects(scene.children, true)) {
           if (hit.distance < 0.45 * catScale || !hit.object.visible || !(hit.object as THREE.Mesh).isMesh) continue
           let p2: THREE.Object3D | null = hit.object
