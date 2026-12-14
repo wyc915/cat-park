@@ -11,9 +11,13 @@ import { input } from './systems/input'
 if (import.meta.env.DEV) Object.assign(window, { __cat: { useGame, useUi, useWorld, input } })
 
 const root = createRoot(document.getElementById('root')!)
-if (import.meta.env.DEV && new URLSearchParams(location.search).has('catlab')) {
+const devQ = new URLSearchParams(location.search)
+if (import.meta.env.DEV && devQ.has('catlab')) {
   // 開發用的貓咪造型展示頁
   import('./dev/CatLab').then(({ CatLab }) => root.render(<CatLab />))
+} else if (import.meta.env.DEV && devQ.has('buildlab')) {
+  // 開發用的建築展示頁
+  import('./dev/BuildLab').then(({ BuildLab }) => root.render(<BuildLab />))
 } else {
   root.render(
     <StrictMode>
