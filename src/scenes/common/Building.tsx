@@ -328,8 +328,8 @@ export function buildBuilding(s: BuildingStyle) {
     case 'hip': {
       // 四坡屋頂：方錐壓扁成房子的比例，頂上一顆圓球
       const rise = 1.9
-      const R = (Math.max(s.w, s.d) + 0.9) / Math.SQRT2
-      k.c(new THREE.ConeGeometry(R, rise, 4, 1), s.roof, [0, top + rise / 2 + 0.05, 0], [0, Math.PI / 4, 0], [1, 1, (s.d + 0.9) / (s.w + 0.9)])
+      const R = (s.w + 0.9) / Math.SQRT2
+      k.c(new THREE.ConeGeometry(R, rise, 4, 1).rotateY(Math.PI / 4), s.roof, [0, top + rise / 2 + 0.05, 0], [0, 0, 0], [1, 1, (s.d + 0.9) / (s.w + 0.9)])
       k.c(rbox(s.w + 0.95, 0.22, s.d + 0.95, 0.1), shade(s.roof, 0.9), [0, top + 0.08, 0])
       k.c(sphere(0.2), '#f3c98a', [0, top + rise + 0.1, 0])
       const zf = (half + 0.45) * 0.5
@@ -342,14 +342,14 @@ export function buildBuilding(s: BuildingStyle) {
       const R0 = (s.w + 0.7) / Math.SQRT2
       const R1 = (s.w - 0.5) / Math.SQRT2
       const sz = (s.d + 0.7) / (s.w + 0.7)
-      k.c(cyl(R1, R0, mh, 4), s.roof, [0, top + mh / 2, 0], [0, Math.PI / 4, 0], [1, 1, sz])
+      k.c(cyl(R1, R0, mh, 4).rotateY(Math.PI / 4), s.roof, [0, top + mh / 2, 0], [0, 0, 0], [1, 1, sz])
       k.c(rbox(s.w - 0.4, 0.2, (s.w - 0.4) * sz - 0.2, 0.08), shade(s.roof, 0.88), [0, top + mh + 0.05, 0])
       k.c(rbox(s.w + 0.8, 0.14, s.d + 0.8, 0.06), s.trim, [0, top + 0.02, 0])
       for (const sx of [-1, 1]) {
         const x = sx * s.w * 0.28
         const z = half + 0.05
         k.c(rbox(0.9, 0.95, 0.8, 0.12), s.wall, [x, top + 0.6, z - 0.25])
-        k.c(new THREE.ConeGeometry(0.72, 0.5, 4), s.roof, [x, top + 1.3, z - 0.25], [0, Math.PI / 4, 0], [1, 1, 0.85])
+        k.c(new THREE.ConeGeometry(0.72, 0.5, 4).rotateY(Math.PI / 4), s.roof, [x, top + 1.3, z - 0.25], [0, 0, 0], [1, 1, 0.85])
         k.add(arch(0.5, 0.62, 0.02, 0.01), glowMats.window, [x, top + 0.3, z + 0.16])
       }
       sign = { pos: [0, top + mh + 0.75, half * 0.2], tilt: -0.45, r: 0.85 }
