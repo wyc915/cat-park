@@ -197,7 +197,7 @@ export const NPCS: Record<string, NpcDef> = {
     id: 'laoye', name: '老爺', title: '鎮長', personality: 'smart',
     look: L('longhair', 'solid', '#f5f1ea', '#f5f1ea', '#c46d2c'), wear: { hat: 'hatCrown' },
     likes: ['dishFishStew', 'fishKoi', 'pudding'],
-    hello: '呵呵，歡迎來到貓貓小鎮。我是鎮長老爺。佈告欄每天都有委託，有空來幫幫大家吧。',
+    hello: '呵呵，歡迎來到貓咪小鎮。我是鎮長老爺。佈告欄每天都有委託，有空來幫幫大家吧。',
     schedule: [
       { from: 8, to: 20, scene: 'townhall', x: 0, z: -2.6, y: 0.5 },
       { from: 6, to: 8, scene: 'world', x: 1.5, z: 25, yaw: 0, roam: true, note: '在鎮公所前散步' },

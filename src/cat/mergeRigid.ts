@@ -17,7 +17,7 @@ export function mergeRigid(holder: THREE.Object3D, vcMat: THREE.Material, skip: 
     const m = o as THREE.Mesh
     if (m.isMesh && !Array.isArray(m.material)) {
       const mat = m.material as THREE.MeshToonMaterial
-      const toon = mat.type === 'MeshToonMaterial' && !mat.map && !mat.transparent
+      const toon = (mat.type === 'MeshToonMaterial' || mat.userData?.bake === true) && !mat.map && !mat.transparent
       const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
       for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) geo.deleteAttribute(k)
       if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2))

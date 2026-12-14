@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BREEDS, EYE_COLORS, FUR_COLORS, PATTERNS, type CatLook } from '../data/cat'
+import { BREEDS, FUR_COLORS, PATTERNS, type CatLook } from '../data/cat'
 import { FURNITURE, GACHA_POOL, HOME_LEVELS, type FurnitureId } from '../data/furniture'
 import { ITEMS } from '../data/items'
 import { COLLECTIBLE_BUGS, COLLECTIBLE_FISH, availableNow, nowWhen, whenText } from '../data/nature'
@@ -15,7 +15,7 @@ import { dailyPick } from '../systems/daily'
 import { BLOOM, FLOWER_OF, STAGE_NAME, outdoorOk, pick, plant, stageOf, water } from '../systems/yard'
 import { todayKey } from '../systems/time'
 import { shiftForExpand } from '../scenes/home/homeGrid'
-import { Swatches } from './CreatorPanel'
+import { Swatches, TuftToggle } from './CreatorPanel'
 import { RECIPES } from '../data/crafting'
 import { craft, learn, recipeIcon, recipeName } from '../systems/crafting'
 import { Sheet } from './Modals'
@@ -375,8 +375,8 @@ export function SalonSheet() {
           <Swatches value={look.color2} options={FUR_COLORS} onPick={(hex) => set({ color2: hex })} />
         </>
       )}
-      <div className="field-label">眼睛</div>
-      <Swatches value={look.eye} options={EYE_COLORS} onPick={(hex) => set({ eye: hex })} />
+      <div className="field-label">小記號</div>
+      <TuftToggle on={!!look.tuft} onChange={(tuft) => set({ tuft })} />
       <div className="row">
         <button className="btn grow" onClick={cancel}>不用了</button>
         <button className="btn primary grow" disabled={money < SALON_COST} onClick={apply}>就這樣！（🐟{SALON_COST}）</button>
@@ -527,7 +527,7 @@ export function Mailbox() {
     return (
       <Sheet title={m.title} onClose={() => setOpen(null)}>
         <p className="prose">{m.text}</p>
-        <p className="muted">—— {m.from === 'system' ? '貓貓小鎮' : NPCS[m.from]?.name}・{m.day}</p>
+        <p className="muted">—— {m.from === 'system' ? '貓咪小鎮' : NPCS[m.from]?.name}・{m.day}</p>
         {m.gift && (
           <button
             className="btn primary"

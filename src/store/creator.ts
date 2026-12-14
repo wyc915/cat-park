@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { defaultLook, randomName, type CatLook } from '../data/cat'
+import { DEFAULT_NAME, defaultLook, type CatLook } from '../data/cat'
 
 interface CreatorState {
   name: string
@@ -9,7 +9,7 @@ interface CreatorState {
 }
 
 export const useCreator = create<CreatorState>()((set) => ({
-  name: randomName(),
+  name: DEFAULT_NAME,
   look: defaultLook(),
   setName: (name) => set({ name }),
   setLook: (patch) => set((s) => ({ look: { ...s.look, ...patch } })),

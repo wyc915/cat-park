@@ -1,4 +1,4 @@
-import { BREEDS, EYE_COLORS, FUR_COLORS, PATTERNS, randomName } from '../data/cat'
+import { BREEDS, FUR_COLORS, PATTERNS, randomName } from '../data/cat'
 import { doorSpawn } from '../data/buildings'
 import { useCreator } from '../store/creator'
 import { useGame } from '../store/game'
@@ -16,7 +16,7 @@ export function CreatorPanel() {
       () =>
         useUi.getState().setModal({
           kind: 'message',
-          title: `歡迎來到貓貓小鎮，${n}！`,
+          title: `歡迎來到貓咪小鎮，${n}！`,
           text:
             '電腦：WASD／方向鍵移動，點地面也能走過去，靠近東西按 E 或空白鍵互動。\n手機：左下角搖桿移動，點右下角按鈕互動。\n\n去咖啡廳找可可打工賺魚乾幣，再回家買家具佈置吧！小鎮的時間和你所在的地方同步。',
         }),
@@ -73,11 +73,21 @@ export function CreatorPanel() {
             <Swatches value={look.color2} options={FUR_COLORS} onPick={(hex) => setLook({ color2: hex })} />
           </>
         )}
-        <label className="field-label">眼睛</label>
-        <Swatches value={look.eye} options={EYE_COLORS} onPick={(hex) => setLook({ eye: hex })} />
+        <label className="field-label">小記號</label>
+        <TuftToggle on={!!look.tuft} onChange={(tuft) => setLook({ tuft })} />
       </section>
 
       <button className="btn primary big" onClick={start}>開始生活 →</button>
+    </div>
+  )
+}
+
+/** 額頭一小撮白毛（茶茶的招牌） */
+export function TuftToggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="chips row">
+      <button className={`chip small ${!on ? 'on' : ''}`} onClick={() => onChange(false)}>沒有</button>
+      <button className={`chip small ${on ? 'on' : ''}`} onClick={() => onChange(true)}>額頭一撮白毛</button>
     </div>
   )
 }

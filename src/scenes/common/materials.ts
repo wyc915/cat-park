@@ -13,6 +13,13 @@ export function toonGradient() {
   return gradient
 }
 
+/** 柔霧軟陶質感：高粗糙度、無金屬感、不反光。userData.bake 讓 mergeRigid 可把顏色烤進頂點色合併 */
+export function clayMat(color: string, opts: THREE.MeshStandardMaterialParameters = {}) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0, ...opts })
+  m.userData.bake = true
+  return m
+}
+
 export function toonMat(color: string, opts: THREE.MeshToonMaterialParameters = {}) {
   return new THREE.MeshToonMaterial({ color, gradientMap: toonGradient(), ...opts })
 }

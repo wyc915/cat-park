@@ -55,7 +55,7 @@ function refreshDay() {
   const today = todayKey()
   if (g.daily.day !== today) g.setDaily({ day: today, tasks: makeDailyTasks(today, g) })
   if (g.mailDay !== today) {
-    if (!g.mailDay) g.addMail({ from: 'laoye', title: '歡迎信', text: '歡迎搬來貓貓小鎮！有空來鎮公所看看佈告欄，大家都需要你的幫忙。附上一點心意。', gift: 'pudding', day: today })
+    if (!g.mailDay) g.addMail({ from: 'laoye', title: '歡迎信', text: '歡迎搬來貓咪小鎮！有空來鎮公所看看佈告欄，大家都需要你的幫忙。附上一點心意。', gift: 'pudding', day: today })
     else for (const m of makeDailyMail(g)) g.addMail({ ...m, day: today })
     for (const id of birthdayNpcs()) {
       const n = NPCS[id]

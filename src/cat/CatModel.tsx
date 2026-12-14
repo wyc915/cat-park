@@ -30,7 +30,7 @@ interface Props {
 }
 
 export function CatModel({ look, wear, motion, scale = 1 }: Props) {
-  const rig = useMemo(() => buildCat(look), [look.breed, look.pattern, look.color1, look.color2, look.eye])
+  const rig = useMemo(() => buildCat(look), [look.breed, look.pattern, look.color1, look.color2, look.tuft])
   useEffect(() => () => rig.dispose(), [rig])
 
   // 中低畫質時貓不投射即時陰影（地上有圓形陰影代替），省下大量繪製
@@ -105,8 +105,9 @@ export function CatModel({ look, wear, motion, scale = 1 }: Props) {
     rig.body.rotation.x = -0.38 * sit
     rig.tail.rotation.z = Math.sin(t * (sleep > 0.5 ? 0.6 : 2.2)) * 0.35 * (1 - m.speed * 0.5) * (1 - sleep * 0.7)
     rig.tail.rotation.x = -0.1 + Math.sin(t * 1.3) * 0.08 + 0.9 * sleep
-    rig.head.rotation.z = Math.sin(t * 0.7) * 0.06 * (1 - m.speed)
-    rig.head.rotation.x = Math.sin(t * 0.9) * 0.04 + 0.32 * sit + 0.28 * sleep + (m.talk ? Math.sin(t * 13) * 0.07 : 0)
+    // 麻糬貓沒有脖子：五官只做很小的點頭、歪頭，不會滑出臉
+    rig.head.rotation.z = Math.sin(t * 0.7) * 0.025 * (1 - m.speed)
+    rig.head.rotation.x = Math.sin(t * 0.9) * 0.015 + 0.06 * sit + 0.08 * sleep + (m.talk ? Math.sin(t * 13) * 0.035 : 0)
     // 跑步時身體前傾
     rig.body.rotation.x += -Math.max(0, m.speed - 1) * 0.12
 
@@ -126,7 +127,7 @@ export function CatModel({ look, wear, motion, scale = 1 }: Props) {
         root.position.x = c * Math.sin(a)
         root.position.y = c * (1 - Math.cos(a)) - 0.04 * scale
         rig.legs.forEach((l, i) => (l.rotation.x = Math.sin(t * 14 + i * 1.7) * 0.7))
-        rig.head.rotation.x += 0.2
+        rig.head.rotation.x += 0.05
       } else if (an === 'scratch') {
         // 前腳輪流往前抓、屁股翹高
         root.rotation.x = 0.18
@@ -156,7 +157,7 @@ export function CatModel({ look, wear, motion, scale = 1 }: Props) {
         rig.legs[2].rotation.x = rig.legs[3].rotation.x = -1.25
         rig.body.rotation.x = -0.38
         rig.body.position.y = baseY - 0.05
-        rig.head.rotation.z = 0.15
+        rig.head.rotation.z = 0.05
       }
     }
 
@@ -170,7 +171,7 @@ export function CatModel({ look, wear, motion, scale = 1 }: Props) {
         else if (ph === 'wait') a = 0.4 + Math.sin(t * 2) * 0.03
         else if (ph === 'bite') a = 0.55 + Math.sin(t * 30) * 0.06
         else if (ph === 'reel' || ph === 'win' || ph === 'lose') a = 0.4 - Math.min(1, tt / 0.2) * 1.1
-        rig.head.rotation.x += ph === 'cast' && tt < 0.25 ? -0.2 : 0
+        rig.head.rotation.x += ph === 'cast' && tt < 0.25 ? -0.06 : 0
       } else {
         if (ph === 'swing') a = tt < 0.12 ? -1.1 * (tt / 0.12) : -1.1 + Math.min(1, (tt - 0.12) / 0.12) * 1.9
         else a = Math.sin(t * 2.4) * 0.05

@@ -10,7 +10,7 @@ import { DecorPanel } from './DecorPanel'
 import { PhotoMode } from './PhotoMode'
 import { SEASON_LABEL, WEATHER_LABEL } from '../systems/weather'
 
-const sceneName = (scene: SceneId) => (scene === 'world' ? '貓貓小鎮' : scene === 'creator' ? '' : buildingOf(scene)?.name ?? '')
+const sceneName = (scene: SceneId) => (scene === 'world' ? '貓咪小鎮' : scene === 'creator' ? '' : buildingOf(scene)?.name ?? '')
 
 function useIsTouch() {
   const [touch, setTouch] = useState(() => matchMedia('(pointer: coarse)').matches)

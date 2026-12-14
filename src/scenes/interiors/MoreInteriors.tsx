@@ -394,7 +394,7 @@ export function TownhallScene() {
   return (
     <Interior scene="townhall" buildingId="townhall" wall="#f2ead8" floor="#b98a62" trim="#3a5a44" windows={[3.2]} colliders={col} interactables={inter}>
       <ShopCounter color="#4a7a5a" top="#f2ead8" step="#3a5a44" />
-      <Sign text="貓貓小鎮 鎮公所" bg="#3a5a44" fg="#fff6e0" position={[0, 2.55, -3.88]} width={2.6} />
+      <Sign text="貓咪小鎮 鎮公所" bg="#3a5a44" fg="#fff6e0" position={[0, 2.55, -3.88]} width={2.6} />
       {/* 佈告欄 */}
       <group position={[-3.4, 0, -3.8]}>
         <RoundedBox args={[2.2, 1.4, 0.1]} radius={0.05} position-y={1.5} material={tm('#b07a4a')} />

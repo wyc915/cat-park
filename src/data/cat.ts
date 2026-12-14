@@ -1,12 +1,13 @@
 export type BreedId = 'mix' | 'fold' | 'munchkin' | 'longhair'
-export type PatternId = 'solid' | 'tabby' | 'calico' | 'tuxedo' | 'pointed'
+export type PatternId = 'solid' | 'tabby' | 'calico' | 'tuxedo' | 'pointed' | 'tortie'
 
 export interface CatLook {
   breed: BreedId
   pattern: PatternId
   color1: string // 主色
   color2: string // 副色（花紋 / 重點色 / 斑塊）
-  eye: string
+  eye: string // 舊存檔欄位；麻糬造型一律是深色豆豆眼
+  tuft?: boolean // 額頭一小撮白毛（茶茶）
 }
 
 export interface BreedDef {
@@ -42,6 +43,7 @@ export const PATTERNS: PatternDef[] = [
   { id: 'calico', name: '三花', usesColor2: true, color1Label: '斑塊 1', color2Label: '斑塊 2', defaults: ['#e8a05a', '#2e2a2b'] },
   { id: 'tuxedo', name: '賓士', usesColor2: false, color1Label: '毛色', defaults: ['#2e2a2b', '#f5f1ea'] },
   { id: 'pointed', name: '重點色', usesColor2: true, color1Label: '身體', color2Label: '重點色', defaults: ['#f3e6cc', '#5b3a2e'] },
+  { id: 'tortie', name: '玳瑁', usesColor2: true, color1Label: '底色', color2Label: '斑紋', defaults: ['#4a3f3c', '#c9773c'] },
 ]
 
 export const FUR_COLORS: { name: string; hex: string }[] = [
@@ -51,7 +53,8 @@ export const FUR_COLORS: { name: string; hex: string }[] = [
   { name: '深橘', hex: '#a8582a' },
   { name: '灰', hex: '#9aa0a8' },
   { name: '藍灰', hex: '#6f7b8c' },
-  { name: '棕', hex: '#8a5a3c' },
+  { name: '茶棕', hex: '#b47a4e' },
+  { name: '棕', hex: '#8a5634' },
   { name: '巧克力', hex: '#5b3a2e' },
   { name: '黑', hex: '#2e2a2b' },
 ]
@@ -65,12 +68,16 @@ export const EYE_COLORS: { name: string; hex: string }[] = [
 ]
 
 export const WHITE_FUR = '#f7f3ec'
+/** 麻糬貓的奶油色肚子、嘴邊、白色斑塊 */
+export const CREAM_FUR = '#f4e8d4'
 
 const NAMES = ['麻糬', '黑糖', '阿肥', '湯圓', '芝麻', '豆花', '布丁', '奶茶', '小卷', '芋圓', '肉圓', '花生', '咪咪', '可樂', '饅頭', '米香', '鹹酥', '橘子', '雪球', '年糕']
 export function randomName() {
   return NAMES[Math.floor(Math.random() * NAMES.length)]
 }
 
+/** 預設貓：茶茶，額頭有一小撮白毛的棕虎斑 */
+export const DEFAULT_NAME = '茶茶'
 export function defaultLook(): CatLook {
-  return { breed: 'mix', pattern: 'tabby', color1: '#e8a05a', color2: '#a8582a', eye: '#e0a526' }
+  return { breed: 'mix', pattern: 'tabby', color1: '#b47a4e', color2: '#8a5634', eye: '#3a2723', tuft: true }
 }

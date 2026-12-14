@@ -1,4 +1,4 @@
-// 貓貓小鎮 Service Worker：快取遊戲檔案，離線也能玩
+// 貓咪小鎮 Service Worker：快取遊戲檔案，離線也能玩
 const CACHE = 'cat-town-v2'
 
 self.addEventListener('install', (e) => {

@@ -17,7 +17,7 @@ const ui = () => useUi.getState()
 export const TUTORIAL: TutStep[] = [
   {
     goal: '打開家門口的信箱，看看歡迎信',
-    say: '歡迎搬來貓貓小鎮！我是鎮長老爺。你家門口的信箱裡有封信，先去看看吧。走到信箱旁邊按互動（E 鍵或右下角按鈕）就能打開。',
+    say: '歡迎搬來貓咪小鎮！我是鎮長老爺。你家門口的信箱裡有封信，先去看看吧。走到信箱旁邊按互動（E 鍵或右下角按鈕）就能打開。',
     target: [-4.7, 8.9],
     done: () => g().mail.some((m) => m.title === '歡迎信' && m.read),
   },
@@ -59,7 +59,7 @@ export function tickTutorial() {
     g().addMoney(300)
     g().addItem('rod')
     g().addItem('net')
-    return ui().setModal({ kind: 'dialog', npcId: 'laoye', text: '歡迎正式成為貓貓小鎮的一員！這是見面禮：🐟300 魚乾幣、一支釣竿和一支捕蟲網。之後有空就來佈告欄看看委託吧。' })
+    return ui().setModal({ kind: 'dialog', npcId: 'laoye', text: '歡迎正式成為貓咪小鎮的一員！這是見面禮：🐟300 魚乾幣、一支釣竿和一支捕蟲網。之後有空就來佈告欄看看委託吧。' })
   }
   g().setTutorial(next, false)
 }
