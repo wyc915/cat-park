@@ -70,8 +70,8 @@ const LAMPS: [number, number][] = [[-3, 3.2], [3, 3.2], [-3, -2], [3, -2], [-13,
 const BENCHES: [number, number, number][] = [[0, 5.4, Math.PI], [-5, 0, Math.PI / 2], [5, 0, -Math.PI / 2], [15, 19, 0], [18, 26, Math.PI]]
 const FLOWERS: [number, number, number][] = [[-2.5, 2.5, 6], [2.5, -1.4, 6], [-10, -5.4, 8], [10, -5.4, 8], [-17, 12.8, 8], [17, 12.8, 8], [12, 16, 10], [17, 22, 10], [23, 16.5, 8], [-6, 22, 6], [-22, 25, 8]]
 const PONDS: { id: string; x: number; z: number; r: number; sx: number }[] = [
-  { id: 'pond', x: 21.5, z: 22.5, r: 2.2, sx: 1.35 },
-  { id: 'pond2', x: -22, z: 16.5, r: 1.6, sx: 1.2 },
+  { id: 'pond', x: 21.5, z: 22.5, r: 3.0, sx: 1.35 },
+  { id: 'pond2', x: -22, z: 16.5, r: 2.2, sx: 1.2 },
 ]
 /** 蝴蝶 / 昆蟲出沒點 */
 const BUG_SPOTS: [string, number, number][] = [
@@ -536,7 +536,7 @@ function FishShadows({ p }: { p: Pond }) {
 const shadowMat = new THREE.MeshBasicMaterial({ color: '#1f4656', transparent: true, opacity: 0.42, depthWrite: false })
 function FishShadow({ f, p }: { f: PondFish; p: Pond }) {
   const g = useRef<THREE.Group>(null)
-  const r = 0.1 + fishSize(f.id) * 0.065
+  const r = (0.1 + fishSize(f.id) * 0.065) * 1.8 // 配合放大的貓
   const st = useRef({ x: p.x + (Math.random() - 0.5) * p.r, z: p.z + (Math.random() - 0.5) * p.r * 0.6, tx: p.x, tz: p.z, yaw: 0, wait: 0 })
   const inside = (x: number, z: number) => ((x - p.x) / (p.r * p.sx)) ** 2 + ((z - p.z) / p.r) ** 2 < 0.55
   useFrame((s, rawDt) => {
