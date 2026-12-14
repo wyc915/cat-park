@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { toonMat } from './materials'
+import { applyOcclusionFade } from '../../systems/occlusionFade'
 
 /** 不透明、沒貼圖的卡通材質：顏色烤進頂點色，全部共用同一個材質 */
 let vcToon: THREE.MeshToonMaterial | null = null
@@ -20,7 +21,7 @@ function bakeable(m: THREE.Material): m is THREE.MeshToonMaterial {
  * 會動或要點擊的東西請不要放在裡面（或在 mesh 上設 userData.noMerge）。
  */
 /** cell：依位置切成方格分別合併，畫面外的方格會被略過（大地圖用） */
-export function Merged({ children, cell }: { children: ReactNode; cell?: number }) {
+export function Merged({ children, cell, fade }: { children: ReactNode; cell?: number; fade?: boolean }) {
   const root = useRef<THREE.Group>(null)
 
   useLayoutEffect(() => {
@@ -80,6 +81,7 @@ export function Merged({ children, cell }: { children: ReactNode; cell?: number 
       const geo = b.geos.length === 1 ? b.geos[0] : mergeGeometries(b.geos, false)
       if (b.geos.length > 1) b.geos.forEach((x) => x.dispose())
       if (!geo) continue
+      if (fade) applyOcclusionFade(b.mat)
       const mesh = new THREE.Mesh(geo, b.mat)
       mesh.castShadow = b.cast
       mesh.receiveShadow = b.recv

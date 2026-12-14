@@ -19,6 +19,7 @@ import { Bench, Bush, Fence, Flowers, Fountain, LampPost, Sign, Tree, tm } from 
 import { FurnitureModel } from './home/FurnitureModel'
 import { Merged } from './common/Merged'
 import { useQuality } from '../systems/quality'
+import { fadeUniforms } from '../systems/occlusionFade'
 import type { Bounds, Collider, Interactable, Trigger } from './common/types'
 
 const BOUNDS: Bounds = { minX: -28, maxX: 28, minZ: -25, maxZ: 28 }
@@ -156,7 +157,8 @@ export function WorldScene() {
       <mesh rotation-x={-Math.PI / 2} receiveShadow onPointerDown={onGround} material={tm(grass)}>
         <planeGeometry args={[120, 120]} />
       </mesh>
-      <Merged cell={24}>
+      <OcclusionFade />
+      <Merged cell={24} fade>
       {/* 公園草地（顏色深一點） */}
       <mesh rotation-x={-Math.PI / 2} position={[18.5, 0.006, 21]} receiveShadow material={tm(fest?.snow ? '#bcd4b2' : '#94c976')}>
         <planeGeometry args={[19, 15]} />
@@ -376,4 +378,19 @@ function BugSpot({ id, x, z }: { id: string; x: number; z: number }) {
       </group>
     </group>
   )
+}
+
+/** 每幀更新前景淡出的玩家與鏡頭位置（只在戶外開啟） */
+function OcclusionFade() {
+  useEffect(() => {
+    fadeUniforms.uFadeOn.value = 1
+    return () => {
+      fadeUniforms.uFadeOn.value = 0
+    }
+  }, [])
+  useFrame(({ camera }) => {
+    fadeUniforms.uFadePlayer.value.set(playerPos.x, 0.8, playerPos.z)
+    fadeUniforms.uFadeCam.value.copy(camera.position)
+  })
+  return null
 }
