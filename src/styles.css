@@ -157,7 +157,7 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 
 /* ---------- 彈出視窗 ---------- */
 .backdrop {
-  position: fixed; inset: 0; background: rgba(43, 35, 32, 0.35); display: grid; place-items: center; z-index: 20; padding: 12px; animation: fadein 0.15s;
+  position: fixed; inset: 0; background: rgba(43, 35, 32, 0.35); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; z-index: 20; padding: 12px; animation: fadein 0.15s;
 }
 @keyframes fadein { from { opacity: 0; } }
 .sheet {
@@ -326,6 +326,10 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 /* 設定頁的天氣、季節、天空選項排成一行（太窄時可左右滑） */
 .chips.nowrap { flex-wrap: nowrap; overflow-x: auto; }
 .chips.nowrap .chip { flex: none; white-space: nowrap; }
+/* 手機窄螢幕：選項排不下就換行，避免撐寬視窗 */
+@media (max-width: 700px) {
+  .chips.nowrap { flex-wrap: wrap; overflow-x: visible; }
+}
 
 /* 側邊面板（沙龍）：不遮住畫面中間的角色，可以即時看到變化 */
 .backdrop.side { background: transparent; place-items: center end; padding: 70px 14px 14px; }
