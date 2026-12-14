@@ -21,7 +21,7 @@ import { OUT_CAM, OUT_CAT, OUT_SHADOW, OUT_SPEED } from './common/outdoor'
 import { SceneNpcs, npcWorld } from './common/Npc'
 import { Player, playerPos } from './common/Player'
 import { SceneLighting, glowMats } from './common/SceneLighting'
-import { Bench, Bush, Fence, Flowers, LampPost, Tree, tm } from './common/Props'
+import { BENCH_SCALE, Bench, Bush, Fence, Flowers, LampPost, Tree, tm } from './common/Props'
 import { clay } from './common/Building'
 import { RoundedBox } from '@react-three/drei'
 import { TownGround, Traffic, WhaleFountain, WORLD_SIZE, canalSegments } from './common/Town'
@@ -62,7 +62,7 @@ export function WorldScene() {
     for (const [x, z, s] of TREES) c.push({ kind: 'circle', x, z, r: 0.45 * s })
     for (const [x, z] of BUSHES) c.push({ kind: 'circle', x, z, r: 0.45 })
     for (const [x, z] of LAMPS) c.push({ kind: 'circle', x, z, r: 0.12 })
-    for (const [x, z, r] of BENCHES) c.push({ kind: 'box', x, z, w: Math.abs(Math.cos(r)) * 1.4 + Math.abs(Math.sin(r)) * 0.5, d: Math.abs(Math.sin(r)) * 1.4 + Math.abs(Math.cos(r)) * 0.5 })
+    for (const [x, z, r] of BENCHES) c.push({ kind: 'box', x, z, w: (Math.abs(Math.cos(r)) * 1.45 + Math.abs(Math.sin(r)) * 0.5) * BENCH_SCALE, d: (Math.abs(Math.sin(r)) * 1.45 + Math.abs(Math.cos(r)) * 0.5) * BENCH_SCALE })
     // 運河（橋的地方可以走）與橋的欄杆
     for (const [x0, x1] of canalSegments()) c.push({ kind: 'box', x: (x0 + x1) / 2, z: CANAL.z, w: x1 - x0, d: CANAL.half * 2 + 0.5 })
     for (const bx of BRIDGES) for (const sx of [-1, 1]) c.push({ kind: 'box', x: bx + sx * (BRIDGE_HALF - 0.1), z: CANAL.z, w: 0.3, d: CANAL.half * 2 + 1.3 })
@@ -156,10 +156,10 @@ export function WorldScene() {
       ...BENCHES.map(([x, z, r], i) => ({
         id: `bench-${i}`,
         label: '坐下來曬太陽',
-        pos: { x: x + Math.sin(r) * 0.75, z: z + Math.cos(r) * 0.75 },
+        pos: { x: x + Math.sin(r) * 1.0, z: z + Math.cos(r) * 1.0 },
         r: 0.9,
         action: () => {
-          sitAt({ x: x + Math.sin(r) * 0.04, z: z + Math.cos(r) * 0.04, y: 0.45, yaw: r, pose: 'sit', back: { x: x + Math.sin(r) * 0.8, z: z + Math.cos(r) * 0.8 } })
+          sitAt({ x: x + Math.sin(r) * 0.05, z: z + Math.cos(r) * 0.05, y: 0.42 * BENCH_SCALE + 0.03, yaw: r, pose: 'sit', back: { x: x + Math.sin(r) * 1.05, z: z + Math.cos(r) * 1.05 } })
           sfx('place')
           const h = ui().hour
           const p = periodOf(h)

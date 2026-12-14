@@ -26,7 +26,17 @@ export interface BuildingStyle {
   dome?: string
   /** 窗台花箱，預設有 */
   flowers?: boolean
+  /** 屋頂形狀：人字（預設）、陡人字、四坡、復折、平頂、圓拱、穀倉 */
+  roofType?: 'gable' | 'steep' | 'hip' | 'mansard' | 'flat' | 'round' | 'barn'
+  /** 窗型：拱窗（預設）或大片玻璃櫥窗 */
+  windows?: 'arch' | 'wide'
+  /** 門型：拱門（預設）、穀倉門、雙開門 */
+  doorStyle?: 'arch' | 'barn' | 'double'
+  /** 門面的小特徵 */
+  extras?: Extra[]
 }
+
+export type Extra = 'terrace' | 'mailbox' | 'crates' | 'lanterns' | 'pole' | 'turret' | 'columns' | 'upper' | 'planks' | 'ac' | 'noren'
 
 // ── 軟陶材質（依顏色快取） ──
 const clayCache = new Map<string, THREE.MeshStandardMaterial>()
@@ -242,36 +252,27 @@ function badge(k: Kit, r: number, icon: BuildingIcon, bg: string, rim: string) {
 export function buildBuilding(s: BuildingStyle) {
   const k = new Kit()
   const front = s.d / 2
+  const half = s.d / 2
   const top = s.h + 0.2
   const bg = s.badge ?? CREAM
+  const ex = new Set(s.extras ?? [])
+  const roofType = s.dome ? 'dome' : s.roofType ?? 'gable'
 
   // 地基、牆、牆頂飾帶
   k.c(rbox(s.w + 0.44, 0.24, s.d + 0.44, 0.1), STONE, [0, 0.12, 0])
   k.c(rbox(s.w, s.h, s.d, 0.24), s.wall, [0, s.h / 2 + 0.2, 0])
-  k.c(rbox(s.w + 0.14, 0.18, s.d + 0.14, 0.08), s.trim, [0, top - 0.05, 0])
+  if (roofType !== 'flat') k.c(rbox(s.w + 0.14, 0.18, s.d + 0.14, 0.08), s.trim, [0, top - 0.05, 0])
 
-  // 屋頂
-  if (s.dome) {
-    k.c(rbox(s.w + 0.5, 0.3, s.d + 0.5, 0.12), s.roof, [0, top + 0.1, 0])
-    const R = Math.min(s.w, s.d) * 0.36
-    const dz = -0.75
-    k.c(new THREE.SphereGeometry(R, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), s.dome, [0, top + 0.22, dz])
-    k.c(torus(R, 0.1), s.trim, [0, top + 0.26, dz], [Math.PI / 2, 0, 0])
-    // 圓頂的觀測縫與伸出的望遠鏡
-    k.c(rbox(0.42, R * 0.9, 0.2, 0.08), '#5f78a8', [0, top + 0.22 + R * 0.62, dz + R * 0.66], [-0.85, 0, 0])
-    k.c(cyl(0.2, 0.26, 1.7), '#f4ead4', [0.1, top + 0.3 + R * 0.95, dz + R * 0.55], [0.75, 0, -0.15])
-    k.c(cyl(0.3, 0.3, 0.14), '#f3c98a', [0.2, top + 0.3 + R * 0.95 + 0.62, dz + R * 0.55 + 0.58], [0.75, 0, -0.15])
-  } else {
-    // 人字屋頂：屋脊左右向，斜面朝鏡頭
-    const th = 0.58
-    const half = s.d / 2
+  /** 招牌放在哪：位置、往後仰的角度、半徑 */
+  let sign: { pos: V3; tilt: number; r: number } | null = null
+
+  const gable = (th: number) => {
     const rise = half * Math.tan(th)
     const ridgeY = top + rise
     const over = 0.38
     const T = 0.3
     const slabW = (half + over) / Math.cos(th)
     const tile = shade(s.roof, 0.9)
-    // 兩側山牆（牆色三角形）
     k.c(extrude(tri([[-half + 0.08, 0], [half - 0.08, 0], [0, rise - 0.02]]), s.w - 0.16, 0), s.wall, [-(s.w - 0.16) / 2, top - 0.02, 0], [0, Math.PI / 2, 0])
     for (const sz of [-1, 1]) {
       const dz = sz * Math.cos(th)
@@ -279,80 +280,298 @@ export function buildBuilding(s: BuildingStyle) {
       const nz = sz * Math.sin(th)
       const ny = Math.cos(th)
       k.c(rbox(s.w + 0.8, T, slabW, 0.13), s.roof, [0, ridgeY + dy * slabW * 0.5 + ny * T * 0.5, dz * slabW * 0.5 + nz * T * 0.5], [sz * th, 0, 0])
-      // 瓦片橫紋
       for (const f of [0.36, 0.68]) k.c(cyl(0.06, 0.06, s.w + 0.7, 10), tile, [0, ridgeY + dy * slabW * f + ny * T, dz * slabW * f + nz * T], [0, 0, Math.PI / 2])
-      // 屋簷收邊
       k.c(cyl(0.12, 0.12, s.w + 0.84, 12), tile, [0, ridgeY + dy * slabW + ny * T * 0.5, dz * slabW + nz * T * 0.5], [0, 0, Math.PI / 2])
     }
     k.c(cyl(0.17, 0.17, s.w + 0.86, 16), s.roof, [0, ridgeY + T * 0.72, 0], [0, 0, Math.PI / 2])
-    if (s.chimney) {
-      const cx = -s.w * 0.22
-      const cz = -half * 0.45
-      const cy = ridgeY - half * 0.45 * Math.tan(th)
-      k.c(rbox(0.55, 1.4, 0.55, 0.1), '#e2a08c', [cx, cy + 0.55, cz])
-      k.c(rbox(0.7, 0.18, 0.7, 0.07), s.trim, [cx, cy + 1.27, cz])
+    const f = 0.5
+    const r = Math.min(1.0, half * 0.42)
+    k.c(rbox(0.5, 0.5, 0.3, 0.08), s.trim, [0, ridgeY - Math.sin(th) * slabW * f + T, Math.cos(th) * slabW * f - 0.1])
+    sign = { pos: [0, ridgeY - Math.sin(th) * slabW * f + T + r * 0.55, Math.cos(th) * slabW * f + 0.05], tilt: -0.75, r }
+    return { rise, ridgeY, th }
+  }
+
+  switch (roofType) {
+    case 'dome': {
+      k.c(rbox(s.w + 0.5, 0.3, s.d + 0.5, 0.12), s.roof, [0, top + 0.1, 0])
+      const R = Math.min(s.w, s.d) * 0.36
+      const dz = -0.75
+      k.c(new THREE.SphereGeometry(R, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), s.dome!, [0, top + 0.22, dz])
+      k.c(torus(R, 0.1), s.trim, [0, top + 0.26, dz], [Math.PI / 2, 0, 0])
+      k.c(rbox(0.42, R * 0.9, 0.2, 0.08), '#5f78a8', [0, top + 0.22 + R * 0.62, dz + R * 0.66], [-0.85, 0, 0])
+      k.c(cyl(0.2, 0.26, 1.7), '#f4ead4', [0.1, top + 0.3 + R * 0.95, dz + R * 0.55], [0.75, 0, -0.15])
+      k.c(cyl(0.3, 0.3, 0.14), '#f3c98a', [0.2, top + 0.3 + R * 0.95 + 0.62, dz + R * 0.55 + 0.58], [0.75, 0, -0.15])
+      sign = { pos: [0, top + 0.55, front - 0.05], tilt: -0.75, r: 0.8 }
+      break
     }
-    if (s.tower) {
-      // 鐘樓：從屋脊中央升起
-      const tw = 2.1
-      const tH = rise + 2.8
-      k.c(rbox(tw, tH, tw, 0.16), s.wall, [0, top + tH / 2 - 0.1, 0])
-      k.c(rbox(tw + 0.16, 0.18, tw + 0.16, 0.07), s.trim, [0, top + tH - 0.1, 0])
-      k.c(new THREE.ConeGeometry(1.7, 1.6, 4), s.roof, [0, top + tH + 0.7, 0], [0, Math.PI / 4, 0])
-      k.c(sphere(0.14), '#f3c98a', [0, top + tH + 1.55, 0])
-      k.group([0, top + tH - 1.0, tw / 2 + 0.1], [-0.35, 0, 0], 1, () => badge(k, 0.85, 'clock', bg, s.trim))
-    } else {
-      // 圖示招牌立在前坡上，朝向鏡頭
-      const f = 0.5
-      const r = Math.min(1.0, half * 0.42)
-      k.c(rbox(0.5, 0.5, 0.3, 0.08), s.trim, [0, ridgeY - Math.sin(th) * slabW * f + T, Math.cos(th) * slabW * f - 0.1])
-      k.group([0, ridgeY - Math.sin(th) * slabW * f + T + r * 0.55, Math.cos(th) * slabW * f + 0.05], [-0.75, 0, 0], 1, () => badge(k, r, s.icon, bg, s.trim))
+    case 'gable':
+    case 'steep': {
+      const g = gable(roofType === 'steep' ? 0.82 : 0.58)
+      if (s.chimney) {
+        const cx = -s.w * 0.22
+        const cz = -half * 0.45
+        const cy = g.ridgeY - half * 0.45 * Math.tan(g.th)
+        k.c(rbox(0.55, 1.4, 0.55, 0.1), '#e2a08c', [cx, cy + 0.55, cz])
+        k.c(rbox(0.7, 0.18, 0.7, 0.07), s.trim, [cx, cy + 1.27, cz])
+      }
+      if (s.tower) {
+        const tw = 2.1
+        const tH = g.rise + 2.8
+        k.c(rbox(tw, tH, tw, 0.16), s.wall, [0, top + tH / 2 - 0.1, 0])
+        k.c(rbox(tw + 0.16, 0.18, tw + 0.16, 0.07), s.trim, [0, top + tH - 0.1, 0])
+        k.c(new THREE.ConeGeometry(1.7, 1.6, 4), s.roof, [0, top + tH + 0.7, 0], [0, Math.PI / 4, 0])
+        k.c(sphere(0.14), '#f3c98a', [0, top + tH + 1.55, 0])
+        sign = { pos: [0, top + tH - 1.0, tw / 2 + 0.1], tilt: -0.35, r: 0.85 }
+      }
+      break
+    }
+    case 'hip': {
+      // 四坡屋頂：方錐壓扁成房子的比例，頂上一顆圓球
+      const rise = 1.9
+      const R = (Math.max(s.w, s.d) + 0.9) / Math.SQRT2
+      k.c(new THREE.ConeGeometry(R, rise, 4, 1), s.roof, [0, top + rise / 2 + 0.05, 0], [0, Math.PI / 4, 0], [1, 1, (s.d + 0.9) / (s.w + 0.9)])
+      k.c(rbox(s.w + 0.95, 0.22, s.d + 0.95, 0.1), shade(s.roof, 0.9), [0, top + 0.08, 0])
+      k.c(sphere(0.2), '#f3c98a', [0, top + rise + 0.1, 0])
+      const zf = (half + 0.45) * 0.5
+      sign = { pos: [0, top + rise * 0.48 + 0.3, zf + 0.15], tilt: -0.85, r: Math.min(0.95, half * 0.4) }
+      break
+    }
+    case 'mansard': {
+      // 復折屋頂：陡峭的下段＋平平的上蓋，前面兩扇老虎窗
+      const mh = 1.3
+      const R0 = (s.w + 0.7) / Math.SQRT2
+      const R1 = (s.w - 0.5) / Math.SQRT2
+      const sz = (s.d + 0.7) / (s.w + 0.7)
+      k.c(cyl(R1, R0, mh, 4), s.roof, [0, top + mh / 2, 0], [0, Math.PI / 4, 0], [1, 1, sz])
+      k.c(rbox(s.w - 0.4, 0.2, (s.w - 0.4) * sz - 0.2, 0.08), shade(s.roof, 0.88), [0, top + mh + 0.05, 0])
+      k.c(rbox(s.w + 0.8, 0.14, s.d + 0.8, 0.06), s.trim, [0, top + 0.02, 0])
+      for (const sx of [-1, 1]) {
+        const x = sx * s.w * 0.28
+        const z = half + 0.05
+        k.c(rbox(0.9, 0.95, 0.8, 0.12), s.wall, [x, top + 0.6, z - 0.25])
+        k.c(new THREE.ConeGeometry(0.72, 0.5, 4), s.roof, [x, top + 1.3, z - 0.25], [0, Math.PI / 4, 0], [1, 1, 0.85])
+        k.add(arch(0.5, 0.62, 0.02, 0.01), glowMats.window, [x, top + 0.3, z + 0.16])
+      }
+      sign = { pos: [0, top + mh + 0.75, half * 0.2], tilt: -0.45, r: 0.85 }
+      k.c(rbox(0.3, 0.6, 0.3, 0.08), s.trim, [0, top + mh + 0.3, half * 0.05])
+      break
+    }
+    case 'flat': {
+      // 平頂＋矮女兒牆，招牌板立在前緣
+      k.c(rbox(s.w + 0.3, 0.55, s.d + 0.3, 0.12), s.trim, [0, top + 0.12, 0])
+      k.c(rbox(s.w - 0.1, 0.12, s.d - 0.1, 0.05), s.roof, [0, top + 0.36, 0])
+      // 屋頂上的格紋（平頂比較不單調）
+      for (let i = 1; i < 4; i++) k.c(rbox(0.08, 0.06, s.d - 0.4, 0.03), shade(s.roof, 0.9), [-s.w / 2 + (i * s.w) / 4, top + 0.44, 0])
+      // 立起來朝鏡頭的大招牌板
+      k.c(rbox(2.4, 1.9, 0.3, 0.16), s.trim, [0, top + 1.1, front - 0.55], [-0.55, 0, 0])
+      k.c(rbox(0.25, 1.2, 0.25, 0.06), s.trim, [0, top + 0.6, front - 0.95])
+      sign = { pos: [0, top + 1.15, front - 0.38], tilt: -0.55, r: 0.95 }
+      if (ex.has('ac')) {
+        k.c(rbox(1.1, 0.6, 0.8, 0.1), '#dfe7ea', [s.w * 0.3, top + 0.7, -half * 0.35])
+        k.c(cyl(0.26, 0.26, 0.05, 20), '#b9c6cc', [s.w * 0.3, top + 0.7, -half * 0.35 + 0.42], [Math.PI / 2, 0, 0])
+      }
+      break
+    }
+    case 'round': {
+      // 圓拱屋頂：半圓筒，上面幾圈飾帶
+      const R = half + 0.35
+      const L = s.w + 0.7
+      k.c(new THREE.CylinderGeometry(R, R, L, 32, 1, false, 0, Math.PI), s.roof, [0, top - 0.05, 0], [0, 0, Math.PI / 2], [1, 1, 0.62])
+      for (const x of [-L / 2 + 0.15, -L / 6, L / 6, L / 2 - 0.15])
+        k.c(new THREE.TorusGeometry(R + 0.03, 0.08, 8, 24, Math.PI), s.trim, [x, top - 0.05, 0], [0, Math.PI / 2, 0], [1, 0.62, 1])
+      sign = { pos: [0, top + R * 0.62 * 0.72 + 0.25, R * 0.62], tilt: -0.9, r: 0.85 }
+      break
+    }
+    case 'barn': {
+      // 穀倉式復折屋頂：側面看是五角形，屋簷白色收邊
+      const o = 0.35
+      const shape = tri([[-half - o, 0], [-half * 0.68, 1.15], [0, 1.95], [half * 0.68, 1.15], [half + o, 0]])
+      const L = s.w + 0.6
+      k.c(extrude(shape, L, 0.06), s.roof, [-L / 2, top - 0.05, 0], [0, Math.PI / 2, 0])
+      k.c(cyl(0.12, 0.12, L + 0.1, 12), s.trim, [0, top + 1.92, 0], [0, 0, Math.PI / 2])
+      for (const sz of [-1, 1]) k.c(cyl(0.09, 0.09, L + 0.1, 10), s.trim, [0, top + 1.1, sz * half * 0.7], [0, 0, Math.PI / 2])
+      // 側面山牆中間的小圓窗
+      sign = { pos: [0, top + 1.55, half * 0.42 + 0.12], tilt: -0.85, r: 0.75 }
+      break
     }
   }
-  // 門上方的圓形圖示招牌
-  if (s.dome) k.group([0, top + 0.55, front - 0.05], [-0.75, 0, 0], 1, () => badge(k, 0.8, s.icon, bg, s.trim))
+  if (sign) {
+    const sg = sign as { pos: V3; tilt: number; r: number }
+    k.group(sg.pos, [sg.tilt, 0, 0], 1, () => badge(k, sg.r, s.icon, bg, s.trim))
+  }
 
-  // 門：拱形門框 + 門板 + 小窗 + 門把 + 台階
-  k.c(arch(1.45, 2.2, 0.1), s.trim, [0, 0.24, front - 0.03])
-  k.c(arch(1.12, 1.95, 0.1), s.door, [0, 0.24, front + 0.02])
-  k.add(arch(0.36, 0.42, 0.02, 0.01), glowMats.window, [0, 1.42, front + 0.16])
-  k.c(sphere(0.07), '#f3c98a', [0.36, 1.05, front + 0.18])
-  k.c(rbox(1.8, 0.16, 0.5, 0.06), STONE, [0, 0.08, front + 0.42])
+  // 門
+  const ds = s.doorStyle ?? 'arch'
+  if (ds === 'arch') {
+    k.c(arch(1.45, 2.2, 0.1), s.trim, [0, 0.24, front - 0.03])
+    k.c(arch(1.12, 1.95, 0.1), s.door, [0, 0.24, front + 0.02])
+    k.add(arch(0.36, 0.42, 0.02, 0.01), glowMats.window, [0, 1.42, front + 0.16])
+    k.c(sphere(0.07), '#f3c98a', [0.36, 1.05, front + 0.18])
+  } else if (ds === 'barn') {
+    k.c(rbox(1.9, 2.25, 0.12, 0.05), s.trim, [0, 1.36, front])
+    k.c(rbox(1.62, 2.0, 0.12, 0.04), s.door, [0, 1.25, front + 0.05])
+    // 交叉木條
+    for (const sx of [-1, 1]) k.c(rbox(0.12, 2.35, 0.06, 0.03), s.trim, [0, 1.25, front + 0.13], [0, 0, sx * 0.67])
+    k.c(rbox(1.62, 0.12, 0.06, 0.03), s.trim, [0, 1.25, front + 0.14])
+  } else {
+    k.c(rbox(1.75, 2.3, 0.1, 0.06), s.trim, [0, 1.38, front - 0.02])
+    for (const sx of [-1, 1]) {
+      k.c(rbox(0.72, 2.05, 0.1, 0.05), s.door, [sx * 0.39, 1.27, front + 0.03])
+      k.add(rbox(0.46, 1.1, 0.02, 0.02), glowMats.window, [sx * 0.39, 1.55, front + 0.09])
+      k.c(sphere(0.055), '#f3c98a', [sx * 0.1, 1.15, front + 0.12])
+    }
+  }
+  k.c(rbox(1.9, 0.16, 0.5, 0.06), STONE, [0, 0.08, front + 0.42])
 
-  // 拱窗 + 十字窗框 + 花箱
-  const wx = s.w / 2 - 1.15
+  // 窗
   const y0 = 1.15
-  for (const sx of [-1, 1]) {
-    const x = sx * wx
-    k.c(arch(1.12, 1.4, 0.1), s.trim, [x, y0 - 0.1, front - 0.03])
-    k.add(arch(0.88, 1.16, 0.02, 0.01), glowMats.window, [x, y0 + 0.02, front + 0.06])
-    k.c(rbox(0.07, 1.1, 0.05, 0.02), s.trim, [x, y0 + 0.58, front + 0.11])
-    k.c(rbox(0.86, 0.07, 0.05, 0.02), s.trim, [x, y0 + 0.5, front + 0.11])
-    if (s.flowers !== false) {
-      k.c(rbox(1.2, 0.26, 0.34, 0.08), WOOD, [x, y0 - 0.12, front + 0.2])
-      for (let i = 0; i < 4; i++) k.c(sphere(0.12, 12, 8), FLOWERS[(i + (sx > 0 ? 1 : 0)) % FLOWERS.length], [x - 0.4 + i * 0.27, y0 + 0.04, front + 0.22])
-      k.c(sphere(0.1, 10, 8), '#9ccc8a', [x - 0.27, y0, front + 0.3])
-      k.c(sphere(0.1, 10, 8), '#9ccc8a', [x + 0.27, y0, front + 0.3])
-    } else {
-      k.c(rbox(1.2, 0.12, 0.26, 0.05), s.trim, [x, y0 - 0.06, front + 0.1])
+  const wins: { x: number; w: number }[] = []
+  if ((s.windows ?? 'arch') === 'wide') {
+    // 大片櫥窗：門兩邊各一整片玻璃
+    const ww = s.w / 2 - 1.35
+    for (const sx of [-1, 1]) {
+      const x = sx * (1.0 + ww / 2)
+      wins.push({ x, w: ww })
+      k.c(rbox(ww + 0.24, 1.85, 0.1, 0.06), s.trim, [x, 1.5, front - 0.01])
+      k.add(rbox(ww, 1.6, 0.04, 0.03), glowMats.window, [x, 1.52, front + 0.05])
+      for (let i = 1; i < 3; i++) k.c(rbox(0.06, 1.6, 0.05, 0.02), s.trim, [x - ww / 2 + (ww * i) / 3, 1.52, front + 0.08])
+      k.c(rbox(ww + 0.3, 0.12, 0.28, 0.05), s.trim, [x, 0.58, front + 0.1])
+    }
+  } else {
+    const wx = s.w / 2 - 1.15
+    for (const sx of [-1, 1]) {
+      const x = sx * wx
+      wins.push({ x, w: 1.12 })
+      k.c(arch(1.12, 1.4, 0.1), s.trim, [x, y0 - 0.1, front - 0.03])
+      k.add(arch(0.88, 1.16, 0.02, 0.01), glowMats.window, [x, y0 + 0.02, front + 0.06])
+      k.c(rbox(0.07, 1.1, 0.05, 0.02), s.trim, [x, y0 + 0.58, front + 0.11])
+      k.c(rbox(0.86, 0.07, 0.05, 0.02), s.trim, [x, y0 + 0.5, front + 0.11])
+      if (s.flowers !== false) {
+        k.c(rbox(1.2, 0.26, 0.34, 0.08), WOOD, [x, y0 - 0.12, front + 0.2])
+        for (let i = 0; i < 4; i++) k.c(sphere(0.12, 12, 8), FLOWERS[(i + (sx > 0 ? 1 : 0)) % FLOWERS.length], [x - 0.4 + i * 0.27, y0 + 0.04, front + 0.22])
+        k.c(sphere(0.1, 10, 8), '#9ccc8a', [x - 0.27, y0, front + 0.3])
+        k.c(sphere(0.1, 10, 8), '#9ccc8a', [x + 0.27, y0, front + 0.3])
+      } else {
+        k.c(rbox(1.2, 0.12, 0.26, 0.05), s.trim, [x, y0 - 0.06, front + 0.1])
+      }
     }
   }
+  // 二樓的小圓窗
+  if (ex.has('upper')) {
+    for (const w of wins) {
+      k.c(cyl(0.42, 0.42, 0.1, 24), s.trim, [w.x, s.h - 0.55, front], [Math.PI / 2, 0, 0])
+      k.add(cyl(0.32, 0.32, 0.02, 24), glowMats.window, [w.x, s.h - 0.55, front + 0.06], [Math.PI / 2, 0, 0])
+    }
+    k.c(rbox(s.w + 0.1, 0.12, 0.2, 0.05), s.trim, [0, s.h - 1.25, front + 0.04])
+  }
 
-  // 扇形條紋遮雨棚（兩扇窗上方各一片）
+  // 扇形條紋遮雨棚（每扇窗上方一片；超市是一整條）
   if (s.awning) {
-    const aw = 1.55
-    const n = 5
-    const sw = aw / n
+    const spans = ex.has('crates') ? [{ x: 0, w: s.w - 0.2 }] : wins.map((w) => ({ x: w.x, w: w.w + 0.45 }))
     const depth = 0.75
     const tilt = 0.55
-    const yTop = y0 + 1.62
-    for (const sx of [-1, 1])
+    const yTop = (s.windows === 'wide' ? 2.55 : y0 + 1.62) + (ex.has('crates') ? 0.35 : 0)
+    for (const sp of spans) {
+      const n = Math.max(3, Math.round(sp.w / 0.32))
+      const sw = sp.w / n
       for (let i = 0; i < n; i++) {
-        const x = sx * wx - aw / 2 + sw * (i + 0.5)
+        const x = sp.x - sp.w / 2 + sw * (i + 0.5)
         const col = s.awning[i % 2]
         k.c(rbox(sw + 0.01, 0.08, depth, 0.03), col, [x, yTop - (Math.sin(tilt) * depth) / 2, front + (Math.cos(tilt) * depth) / 2 + 0.02], [tilt, 0, 0])
         k.c(sphere(sw / 2, 14, 8), col, [x, yTop - Math.sin(tilt) * depth - 0.02, front + Math.cos(tilt) * depth + 0.02], [0, 0, 0], [1, 0.6, 0.3])
       }
+    }
+  }
+
+  // ── 門面小特徵 ──
+  const side = s.w / 2 - 0.55
+  if (ex.has('columns')) {
+    for (const sx of [-1, 1]) {
+      k.c(cyl(0.16, 0.18, 2.5, 16), CREAM, [sx * 1.0, 1.45, front + 0.35])
+      k.c(rbox(0.5, 0.16, 0.5, 0.05), CREAM, [sx * 1.0, 2.75, front + 0.35])
+      k.c(rbox(0.5, 0.16, 0.5, 0.05), CREAM, [sx * 1.0, 0.3, front + 0.35])
+    }
+    k.c(rbox(2.6, 0.22, 0.75, 0.08), CREAM, [0, 2.9, front + 0.3])
+  }
+  if (ex.has('terrace')) {
+    // 門邊的小露天座：圓桌＋陽傘
+    const x = side + 0.1
+    const z = front + 1.0
+    k.c(cyl(0.035, 0.035, 1.9, 8), '#b0896a', [x, 0.95, z])
+    k.c(new THREE.ConeGeometry(0.95, 0.4, 16), '#ec9a86', [x, 1.95, z])
+    k.c(sphere(0.07), CREAM, [x, 2.18, z])
+    k.c(cyl(0.42, 0.42, 0.06, 20), CREAM, [x, 0.72, z])
+    k.c(cyl(0.05, 0.08, 0.7, 10), '#b0896a', [x, 0.36, z])
+    k.c(cyl(0.08, 0.06, 0.14, 12), '#ec8f7c', [x - 0.12, 0.82, z + 0.08])
+  }
+  if (ex.has('mailbox')) {
+    const x = -side - 0.05
+    const z = front + 0.75
+    k.c(cyl(0.05, 0.06, 0.9, 10), CREAM, [x, 0.45, z])
+    k.c(rbox(0.5, 0.5, 0.42, 0.12), '#e9786a', [x, 1.05, z])
+    k.c(cyl(0.21, 0.21, 0.42, 16, ), '#e9786a', [x, 1.3, z], [Math.PI / 2, 0, 0])
+    k.c(rbox(0.28, 0.05, 0.05, 0.02), INK, [x, 1.12, z + 0.22])
+  }
+  if (ex.has('crates')) {
+    // 門口兩側的蔬果箱
+    const fruit = [['#ec6a5c', '#f4a640'], ['#a5cf6e', '#f6d77a']]
+    for (const sx of [-1, 1]) {
+      const x = sx * (s.w / 2 - 1.3)
+      const z = front + 0.55
+      k.c(rbox(1.5, 0.5, 0.6, 0.06), WOOD, [x, 0.42, z], [-0.15, 0, 0])
+      k.c(rbox(0.06, 0.6, 0.6, 0.03), shade(WOOD, 0.85), [x, 0.42, z], [-0.15, 0, 0])
+      const pal = fruit[sx > 0 ? 1 : 0]
+      for (let i = 0; i < 6; i++) k.c(sphere(0.14, 12, 8), pal[i % 2], [x - 0.55 + (i % 3) * 0.32 + (i > 2 ? 0.75 : 0) - (i > 2 ? 0.75 : 0) + (i > 2 ? 0.16 : 0), 0.72 + (i > 2 ? 0.08 : 0), z + (i > 2 ? -0.1 : 0.1)])
+      for (let i = 0; i < 3; i++) k.c(sphere(0.14, 12, 8), pal[(i + 1) % 2], [x + 0.3 + i * 0.12, 0.74, z])
+    }
+  }
+  if (ex.has('lanterns')) {
+    // 門上一串暖黃小燈
+    for (let i = 0; i < 7; i++) {
+      const x = -s.w / 2 + 0.5 + (i * (s.w - 1)) / 6
+      const sag = Math.sin((i / 6) * Math.PI) * 0.25
+      k.add(sphere(0.1, 10, 8), glowMats.bulb, [x, s.h - 0.25 - sag, front + 0.25])
+    }
+    k.c(sphere(0.32, 16, 12), '#f6d77a', [-side, 2.25, front + 0.3])
+    k.c(cyl(0.18, 0.12, 0.12, 12), '#3e4066', [-side, 2.55, front + 0.3])
+  }
+  if (ex.has('noren')) {
+    // 門簾：三片布垂在門上
+    for (let i = -1; i <= 1; i++) k.c(rbox(0.36, 0.6, 0.04, 0.03), '#5f7fb0', [i * 0.38, 2.05, front + 0.2])
+    k.c(cyl(0.035, 0.035, 1.4, 8), '#b0896a', [0, 2.38, front + 0.2], [0, 0, Math.PI / 2])
+    k.c(sphere(0.3, 16, 12), '#e9786a', [side, 2.2, front + 0.35], [0, 0, 0], [0.85, 1.1, 0.85])
+    k.c(cyl(0.12, 0.12, 0.08, 12), INK, [side, 2.55, front + 0.35])
+  }
+  if (ex.has('pole')) {
+    // 理髮店旋轉柱：紅白藍相間
+    const x = -side
+    const z = front + 0.45
+    const cols = ['#ffffff', '#ec7b7b', '#ffffff', '#7fa8dc']
+    for (let i = 0; i < 8; i++) k.c(cyl(0.16, 0.16, 0.16, 16), cols[i % 4], [x, 0.9 + i * 0.16, z], [0, 0, 0.25])
+    k.c(sphere(0.19), CREAM, [x, 2.25, z])
+    k.c(cyl(0.2, 0.2, 0.1, 16), CREAM, [x, 0.8, z])
+  }
+  if (ex.has('turret')) {
+    // 轉角小塔樓：圓柱＋尖帽
+    const x = -s.w / 2 + 0.25
+    const z = front - 0.35
+    const h = top + 2.3
+    k.c(cyl(0.85, 0.85, h, 28), s.wall, [x, h / 2 + 0.1, z])
+    k.c(torus(0.87, 0.08), s.trim, [x, h + 0.05, z], [Math.PI / 2, 0, 0])
+    k.c(new THREE.ConeGeometry(1.08, 1.9, 28), s.roof, [x, h + 1.0, z])
+    k.c(sphere(0.14), '#f3c98a', [x, h + 2.0, z])
+    k.c(arch(0.5, 0.75, 0.04, 0.01), s.trim, [x + 0.2, h - 1.15, z + 0.74], [0, 0.3, 0])
+    k.add(arch(0.36, 0.6, 0.02, 0.01), glowMats.window, [x + 0.21, h - 1.08, z + 0.79], [0, 0.3, 0])
+  }
+  if (ex.has('planks')) {
+    // 門邊堆著木板與一張小椅子
+    const x = side - 0.1
+    const z = front + 0.6
+    for (let i = 0; i < 3; i++) k.c(rbox(1.2, 0.12, 0.36, 0.04), shade(WOOD, 1 - i * 0.06), [x, 0.12 + i * 0.13, z], [0, i * 0.15, 0])
+    const cx = -side
+    k.c(rbox(0.55, 0.08, 0.5, 0.03), '#c08a5a', [cx, 0.5, z])
+    k.c(rbox(0.55, 0.5, 0.07, 0.03), '#c08a5a', [cx, 0.75, z - 0.22])
+    for (const [lx, lz] of [[-0.22, -0.2], [0.22, -0.2], [-0.22, 0.2], [0.22, 0.2]]) k.c(rbox(0.06, 0.46, 0.06, 0.02), '#a07a5a', [cx + lx, 0.25, z + lz])
   }
 
   return k.build()

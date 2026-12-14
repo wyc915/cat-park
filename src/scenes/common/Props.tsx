@@ -64,7 +64,7 @@ export function Bush({ x, z, color = '#86c46f' }: { x: number; z: number; color?
   const bloom = rnd(x, z, 3) > 0.55
   const fc = FLOWER_COLORS[Math.floor(rnd(x, z, 4) * FLOWER_COLORS.length)]
   return (
-    <group position={[x, 0, z]} rotation-y={rnd(x, z, 2) * Math.PI * 2}>
+    <group position={[x, 0, z]} rotation-y={rnd(x, z, 2) * Math.PI * 2} scale={1.45}>
       <mesh position-y={0.3} castShadow material={clay(color)} scale={[1.15, 0.85, 1]}>
         <sphereGeometry args={[0.38, 16, 12]} />
       </mesh>
@@ -106,7 +106,7 @@ export function Flowers({ x, z, n = 6, seed = 1 }: { x: number; z: number; n?: n
   return (
     <group position={[x, 0, z]}>
       {items.map((f, i) => (
-        <group key={i} position={[f.x, 0, f.z]} rotation-y={f.rot}>
+        <group key={i} position={[f.x, 0, f.z]} rotation-y={f.rot} scale={1.8}>
           <mesh position-y={f.h / 2} material={clay('#6fae62')}>
             <cylinderGeometry args={[0.018, 0.022, f.h, 5]} />
           </mesh>
@@ -131,28 +131,39 @@ export function Flowers({ x, z, n = 6, seed = 1 }: { x: number; z: number; n?: n
   )
 }
 
-/** 粉藍色的圓頭路燈：圓底座、胖燈柱、奶油色燈罩 */
+const STREET = '#5f9e8f' // 路燈、長椅腳共用的鼠尾草綠
+
+/** 鼠尾草綠路燈：圓底座、胖燈柱、奶油色燈籠框＋尖帽 */
 export function LampPost({ x, z }: { x: number; z: number }) {
-  const post = '#7f9fae'
   return (
     <group position={[x, 0, z]}>
-      <mesh position-y={0.1} castShadow material={clay(post)}>
-        <cylinderGeometry args={[0.2, 0.24, 0.2, 14]} />
+      <mesh position-y={0.12} castShadow material={clay(STREET)}>
+        <cylinderGeometry args={[0.22, 0.27, 0.24, 16]} />
       </mesh>
-      <mesh position-y={1.15} castShadow material={clay(post)}>
-        <cylinderGeometry args={[0.065, 0.085, 2.0, 10]} />
+      <mesh position-y={0.3} material={clay(STREET)}>
+        <torusGeometry args={[0.16, 0.05, 8, 18]} />
       </mesh>
-      <mesh position-y={2.12} material={clay(post)}>
-        <torusGeometry args={[0.1, 0.035, 8, 16]} />
+      <mesh position-y={1.2} castShadow material={clay(STREET)}>
+        <cylinderGeometry args={[0.07, 0.1, 1.8, 12]} />
       </mesh>
-      <mesh position-y={2.32} material={glowMats.bulb}>
-        <sphereGeometry args={[0.19, 16, 12]} />
+      <mesh position-y={2.12} rotation-x={Math.PI / 2} material={clay(STREET)}>
+        <torusGeometry args={[0.13, 0.045, 8, 18]} />
       </mesh>
-      <mesh position-y={2.5} castShadow material={clay('#fbf1dc')} scale={[1, 0.6, 1]}>
-        <sphereGeometry args={[0.27, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+      {/* 燈籠：四根奶油色框＋發光燈泡 */}
+      <RoundedBox args={[0.46, 0.08, 0.46]} radius={0.03} smoothness={2} position-y={2.15} material={clay('#fbf1dc')} />
+      {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => (
+        <mesh key={`${sx}${sz}`} position={[sx * 0.19, 2.42, sz * 0.19]} material={clay('#fbf1dc')}>
+          <cylinderGeometry args={[0.03, 0.03, 0.5, 6]} />
+        </mesh>
+      ))}
+      <mesh position-y={2.42} material={glowMats.bulb}>
+        <sphereGeometry args={[0.18, 16, 12]} />
       </mesh>
-      <mesh position-y={2.68} material={clay(post)}>
-        <sphereGeometry args={[0.06, 10, 8]} />
+      <mesh position-y={2.82} castShadow material={clay(STREET)}>
+        <coneGeometry args={[0.38, 0.36, 4]} />
+      </mesh>
+      <mesh position-y={3.04} material={clay('#f5c84f')}>
+        <sphereGeometry args={[0.07, 10, 8]} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={0.03} material={glowMats.pool}>
         <circleGeometry args={[2.2, 24]} />
@@ -161,23 +172,26 @@ export function LampPost({ x, z }: { x: number; z: number }) {
   )
 }
 
-/** 木條長椅：圓角椅面三條、椅背兩條、粉藍色彎腳 */
+/** 木條長椅：暖橘色圓角木條、鼠尾草綠的彎扶手（比原本大一號） */
+export const BENCH_SCALE = 1.4
 export function Bench({ x, z, rot = 0 }: { x: number; z: number; rot?: number }) {
-  const wood = '#dca877'
-  const leg = '#7f9fae'
+  const wood = '#e39a5b'
   return (
-    <group position={[x, 0, z]} rotation-y={rot}>
+    <group position={[x, 0, z]} rotation-y={rot} scale={BENCH_SCALE}>
       {[-0.14, 0, 0.14].map((sz) => (
         <RoundedBox key={sz} args={[1.45, 0.08, 0.12]} radius={0.035} smoothness={3} position={[0, 0.42, sz]} castShadow material={clay(wood)} />
       ))}
-      {[0.58, 0.76].map((by) => (
-        <RoundedBox key={by} args={[1.45, 0.12, 0.07]} radius={0.03} smoothness={3} position={[0, by, -0.23]} rotation-x={-0.12} castShadow material={clay(wood)} />
+      {[0.6, 0.78].map((by) => (
+        <RoundedBox key={by} args={[1.45, 0.13, 0.07]} radius={0.03} smoothness={3} position={[0, by, -0.24]} rotation-x={-0.12} castShadow material={clay(wood)} />
       ))}
-      {[-0.58, 0.58].map((bx) => (
+      {[-0.66, 0.66].map((bx) => (
         <group key={bx} position-x={bx}>
-          <RoundedBox args={[0.08, 0.42, 0.08]} radius={0.03} smoothness={2} position={[0, 0.2, 0.13]} material={clay(leg)} />
-          <RoundedBox args={[0.08, 0.82, 0.08]} radius={0.03} smoothness={2} position={[0, 0.41, -0.2]} material={clay(leg)} />
-          <RoundedBox args={[0.08, 0.07, 0.42]} radius={0.03} smoothness={2} position={[0, 0.5, -0.03]} material={clay(leg)} />
+          <RoundedBox args={[0.08, 0.42, 0.08]} radius={0.03} smoothness={2} position={[0, 0.2, 0.15]} material={clay(STREET)} />
+          <RoundedBox args={[0.08, 0.86, 0.08]} radius={0.03} smoothness={2} position={[0, 0.43, -0.22]} material={clay(STREET)} />
+          {/* 彎彎的扶手 */}
+          <mesh position={[0, 0.5, -0.03]} rotation-y={Math.PI / 2} material={clay(STREET)}>
+            <torusGeometry args={[0.18, 0.04, 8, 16, Math.PI]} />
+          </mesh>
         </group>
       ))}
     </group>
