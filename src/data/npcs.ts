@@ -19,6 +19,10 @@ export interface ScheduleEntry {
   yaw?: number
   pose?: Pose
   waypoints?: [number, number][]
+  /** true：照順序繞路點（晨跑、送信）；否則在路點與附近景點之間自由走動、逗留 */
+  loop?: boolean
+  /** 在戶外附近自由閒晃（沒有路點時用） */
+  roam?: boolean
   note?: string // 對話時提到自己在做什麼
 }
 
@@ -94,7 +98,7 @@ export const NPCS: Record<string, NpcDef> = {
     likes: ['biscuit', 'latte', 'bugSwallow'],
     hello: '嗨嗨！你是新搬來的嗎？我是小雪！這個小鎮的每個角落我都跑過喔！',
     schedule: [
-      { from: 5, to: 9, scene: 'world', x: 3, z: 3, waypoints: [[3, 3], [3, -3], [-3, -3], [-3, 3]], note: '晨跑中' },
+      { from: 5, to: 9, scene: 'world', x: 3, z: 3, waypoints: [[3, 3], [3, -3], [-3, -3], [-3, 3]], loop: true, note: '晨跑中' },
       { from: 9, to: 16.5, scene: 'world', x: 14, z: 18, waypoints: [[14, 18], [18, 15], [22, 18], [19, 23], [13, 22]], note: '追蝴蝶中' },
       { from: 16.5, to: 19, scene: 'world', x: 0, z: 5.6, yaw: 0, pose: 'sit', note: '在長椅看夕陽' },
       { from: 19, to: 5, scene: 'world', x: 16, z: 15.5, yaw: 0, pose: 'sit', note: '在公園看星星' },
@@ -166,7 +170,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '我是郵差飛飛！寫信給朋友，我一定幫你送到。',
     schedule: [
       { from: 8, to: 17, scene: 'post', x: 0, z: -2.6, y: 0.5 },
-      { from: 17, to: 19, scene: 'world', x: -4, z: 12.5, waypoints: [[-4, 12.5], [13, 12.5], [13, -2], [-4, -2]], note: '送完最後一批信' },
+      { from: 17, to: 19, scene: 'world', x: -4, z: 12.5, waypoints: [[-4, 12.5], [13, 12.5], [13, -2], [-4, -2]], loop: true, note: '送完最後一批信' },
     ],
     actions: [
       { kind: 'post', label: '✉️ 寄信' },
@@ -196,7 +200,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '呵呵，歡迎來到貓貓小鎮。我是鎮長老爺。佈告欄每天都有委託，有空來幫幫大家吧。',
     schedule: [
       { from: 8, to: 20, scene: 'townhall', x: 0, z: -2.6, y: 0.5 },
-      { from: 6, to: 8, scene: 'world', x: 1.5, z: 25, yaw: 0, note: '在鎮公所前做早操' },
+      { from: 6, to: 8, scene: 'world', x: 1.5, z: 25, yaw: 0, roam: true, note: '在鎮公所前散步' },
     ],
     actions: [{ kind: 'townhall', label: '📋 每日委託' }],
   },

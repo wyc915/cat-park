@@ -18,7 +18,7 @@ import { festivalOf } from '../systems/festival'
 import { formatHour, periodOf } from '../systems/time'
 import { Building } from './common/Building'
 import { OUT_CAM, OUT_CAT, OUT_SHADOW, OUT_SPEED } from './common/outdoor'
-import { SceneNpcs } from './common/Npc'
+import { SceneNpcs, npcWorld } from './common/Npc'
 import { Player, playerPos } from './common/Player'
 import { SceneLighting, glowMats } from './common/SceneLighting'
 import { Bench, Bush, Fence, Flowers, Fountain, LampPost, Sign, Tree, tm } from './common/Props'
@@ -116,6 +116,18 @@ export function WorldScene() {
     return extra.length ? [...colliders, ...extra] : colliders
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [yard])
+  // 居民閒晃：障礙物與可以逗留的景點
+  useEffect(() => {
+    npcWorld.colliders = allColliders
+    npcWorld.bounds = BOUNDS
+    npcWorld.spots = [
+      ...BENCHES.map(([x, z, r]): [number, number] => [x + Math.sin(r) * 1.3, z + Math.cos(r) * 1.3]),
+      [0, 2.4], [2.3, -1.2], [-2.3, -1.2], // 噴水池邊
+      ...PONDS.map((p): [number, number] => [p.x, p.z + p.r + 0.9]),
+      ...BUILDINGS.filter((b) => b.scene !== 'home').map((b): [number, number] => [b.x + 2.2, b.z + footD(b) / 2 + 2.2]),
+      [12.5, 16.5], [17, 22.5], [16, 24.5], [-6, 22], [-10, 12.5], [10, 12.5], [-14, -2], [14, -2],
+    ]
+  }, [allColliders])
 
   const triggers = useMemo<Trigger[]>(
     () =>

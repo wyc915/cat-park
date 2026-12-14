@@ -10,35 +10,112 @@ import { OUT_CAT } from './outdoor'
 import { Emote } from './Emote'
 import { talking } from '../../systems/playerAction'
 import { playerPos } from './Player'
-import type { Interactable } from './types'
+import { resolveCollisions, type Bounds, type Collider, type Interactable } from './types'
+
+/** 戶外閒晃用的資料：由 WorldScene 填入障礙物與景點 */
+export const npcWorld = {
+  colliders: [] as Collider[],
+  bounds: null as Bounds | null,
+  spots: [] as [number, number][], // 長椅前、噴水池邊、池塘邊、店門口、公園……
+}
 
 interface Props {
   def: NpcDef
   pos: { x: number; z: number } // 會被改寫（巡邏時）
   yaw?: number
   waypoints?: [number, number][]
+  loop?: boolean
+  roam?: boolean
   y?: number // 站的高度（例如櫃台後的踏台）
   pose?: Pose
 }
 
+const ROAM_RADIUS = 13
+
+/** 從路點與附近景點中挑一個新的目的地（不重複上一個） */
+function pickSpot(anchor: { x: number; z: number }, waypoints: [number, number][] | undefined, last: [number, number] | null): [number, number] {
+  const near = npcWorld.spots.filter(([x, z]) => Math.hypot(x - anchor.x, z - anchor.z) < ROAM_RADIUS)
+  const pool = [...(waypoints ?? []), ...near].filter((p) => !last || p[0] !== last[0] || p[1] !== last[1])
+  if (!pool.length) return [anchor.x + (Math.random() - 0.5) * 4, anchor.z + (Math.random() - 0.5) * 4]
+  const [x, z] = pool[Math.floor(Math.random() * pool.length)]
+  // 不要每隻貓都擠在同一點
+  return [x + (Math.random() - 0.5) * 1.2, z + (Math.random() - 0.5) * 1.2]
+}
+
 /** 居民貓：可站定或沿路點散步；玩家靠近時會轉頭看你 */
-export function Npc({ def, pos, yaw = 0, waypoints, y = 0, pose = 'stand' }: Props) {
+export function Npc({ def, pos, yaw = 0, waypoints, loop, roam, y = 0, pose = 'stand' }: Props) {
   const outdoor = useUi((s) => s.scene === 'world')
   const g = useRef<THREE.Group>(null)
   const motion = useRef<CatMotion>({ speed: 0, pose })
   const wp = useRef(0)
   const wait = useRef(1 + Math.random() * 2)
   const curYaw = useRef(yaw)
+  // 閒晃狀態：目的地、逗留剩餘秒數、逗留時的姿勢與面向、卡住偵測
+  const wander = outdoor && !loop && (roam || !!waypoints?.length) && pose === 'stand'
+  const anchor = useRef({ x: pos.x, z: pos.z })
+  const nearT = useRef(0)
+  const R = useRef({ target: null as [number, number] | null, last: null as [number, number] | null, linger: 1 + Math.random() * 4, lingerPose: 'stand' as Pose, lookYaw: yaw, stuckT: 0, stuckFrom: { x: pos.x, z: pos.z } })
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     let speed = 0
     const dx0 = playerPos.x - pos.x
     const dz0 = playerPos.z - pos.z
-    const near = Math.hypot(dx0, dz0) < 2.2 && pose === 'stand'
+    let near = Math.hypot(dx0, dz0) < 2.2 && pose === 'stand'
+    // 閒晃中的貓看你最多 5 秒就繼續走（離開再靠近才會再停）
+    if (wander) {
+      if (near) nearT.current += dt
+      else nearT.current = 0
+      if (nearT.current > 5) near = false
+    }
     let targetYaw: number | null = null
+    let curPose: Pose = pose
     if (near) targetYaw = Math.atan2(dx0, dz0)
-    else if (waypoints && waypoints.length) {
+    else if (wander) {
+      const r = R.current
+      if (r.linger > 0) {
+        // 逗留中：坐著或站著東張西望
+        r.linger -= dt
+        curPose = r.lingerPose
+        if (Math.random() < dt * 0.25) r.lookYaw = curYaw.current + (Math.random() - 0.5) * 2.4
+        targetYaw = r.lookYaw
+        if (r.linger <= 0) {
+          r.target = pickSpot(anchor.current, waypoints, r.last)
+          r.stuckT = 0
+          r.stuckFrom = { x: pos.x, z: pos.z }
+        }
+      } else if (r.target) {
+        const [tx, tz] = r.target
+        const dx = tx - pos.x
+        const dz = tz - pos.z
+        const d = Math.hypot(dx, dz)
+        if (d < 0.3) {
+          // 到了：逗留 5~14 秒，四成機率坐下
+          r.last = r.target
+          r.target = null
+          r.linger = 5 + Math.random() * 9
+          r.lingerPose = Math.random() < 0.4 ? 'sit' : 'stand'
+          r.lookYaw = curYaw.current
+        } else {
+          const v = Math.min(2.2 * dt, d)
+          pos.x += (dx / d) * v
+          pos.z += (dz / d) * v
+          if (npcWorld.bounds) resolveCollisions(pos, npcWorld.colliders, npcWorld.bounds, 0.45 * OUT_CAT)
+          speed = 0.6
+          targetYaw = Math.atan2(dx, dz)
+          // 一秒內幾乎沒前進＝被擋住了，換個地方去
+          r.stuckT += dt
+          if (r.stuckT > 1) {
+            if (Math.hypot(pos.x - r.stuckFrom.x, pos.z - r.stuckFrom.z) < 0.6) {
+              r.last = r.target
+              r.target = pickSpot(anchor.current, waypoints, r.last)
+            }
+            r.stuckT = 0
+            r.stuckFrom = { x: pos.x, z: pos.z }
+          }
+        }
+      } else r.target = pickSpot(anchor.current, waypoints, r.last)
+    } else if (waypoints && waypoints.length) {
       if (wait.current > 0) wait.current -= dt
       else {
         const [tx, tz] = waypoints[wp.current]
@@ -63,7 +140,7 @@ export function Npc({ def, pos, yaw = 0, waypoints, y = 0, pose = 'stand' }: Pro
       curYaw.current += diff * Math.min(1, dt * 6)
     }
     motion.current.speed += (speed - motion.current.speed) * Math.min(1, dt * 8)
-    motion.current.pose = pose
+    motion.current.pose = curPose
     motion.current.talk = talking.id === def.id && performance.now() < talking.until
     if (g.current) {
       g.current.position.set(pos.x, y, pos.z)
@@ -118,5 +195,5 @@ function ScheduledNpc({ npc, entry }: { npc: NpcDef; entry: ScheduleEntry }) {
     }
     return registerInteractables([it], true)
   }, [npc, entry])
-  return <Npc def={npc} pos={pos.current} yaw={entry.yaw ?? 0} waypoints={entry.waypoints} y={entry.y ?? 0} pose={entry.pose ?? 'stand'} />
+  return <Npc def={npc} pos={pos.current} yaw={entry.yaw ?? 0} waypoints={entry.waypoints} loop={entry.loop} roam={entry.roam} y={entry.y ?? 0} pose={entry.pose ?? 'stand'} />
 }
