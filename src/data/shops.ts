@@ -1,4 +1,4 @@
-export type ShopId = 'store' | 'cafe' | 'supermarket' | 'restaurant' | 'bar' | 'boutique' | 'post' | 'florist' | 'bakery'
+export type ShopId = 'store' | 'cafe' | 'supermarket' | 'restaurant' | 'bar' | 'boutique' | 'post' | 'florist' | 'bakery' | 'sweets'
 
 export interface ShopDef {
   title: string
@@ -16,6 +16,7 @@ export const SHOPS: Record<ShopId, ShopDef> = {
   boutique: { title: '👗 妮妮服飾', rotate: 6, items: ['hatStraw', 'hatBeanie', 'hatBow', 'hatBeret', 'hatSanta', 'hatCrown', 'neckBell', 'neckBandana', 'neckBowtie', 'faceGlasses', 'faceSunglasses'] },
   post: { title: '📮 郵局', items: ['letter'] },
   florist: { title: '💐 小葵花店', items: ['bouquetMini', 'bouquetSun', 'bouquetRose', 'seedTulip', 'seedCosmos', 'seedRose', 'seedPansy'], },
+  sweets: { title: '🍦 薄荷冰淇淋', items: ['icePark', 'iceBerry', 'iceShaved', 'iceSoda', 'iceParfait', 'iceMacaron', 'iceCocoa', 'iceFishCake'] },
   bakery: { title: '🥐 麥麥麵包坊', items: ['breadCroissant', 'breadToast', 'breadPaw', 'breadBaguette', 'breadMelon'] },
 }
 

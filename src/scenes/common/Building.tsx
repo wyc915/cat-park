@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { glowMats } from './SceneLighting'
 
 /** 招牌圖示（不放文字） */
-export type BuildingIcon = 'home' | 'clock' | 'book' | 'letter' | 'telescope' | 'cup' | 'basket' | 'fruit' | 'scissors' | 'hanger' | 'chair' | 'bowl' | 'moon' | 'flower' | 'bread'
+export type BuildingIcon = 'home' | 'clock' | 'book' | 'letter' | 'telescope' | 'cup' | 'basket' | 'fruit' | 'scissors' | 'hanger' | 'chair' | 'bowl' | 'moon' | 'flower' | 'bread' | 'icecream'
 
 export interface BuildingStyle {
   w: number
@@ -36,7 +36,7 @@ export interface BuildingStyle {
   extras?: Extra[]
 }
 
-export type Extra = 'terrace' | 'mailbox' | 'crates' | 'lanterns' | 'pole' | 'turret' | 'columns' | 'upper' | 'planks' | 'ac' | 'noren' | 'flowerstand' | 'breads'
+export type Extra = 'terrace' | 'mailbox' | 'crates' | 'lanterns' | 'pole' | 'turret' | 'columns' | 'upper' | 'planks' | 'ac' | 'noren' | 'flowerstand' | 'breads' | 'cone'
 
 // ── 軟陶材質（依顏色快取） ──
 const clayCache = new Map<string, THREE.MeshStandardMaterial>()
@@ -232,6 +232,13 @@ function drawIcon(k: Kit, icon: BuildingIcon) {
       k.c(cyl(0.025, 0.025, 0.42), '#7aa850', [0, -0.16, 0.06])
       k.c(sphere(0.08), '#9ccc8a', [0.1, -0.18, 0.06], [0, 0, -0.6], [1.6, 0.6, 0.5])
       for (const a of [-0.5, 0, 0.5]) k.c(sphere(0.12), '#f29aa8', [Math.sin(a) * 0.08, 0.12, 0.07 - Math.abs(a) * 0.04], [0, 0, a], [0.7, 1.2, 0.6])
+      break
+    }
+    case 'icecream': {
+      k.c(new THREE.ConeGeometry(0.15, 0.36, 16), '#e3a35e', [0, -0.2, 0.06], [Math.PI, 0, 0], [1, 1, 0.5])
+      k.c(sphere(0.16), '#f4a3b4', [0, 0.04, 0.07], [0, 0, 0], [1, 0.9, 0.55])
+      k.c(sphere(0.13), '#8fd3c0', [0.02, 0.23, 0.07], [0, 0, 0], [1, 0.9, 0.55])
+      k.c(sphere(0.04), '#d6383f', [0.04, 0.37, 0.08], [0, 0, 0], [1, 1, 0.6])
       break
     }
     case 'bread': {
@@ -588,6 +595,31 @@ export function buildBuilding(s: BuildingStyle) {
       k.c(sphere(0.26, 14, 10), '#7fbf68', [hx, s.h - 0.48, front + 0.35], [0, 0, 0], [1, 0.6, 1])
       for (let i = 0; i < 4; i++) k.c(sphere(0.08, 10, 8), pots[(i + (sx > 0 ? 2 : 0)) % pots.length], [hx + Math.cos(i * 1.6) * 0.18, s.h - 0.38, front + 0.35 + Math.sin(i * 1.6) * 0.18])
     }
+  }
+  if (ex.has('cone')) {
+    // 屋頂右側一支大甜筒；門口一組陽傘桌
+    const R = half + 0.35
+    const x = s.w / 2 - 0.9
+    const y = top + R * 0.62 - 0.15
+    const z = -0.3
+    k.c(new THREE.ConeGeometry(0.42, 1.2, 20), '#e3a35e', [x, y + 0.6, z], [Math.PI, 0, 0])
+    for (let i = 0; i < 3; i++) k.c(torus(0.3 - i * 0.08, 0.025), '#c98a4e', [x, y + 0.85 - i * 0.22, z], [Math.PI / 2, 0, 0])
+    k.c(sphere(0.48, 20, 14), '#f4a3b4', [x, y + 1.35, z], [0, 0, 0], [1, 0.85, 1])
+    k.c(sphere(0.4, 20, 14), '#a8e0cc', [x, y + 1.85, z], [0, 0, 0], [1, 0.85, 1])
+    k.c(sphere(0.12), '#d6383f', [x + 0.05, y + 2.25, z])
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.05
+      k.c(rbox(0.1, 0.03, 0.03, 0.01), ['#f2c94c', '#ffffff', '#8fc4f0'][i % 3], [x + Math.cos(a) * 0.3, y + 1.6 + (i % 2) * 0.1, z + Math.sin(a) * 0.35], [0, a, 0.4])
+    }
+    // 陽傘桌
+    const tx = -s.w / 2 + 0.85
+    const tz = front + 0.75
+    k.c(cyl(0.38, 0.38, 0.06, 20), '#fffaf0', [tx, 0.72, tz])
+    k.c(cyl(0.05, 0.07, 0.7, 10), '#8fd3c0', [tx, 0.37, tz])
+    k.c(cyl(0.03, 0.03, 1.1, 8), '#fffaf0', [tx, 1.2, tz])
+    for (let i = 0; i < 8; i++) k.c(new THREE.ConeGeometry(0.75, 0.32, 3, 1, true, i * (Math.PI / 4), Math.PI / 4), i % 2 ? '#fffaf0' : '#f4a3b4', [tx, 1.85, tz])
+    k.c(sphere(0.06), '#8fd3c0', [tx, 2.04, tz])
+    k.c(sphere(0.1), '#f4a3b4', [tx + 0.1, 0.82, tz])
   }
   if (ex.has('breads')) {
     // 門邊的麵包展示架：木架上擺可頌、長棍、圓麵包；屋頂一支冒煙的磚煙囪

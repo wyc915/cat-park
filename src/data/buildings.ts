@@ -31,6 +31,7 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'post', scene: 'post', name: '郵局', x: 7, z: 4.75, open: [8, 17], style: shop('#fbe8b5', '#e9967e', '#e9967e', 'letter', undefined, { roofType: 'hip', extras: ['mailbox'] }) },
   { id: 'salon', scene: 'salon', name: '剪剪沙龍', x: 22, z: 4.75, open: [10, 19], style: shop('#e4f3ef', '#7fc3b4', '#f6d2d8', 'scissors', ['#7fc3b4', C], { roofType: 'round', extras: ['pole'] }) },
   { id: 'bakery', scene: 'bakery', name: '麥麥麵包坊', x: -13.5, z: -15.25, open: [6, 15], style: shop('#fbecd2', '#c98a4e', '#9a6a44', 'bread', ['#f0c27a', C], { w: 5.4, chimney: true, extras: ['breads'] }) },
+  { id: 'sweets', scene: 'sweets', name: '薄荷冰淇淋', x: 13.5, z: -15.25, open: [11, 21], style: shop('#eaf7f1', '#8fd3c0', '#f4a3b4', 'icecream', ['#a8e0cc', C], { w: 5.4, roofType: 'round', extras: ['cone'] }) },
   { id: 'florist', scene: 'florist', name: '小葵花店', x: -7, z: 4.75, open: [8, 18], style: shop('#eef6e6', '#f2a7b6', '#8cc5b0', 'flower', undefined, { w: 6.2, roofType: 'steep', extras: ['flowerstand'] }) },
   // 運河南岸
   { id: 'museum', scene: 'museum', name: '小鎮博物館', x: -15, z: 23.5, open: [9, 18], style: shop('#f1ece3', '#dcd3c6', '#6f8fc4', 'telescope', undefined, { w: 7, dome: '#8fb4dc' }) },

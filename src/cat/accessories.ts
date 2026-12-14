@@ -68,6 +68,13 @@ export function buildAccessory(id: string): { obj: THREE.Object3D; dispose: () =
       }
       add(new THREE.SphereGeometry(0.1, 10, 8), '#ffffff', [0, 0.21, 0])
       break
+    case 'hatScoop':
+      // 戴在頭上的小甜筒（倒著的餅乾筒＋兩球）
+      add(new THREE.ConeGeometry(0.08, 0.18, 14), '#e3a35e', [0.06, 0.04, 0], [Math.PI, 0, -0.3])
+      add(new THREE.SphereGeometry(0.09, 12, 10), '#f4a3b4', [0.09, 0.15, 0])
+      add(new THREE.SphereGeometry(0.075, 12, 10), '#a8e0cc', [0.11, 0.26, 0])
+      add(new THREE.SphereGeometry(0.025, 8, 6), '#d6383f', [0.12, 0.34, 0])
+      break
     case 'hatBaker':
       // 米色頭巾＋後面打結
       add(new THREE.SphereGeometry(0.21, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#f3e2c0', [0, -0.03, 0], [0, 0, 0], [1, 0.6, 1])

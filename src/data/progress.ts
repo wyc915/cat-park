@@ -82,8 +82,8 @@ export function makeDailyTasks(day: string, s: SaveData): DailyTask[] {
   const npcIds = Object.keys(NPCS)
   const deliverItem = rand(['onigiri', 'milk', 'biscuit', 'pudding', 'latte', 'fruit', 'egg'], r)
   const npc = rand(npcIds, r)
-  const job = rand(['barista', 'cashier', 'chef', 'bartender', 'baker', 'florist'], r)
-  const jobName: Record<string, string> = { barista: '咖啡師', cashier: '收銀員', chef: '廚師', bartender: '調酒師', baker: '麵包師傅', florist: '花藝師' }
+  const job = rand(['barista', 'cashier', 'chef', 'bartender', 'baker', 'florist', 'scooper'], r)
+  const jobName: Record<string, string> = { barista: '咖啡師', cashier: '收銀員', chef: '廚師', bartender: '調酒師', baker: '麵包師傅', florist: '花藝師', scooper: '冰淇淋師' }
   const talkN = 3 + Math.floor(r() * 3)
   return [
     { id: 'd1', kind: 'deliver', text: `${NPCS[npc].name}想要一個${ITEMS[deliverItem].name}`, target: deliverItem, npc, need: 1, base: 0, reward: 150, done: false },

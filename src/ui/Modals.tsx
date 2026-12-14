@@ -519,7 +519,7 @@ function Catalog({ store }: { store?: boolean }) {
 const catalogToday = () => dailyPick(CATALOG_ORDER, 8, 'furniture')
 const catalogSale = () => dailySale('furniture', catalogToday())
 
-const JOB_NAME: Record<string, string> = { barista: '咖啡師', cashier: '收銀員', chef: '廚師', bartender: '調酒師', baker: '麵包師傅', florist: '花藝師' }
+const JOB_NAME: Record<string, string> = { barista: '咖啡師', cashier: '收銀員', chef: '廚師', bartender: '調酒師', baker: '麵包師傅', florist: '花藝師', scooper: '冰淇淋師' }
 
 function Settings() {
   const override = useUi((s) => s.hourOverride)

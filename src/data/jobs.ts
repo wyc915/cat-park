@@ -133,6 +133,28 @@ export const JOBS: Record<string, JobDef> = {
     customers: CUSTOMERS,
     praise: ['哇——全部都烤得金黃金黃的！你超有天分！', '辛苦啦！這個剛出爐的給你帶回家～', '烤焦一點點也沒關係啦，明天再一起努力！'],
   },
+  scooper: {
+    id: 'scooper', kind: 'assembly', title: '🍦 打工：冰淇淋師', npc: 'hakka', scene: 'sweets', energy: 15, closeAt: 20.5,
+    shift: 60, patience: 15, basePay: 34, maxTip: 30, vessel: '甜筒', serveLabel: '請享用！',
+    intro: '薄荷：「……照點單的<b>順序</b>疊上去，最後按『請享用』。動作要快，冰淇淋會融化。」',
+    ings: {
+      vanilla: { name: '香草', color: '#fbf1d6', icon: '🍦' },
+      straw: { name: '草莓', color: '#f4a3b4', icon: '🍓' },
+      mint: { name: '薄荷', color: '#a8e0cc', icon: '🌿' },
+      choco: { name: '巧克力', color: '#6b3a26', icon: '🍫', dark: true },
+      sprinkle: { name: '彩糖', color: '#f2c94c', icon: '✨' },
+      cherry: { name: '櫻桃', color: '#d6383f', icon: '🍒', dark: true },
+    },
+    recipes: [
+      { id: 'single', name: '香草單球', steps: ['vanilla', 'sprinkle'], unlock: 0 },
+      { id: 'pinkmint', name: '粉紅薄荷', steps: ['straw', 'mint'], unlock: 0 },
+      { id: 'chocomint', name: '巧克力薄荷', steps: ['mint', 'choco', 'sprinkle'], unlock: 0 },
+      { id: 'triple', name: '三球甜筒', steps: ['vanilla', 'straw', 'choco'], unlock: 1 },
+      { id: 'tower', name: '薄荷高塔', steps: ['choco', 'mint', 'straw', 'vanilla', 'cherry'], unlock: 3 },
+    ],
+    customers: CUSTOMERS,
+    praise: ['……一滴都沒融。合格。', '辛苦了。冰櫃裡的那球是你的。', '……融了也沒關係，自己吃掉就好。'],
+  },
   florist: {
     id: 'florist', kind: 'assembly', title: '💐 打工：花藝師', npc: 'hana', scene: 'florist', energy: 15, closeAt: 17.5,
     shift: 60, patience: 20, basePay: 36, maxTip: 26, vessel: '包裝紙', serveLabel: '包好了！',

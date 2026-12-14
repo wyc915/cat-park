@@ -28,6 +28,11 @@ const SEASONAL: Record<string, ReturnType<typeof seasonOf>[]> = {
   seedTulip: ['spring', 'autumn', 'winter'],
   seedCosmos: ['summer', 'autumn'],
   seedRose: ['spring', 'summer', 'autumn'],
+  iceShaved: ['summer'],
+  iceSoda: ['spring', 'summer'],
+  iceBerry: ['spring', 'summer', 'autumn'],
+  iceCocoa: ['autumn', 'winter'],
+  iceFishCake: ['autumn', 'winter'],
 }
 export const inSeason = (id: string) => !SEASONAL[id] || SEASONAL[id].includes(seasonOf())
 

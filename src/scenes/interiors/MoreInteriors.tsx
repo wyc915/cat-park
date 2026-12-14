@@ -730,3 +730,92 @@ export function BakeryScene() {
     </Interior>
   )
 }
+
+// ---------------- 冰淇淋甜點店 ----------------
+const SCOOPS = ['#fbf1d6', '#f4a3b4', '#a8e0cc', '#6b3a26', '#f7d36a', '#c9a4e8', '#8fc4f0', '#f6a98a']
+/** 一個甜筒（擺飾用） */
+function Cone({ x, y, z, a, b }: { x: number; y: number; z: number; a: string; b?: string }) {
+  return (
+    <group position={[x, y, z]}>
+      <mesh position-y={0.1} rotation-x={Math.PI} material={tm('#e3a35e')}>
+        <coneGeometry args={[0.07, 0.2, 12]} />
+      </mesh>
+      <mesh position-y={0.23} material={tm(a)}>
+        <sphereGeometry args={[0.08, 12, 10]} />
+      </mesh>
+      {b && (
+        <mesh position-y={0.34} material={tm(b)}>
+          <sphereGeometry args={[0.065, 12, 10]} />
+        </mesh>
+      )}
+    </group>
+  )
+}
+export function SweetsScene() {
+  const shop = open({ kind: 'shop', shopId: 'sweets' })
+  const inter = useMemo<Interactable[]>(
+    () => [
+      { id: 'sw-case', label: '看看冰淇淋櫃', pos: { x: -2.6, z: 0.9 }, r: 1.5, action: shop },
+      msgInteract('sw-menu', '看看今天的季節菜單', 3.6, -1.6, '季節菜單', '薄荷說：夏天有芒果刨冰和冰淇淋蘇打，秋冬會換成熱可可和小魚燒。香草甜筒和聖代一年四季都有。', 1.3),
+    ],
+    [shop],
+  )
+  const col = useMemo<Collider[]>(
+    () => [...counterColliders(0), { kind: 'box', x: -2.6, z: -0.1, w: 2.6, d: 1.0 }, { kind: 'box', x: 4.1, z: -2.6, w: 1.2, d: 1.6 }, { kind: 'circle', x: 2.4, z: 1.2, r: 0.7 }, { kind: 'circle', x: -3.0, z: 2.6, r: 0.7 }, { kind: 'circle', x: 4.2, z: 3.0, r: 0.4 }],
+    [],
+  )
+  return (
+    <Interior scene="sweets" buildingId="sweets" wall="#eef8f3" floor="#f3dfe4" trim="#6fbfa8" windows={[-3, 3]} colliders={col} interactables={inter}>
+      <ShopCounter color="#a8e0cc" top="#fffaf0" step="#6fbfa8" />
+      {/* 櫃台上的甜筒架 */}
+      {[0, 1, 2].map((i) => (
+        <Cone key={i} x={-0.8 + i * 0.25} y={0.98} z={-1.9} a={SCOOPS[i + 1]} b={i === 1 ? SCOOPS[0] : undefined} />
+      ))}
+      {/* 冰淇淋展示櫃：一格格冰淇淋桶 */}
+      <group position={[-2.6, 0, -0.1]}>
+        <RoundedBox args={[2.4, 0.85, 0.9]} radius={0.06} position-y={0.43} castShadow material={tm('#8fd3c0')} />
+        <RoundedBox args={[2.3, 0.06, 0.8]} radius={0.02} position-y={0.87} material={tm('#e6f1f2')} />
+        {SCOOPS.map((c, i) => (
+          <group key={i} position={[-0.85 + (i % 4) * 0.57, 0.9, i < 4 ? -0.17 : 0.2]}>
+            <RoundedBox args={[0.48, 0.06, 0.32]} radius={0.02} material={tm('#ffffff')} />
+            <mesh position-y={0.05} scale={[1.4, 0.45, 0.9]} material={tm(c)}>
+              <sphereGeometry args={[0.16, 14, 10]} />
+            </mesh>
+          </group>
+        ))}
+        <RoundedBox args={[2.3, 0.3, 0.04]} radius={0.015} position={[0, 1.04, 0.43]} material={tm('#dbeef0')} />
+      </group>
+      {/* 牆上的季節菜單板：四個季節色塊（不寫字） */}
+      <group position={[4.88, 1.7, -1.6]} rotation-y={-Math.PI / 2}>
+        <RoundedBox args={[1.6, 1.1, 0.06]} radius={0.04} material={tm('#fffaf0')} />
+        {['#f4a3b4', '#8fc4f0', '#f6a98a', '#dbeef0'].map((c, i) => (
+          <mesh key={i} position={[-0.45 + (i % 2) * 0.9, 0.22 - Math.floor(i / 2) * 0.45, 0.04]} material={tm(c)}>
+            <circleGeometry args={[0.17, 20]} />
+          </mesh>
+        ))}
+      </group>
+      {/* 角落的冷凍櫃 */}
+      <RoundedBox args={[1.1, 1.5, 1.4]} radius={0.08} position={[4.1, 0.75, -2.6]} castShadow material={tm('#dff2f0')} />
+      <RoundedBox args={[0.06, 0.6, 0.06]} radius={0.02} position={[3.53, 0.95, -2.3]} material={tm('#6fbfa8')} />
+      {/* 兩組陽傘造型的座位 */}
+      {[
+        [2.4, 1.2],
+        [-3.0, 2.6],
+      ].map(([x, z], i) => (
+        <group key={i}>
+          <RoundTable x={x} z={z} color={i ? '#f4a3b4' : '#a8e0cc'} />
+          <Stool x={x - 0.9} z={z + 0.3} color="#fffaf0" />
+          <Stool x={x + 0.9} z={z + 0.3} color="#fffaf0" />
+          <Cone x={x} y={0.75} z={z} a={SCOOPS[i + 2]} b={SCOOPS[i + 5]} />
+        </group>
+      ))}
+      {/* 門邊一支大甜筒擺飾 */}
+      <mesh position={[4.2, 0.15, 3.0]} castShadow material={tm('#fffaf0')}>
+        <cylinderGeometry args={[0.35, 0.4, 0.3, 20]} />
+      </mesh>
+      <group position={[4.2, 0.3, 3.0]} scale={3.2}>
+        <Cone x={0} y={0} z={0} a="#f4a3b4" b="#a8e0cc" />
+      </group>
+    </Interior>
+  )
+}

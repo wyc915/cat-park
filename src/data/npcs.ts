@@ -7,7 +7,7 @@ import type { Pose } from '../cat/CatModel'
 export type Personality = 'gentle' | 'lazy' | 'peppy' | 'cool' | 'smart'
 export type SceneKey =
   | 'world' | 'cafe' | 'store' | 'home' | 'furniture' | 'boutique' | 'restaurant' | 'bar' | 'supermarket'
-  | 'post' | 'library' | 'salon' | 'townhall' | 'museum' | 'visit' | 'florist' | 'bakery'
+  | 'post' | 'library' | 'salon' | 'townhall' | 'museum' | 'visit' | 'florist' | 'bakery' | 'sweets'
 
 export interface ScheduleEntry {
   from: number
@@ -57,6 +57,20 @@ export interface NpcDef {
 const L = (breed: CatLook['breed'], pattern: CatLook['pattern'], color1: string, color2: string, eye: string): CatLook => ({ breed, pattern, color1, color2, eye })
 
 export const NPCS: Record<string, NpcDef> = {
+  hakka: {
+    id: 'hakka', name: '薄荷', title: '甜點店店長', personality: 'cool',
+    look: L('longhair', 'pointed', '#f5f1ea', '#9aa6b0', '#5ab0a0'), wear: { neck: 'neckBowtie' },
+    likes: ['icePark', 'fruit', 'milk', 'starPiece'],
+    hello: '……歡迎。我是薄荷。冰淇淋要趁還沒融化前吃完，這是唯一的規矩。',
+    schedule: [
+      { from: 11, to: 21, scene: 'sweets', x: 0, z: -2.6, y: 0.5 },
+      { from: 21, to: 23, scene: 'bar', x: 2.4, z: 2.2, yaw: -Math.PI / 2, pose: 'sit', note: '下班後來喝一杯月光牛奶' },
+    ],
+    actions: [
+      { kind: 'shop', shop: 'sweets', label: '🍦 買甜點' },
+      { kind: 'job', job: 'scooper', label: '💼 打工：冰淇淋師' },
+    ],
+  },
   hana: {
     id: 'hana', name: '小葵', title: '花店店長', personality: 'gentle',
     look: L('fold', 'calico', '#f0b25a', '#6b5444', '#6cbf5a'), wear: { hat: 'hatStraw' },
