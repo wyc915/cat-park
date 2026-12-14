@@ -1,10 +1,14 @@
+import { useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
+import type * as THREE from 'three'
+import { furnFx, useLamps } from '../../systems/playerAction'
 import type { FurnitureId } from '../../data/furniture'
 import { tm } from '../common/Props'
 import { glowMats } from '../common/SceneLighting'
 
 /** 程式化家具模型。原點在佔地中心，正面朝 +z */
-export function FurnitureModel({ type }: { type: FurnitureId }) {
+export function FurnitureModel({ type, uid }: { type: FurnitureId; uid?: string }) {
   switch (type) {
     case 'logStool':
       return (
@@ -357,30 +361,7 @@ export function FurnitureModel({ type }: { type: FurnitureId }) {
         </group>
       )
     case 'luckycat':
-      return (
-        <group>
-          <mesh position-y={0.3} castShadow material={tm('#ffffff')} scale={[1, 1.2, 0.9]}>
-            <sphereGeometry args={[0.25, 16, 12]} />
-          </mesh>
-          <mesh position-y={0.68} castShadow material={tm('#ffffff')}>
-            <sphereGeometry args={[0.22, 16, 12]} />
-          </mesh>
-          {[-1, 1].map((s) => (
-            <mesh key={s} position={[s * 0.12, 0.88, 0]} rotation-z={s * -0.3} material={tm('#ffffff')}>
-              <coneGeometry args={[0.07, 0.12, 8]} />
-            </mesh>
-          ))}
-          <mesh position={[0.24, 0.8, 0.05]} rotation-z={-0.4} material={tm('#ffffff')}>
-            <capsuleGeometry args={[0.05, 0.18, 4, 8]} />
-          </mesh>
-          <mesh position={[0, 0.45, 0.2]} material={tm('#f2c33a')}>
-            <cylinderGeometry args={[0.08, 0.08, 0.02, 14]} />
-          </mesh>
-          <mesh position={[0, 0.5, 0.18]} rotation-x={Math.PI / 2} material={tm('#d6383f')}>
-            <torusGeometry args={[0.17, 0.02, 6, 20]} />
-          </mesh>
-        </group>
-      )
+      return <LuckyCat uid={uid} />
     case 'fishpillow':
       return (
         <group position-y={0.15}>
@@ -396,21 +377,7 @@ export function FurnitureModel({ type }: { type: FurnitureId }) {
         </group>
       )
     case 'catlamp':
-      return (
-        <group>
-          <mesh position-y={0.04} material={tm('#e8e2d6')}>
-            <cylinderGeometry args={[0.2, 0.22, 0.08, 14]} />
-          </mesh>
-          <mesh position-y={0.32} material={glowMats.bulb}>
-            <sphereGeometry args={[0.24, 16, 12]} />
-          </mesh>
-          {[-1, 1].map((s) => (
-            <mesh key={s} position={[s * 0.12, 0.54, 0]} rotation-z={s * -0.35} material={glowMats.bulb}>
-              <coneGeometry args={[0.07, 0.13, 8]} />
-            </mesh>
-          ))}
-        </group>
-      )
+      return <CatLamp uid={uid} />
     case 'xmasTree':
       return (
         <group>
@@ -433,15 +400,89 @@ export function FurnitureModel({ type }: { type: FurnitureId }) {
         </group>
       )
     case 'yarn':
-      return (
-        <group>
-          <mesh position-y={0.18} castShadow material={tm('#e86b8a')}>
-            <sphereGeometry args={[0.18, 14, 10]} />
-          </mesh>
-          <mesh position-y={0.18} rotation={[0.6, 0, 0.3]} material={tm('#c94f70')}>
-            <torusGeometry args={[0.18, 0.015, 6, 20]} />
-          </mesh>
-        </group>
-      )
+      return <Yarn uid={uid} />
   }
+}
+
+/** 招財貓：被摸時舉起的手會招一招 */
+function LuckyCat({ uid }: { uid?: string }) {
+  const arm = useRef<THREE.Group>(null)
+  useFrame(() => {
+    const at = uid ? furnFx.get(uid) : undefined
+    const t = at === undefined ? 99 : (performance.now() - at) / 1000
+    if (arm.current) arm.current.rotation.z = t >= 0 && t < 2.4 ? Math.sin(t * 9) * 0.5 * (1 - t / 2.4) : 0
+  })
+  return (
+    <group>
+      <mesh position-y={0.3} castShadow material={tm('#ffffff')} scale={[1, 1.2, 0.9]}>
+        <sphereGeometry args={[0.25, 16, 12]} />
+      </mesh>
+      <mesh position-y={0.68} castShadow material={tm('#ffffff')}>
+        <sphereGeometry args={[0.22, 16, 12]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.12, 0.88, 0]} rotation-z={s * -0.3} material={tm('#ffffff')}>
+          <coneGeometry args={[0.07, 0.12, 8]} />
+        </mesh>
+      ))}
+      {/* 手以肩膀為軸擺動 */}
+      <group ref={arm} position={[0.2, 0.7, 0.05]}>
+        <mesh position={[0.04, 0.1, 0]} rotation-z={-0.4} material={tm('#ffffff')}>
+          <capsuleGeometry args={[0.05, 0.18, 4, 8]} />
+        </mesh>
+      </group>
+      <mesh position={[0, 0.45, 0.2]} material={tm('#f2c33a')}>
+        <cylinderGeometry args={[0.08, 0.08, 0.02, 14]} />
+      </mesh>
+      <mesh position={[0, 0.5, 0.18]} rotation-x={Math.PI / 2} material={tm('#d6383f')}>
+        <torusGeometry args={[0.17, 0.02, 6, 20]} />
+      </mesh>
+    </group>
+  )
+}
+
+/** 貓咪夜燈：可以開關 */
+function CatLamp({ uid }: { uid?: string }) {
+  const off = useLamps((s) => (uid ? !!s.off[uid] : false))
+  const mat = off ? tm('#efe6d2') : glowMats.bulb
+  return (
+    <group>
+      <mesh position-y={0.04} material={tm('#e8e2d6')}>
+        <cylinderGeometry args={[0.2, 0.22, 0.08, 14]} />
+      </mesh>
+      <mesh position-y={0.32} material={mat}>
+        <sphereGeometry args={[0.24, 16, 12]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.12, 0.54, 0]} rotation-z={s * -0.35} material={mat}>
+          <coneGeometry args={[0.07, 0.13, 8]} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+/** 毛線球：被撲到時滾出去再慢慢滾回來 */
+function Yarn({ uid }: { uid?: string }) {
+  const ball = useRef<THREE.Group>(null)
+  useFrame(() => {
+    const at = uid ? furnFx.get(uid) : undefined
+    const t = at === undefined ? 99 : (performance.now() - at) / 1000
+    const g = ball.current
+    if (!g) return
+    // 0~0.5 秒滾出去 0.6，之後 1.5 秒滾回原位
+    const out = t < 0 || t > 2 ? 0 : t < 0.5 ? Math.sin((t / 0.5) * Math.PI / 2) : 1 - (t - 0.5) / 1.5
+    g.position.z = -out * 0.6
+    g.rotation.x = -g.position.z / 0.18
+  })
+  return (
+    <group ref={ball}>
+      <mesh position-y={0.18} castShadow material={tm('#e86b8a')}>
+        <sphereGeometry args={[0.18, 14, 10]} />
+      </mesh>
+      <mesh position-y={0.18} rotation={[0.6, 0, 0.3]} material={tm('#c94f70')}>
+        <torusGeometry args={[0.18, 0.015, 6, 20]} />
+      </mesh>
+    </group>
+  )
 }

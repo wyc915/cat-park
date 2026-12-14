@@ -17,8 +17,21 @@ export interface Seat {
   back: { x: number; z: number } // 站起來時回到的位置
 }
 
+/** 一次性的貓咪動作：打滾、磨爪、撲、伸爪 */
+export type CatAnim = 'roll' | 'scratch' | 'pounce' | 'paw'
+export interface AnimState {
+  kind: CatAnim
+  at: number // performance.now()
+  dur: number // 秒
+  x: number
+  z: number
+  yaw: number
+  to?: { x: number; z: number } // 撲過去的落點
+}
+
 export const act = {
   seat: null as Seat | null,
+  anim: null as AnimState | null,
   tool: null as ToolKind | null,
   phase: 'hold' as ToolPhase,
   phaseAt: 0, // performance.now()
@@ -37,6 +50,24 @@ export function sitAt(seat: Seat) {
 export function standUp() {
   act.seat = null
 }
+/** 播放一次性動作；移動就會中斷 */
+export function playAnim(kind: CatAnim, x: number, z: number, yaw: number, dur: number, to?: { x: number; z: number }) {
+  act.seat = null
+  act.anim = { kind, at: performance.now(), dur, x, z, yaw, to }
+}
+
+// ---------- 家具自己的小動作（招財貓揮手、毛線球滾走）：uid → 開始時間 ----------
+export const furnFx = new Map<string, number>()
+
+// ---------- 夜燈開關（關掉的夜燈 uid） ----------
+export const useLamps = create<{ off: Record<string, boolean>; toggle: (uid: string) => boolean }>((set, get) => ({
+  off: {},
+  toggle: (uid) => {
+    const nowOff = !get().off[uid]
+    set({ off: { ...get().off, [uid]: nowOff } })
+    return nowOff
+  },
+}))
 export function setTool(tool: ToolKind | null, phase: ToolPhase = 'hold') {
   act.tool = tool
   act.phase = phase

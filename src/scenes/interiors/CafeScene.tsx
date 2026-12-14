@@ -4,7 +4,9 @@ import { Sign, tm } from '../common/Props'
 import { glowMats } from '../common/SceneLighting'
 import type { Collider, Interactable } from '../common/types'
 import { Counter, Mug, Pot, RoundTable, Stool } from './Furnishings'
-import { Interior, msgInteract } from './Interior'
+import { Interior } from './Interior'
+import { emote, sitAt } from '../../systems/playerAction'
+import { useUi } from '../../store/ui'
 
 const COLLIDERS: Collider[] = [
   { kind: 'box', x: -1.5, z: -2.1, w: 5.1, d: 1.0 },
@@ -18,7 +20,17 @@ const COLLIDERS: Collider[] = [
 
 export function CafeScene() {
   const interactables = useMemo<Interactable[]>(
-    () => [msgInteract('cafe-seat', '坐下來發呆', 2.6, 1.3, '窗邊座位', '咖啡香和輕輕的音樂……你瞇起眼睛，尾巴慢慢地晃。', 1.0)],
+    () => [
+      {
+        id: 'cafe-seat', label: '坐下來發呆', pos: { x: 1.8, z: 1.7 }, r: 1.0,
+        action: () => {
+          // 真的坐上窗邊那桌的凳子，面向桌子
+          sitAt({ x: 1.8, z: 2.4, y: 0.5, yaw: Math.PI / 2, pose: 'sit', back: { x: 1.8, z: 1.6 } })
+          emote('player', '♪')
+          useUi.getState().showToast('咖啡香和輕輕的音樂……尾巴慢慢地晃。（移動就會站起來）')
+        },
+      },
+    ],
     [],
   )
   return (

@@ -271,9 +271,10 @@ function startAmbient() {
   src.buffer = buf
   src.loop = true
   const f = ctx.createBiquadFilter()
+  // 噴水池：低一點、窄一點的頻帶，聽起來是水流而不是一片沙沙聲（太寬會像下雨）
   f.type = 'bandpass'
-  f.frequency.value = 1400
-  f.Q.value = 0.6
+  f.frequency.value = 650
+  f.Q.value = 1.4
   waterGain = ctx.createGain()
   waterGain.gain.value = 0
   src.connect(f)
@@ -293,8 +294,13 @@ function startAmbient() {
   setInterval(() => {
     if (!ctx || !waterGain || !rainGain) return
     const t = ctx.currentTime
-    const w = ambient.outdoor ? Math.max(0, 1 - ambient.fountain / 9) ** 2 * 0.5 : 0
-    waterGain.gain.setTargetAtTime(w, t, 0.3)
+    // 只有走到噴水池旁才聽得到，音量也輕；偶爾加一兩聲水滴
+    const near = ambient.outdoor ? Math.max(0, 1 - ambient.fountain / 6) ** 2 : 0
+    waterGain.gain.setTargetAtTime(near * (0.16 + Math.random() * 0.06), t, 0.3)
+    if (near > 0.15 && !document.hidden && Math.random() < 0.5) {
+      const f0 = 700 + Math.random() * 500
+      tone(f0, t + Math.random() * 0.2, 0.09, 'sine', 0.05 * near, ambGain!, f0 * 1.6)
+    }
     rainGain.gain.setTargetAtTime(ambient.weather === 'rain' ? (ambient.outdoor ? 0.7 : 0.25) : 0, t, 0.8)
     if (ambient.weather === 'rain') return // 下雨天沒有鳥叫蟲鳴
     if (!ambient.outdoor || document.hidden) return

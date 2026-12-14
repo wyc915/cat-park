@@ -6,7 +6,7 @@ import { buildCat } from './buildCat'
 import { buildAccessory } from './accessories'
 import { useQuality } from '../systems/quality'
 import * as THREE from 'three'
-import type { ToolKind, ToolPhase } from '../systems/playerAction'
+import type { CatAnim, ToolKind, ToolPhase } from '../systems/playerAction'
 import { tm } from '../scenes/common/Props'
 
 export type Pose = 'stand' | 'sit' | 'sleep'
@@ -18,6 +18,8 @@ export interface CatMotion {
   toolPhase?: ToolPhase
   toolT?: number // 目前動作開始後經過秒數
   tip?: THREE.Vector3 // 釣竿尖端的世界座標（每幀更新）
+  anim?: CatAnim | null // 一次性動作
+  animT?: number // 動作開始後經過秒數
 }
 
 interface Props {
@@ -107,6 +109,56 @@ export function CatModel({ look, wear, motion, scale = 1 }: Props) {
     rig.head.rotation.x = Math.sin(t * 0.9) * 0.04 + 0.32 * sit + 0.28 * sleep + (m.talk ? Math.sin(t * 13) * 0.07 : 0)
     // 跑步時身體前傾
     rig.body.rotation.x += -Math.max(0, m.speed - 1) * 0.12
+
+    // 一次性動作
+    const root = rig.root
+    root.rotation.set(0, 0, 0)
+    root.position.set(0, 0, 0)
+    const an = m.anim
+    if (an) {
+      const at = m.animT ?? 0
+      const c = (rig.legH + 0.2) * scale // 身體中心高度
+      if (an === 'roll') {
+        // 側躺下來，滾兩圈，四腳在空中亂踢
+        const f = THREE.MathUtils.smoothstep(at, 0.2, 2.4)
+        const a = Math.min(1, at / 0.25) * 0.5 + f * Math.PI * 4
+        root.rotation.z = a
+        root.position.x = c * Math.sin(a)
+        root.position.y = c * (1 - Math.cos(a)) - 0.04 * scale
+        rig.legs.forEach((l, i) => (l.rotation.x = Math.sin(t * 14 + i * 1.7) * 0.7))
+        rig.head.rotation.x += 0.2
+      } else if (an === 'scratch') {
+        // 前腳輪流往前抓、屁股翹高
+        root.rotation.x = 0.18
+        rig.legs[0].rotation.x = -0.5 + Math.sin(at * 16) * 0.55
+        rig.legs[1].rotation.x = -0.5 - Math.sin(at * 16) * 0.55
+        rig.legs[2].rotation.x = -0.15
+        rig.legs[3].rotation.x = -0.15
+        rig.tail.rotation.x = -0.6
+        rig.tail.rotation.z = Math.sin(t * 6) * 0.5
+      } else if (an === 'pounce') {
+        if (at < 0.35) {
+          // 蹲低、屁股扭一扭
+          root.rotation.x = 0.12
+          root.position.y = -0.04 * scale
+          root.rotation.z = Math.sin(at * 40) * 0.05
+          for (const l of rig.legs) l.scale.y = 0.75
+        } else {
+          // 騰空：前腳伸前、後腳蹬後
+          const f = Math.min(1, (at - 0.35) / 0.45)
+          rig.legs[0].rotation.x = rig.legs[1].rotation.x = -0.9 * Math.sin(f * Math.PI)
+          rig.legs[2].rotation.x = rig.legs[3].rotation.x = 0.9 * Math.sin(f * Math.PI)
+          root.rotation.x = -0.25 * Math.cos(f * Math.PI)
+        }
+      } else if (an === 'paw') {
+        // 坐著舉起一隻前腳拍一拍
+        rig.legs[0].rotation.x = -1.3 + Math.sin(at * 12) * 0.25
+        rig.legs[2].rotation.x = rig.legs[3].rotation.x = -1.25
+        rig.body.rotation.x = -0.38
+        rig.body.position.y = baseY - 0.05
+        rig.head.rotation.z = 0.15
+      }
+    }
 
     // 工具動作
     if (toolObj) {

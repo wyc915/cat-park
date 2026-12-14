@@ -50,6 +50,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
   // 進場：放在出生點，並把出生點上的觸發區標記為「已在裡面」，避免一進來就又被送走
   useEffect(() => {
     pos.current = { x: spawn[0], z: spawn[1] }
+    act.anim = null // 換場景或瞬移時中斷動作
     yaw.current = spawn[2]
     input.target = null
     standUp()
@@ -130,6 +131,32 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
     }
     const sitting = act.seat
 
+    // 一次性動作：移動就中斷，做完就結束（撲過去的會停在落點）
+    let anim = act.anim
+    let animT = 0
+    let hop = 0
+    if (anim) {
+      animT = (performance.now() - anim.at) / 1000
+      if (mag > 0 || animT > anim.dur) {
+        if (anim.to && animT > anim.dur) pos.current = { ...anim.to }
+        act.anim = anim = null
+      } else {
+        let ax = anim.x
+        let az = anim.z
+        if (anim.to) {
+          // 前 0.35 秒蹲低蓄力，接著 0.45 秒跳過去
+          const f = Math.min(1, Math.max(0, (animT - 0.35) / 0.45))
+          ax += (anim.to.x - anim.x) * f
+          az += (anim.to.z - anim.z) * f
+          hop = Math.sin(f * Math.PI) * 0.45 * catScale
+        }
+        pos.current = { x: ax, z: az }
+        turnTo(anim.yaw, dt * 12)
+      }
+    }
+    motion.current.anim = anim?.kind ?? null
+    motion.current.animT = animT
+
     const spd = mag * (run ? RUN : 1)
     if (mag > 0 && !sitting) {
       const prev = { ...pos.current }
@@ -168,7 +195,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
 
     motion.current.speed += (spd - motion.current.speed) * Math.min(1, dt * 10)
     // 閒置太久會坐下，再久一點就趴著睡
-    idle.current = mag > 0 || (blocked && !ui.photo) || act.tool ? 0 : idle.current + dt
+    idle.current = mag > 0 || (blocked && !ui.photo) || act.tool || anim ? 0 : idle.current + dt
     motion.current.pose = sitting
       ? sitting.pose
       : ui.photo && act.photoPose
@@ -184,7 +211,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
 
     const g = group.current
     if (g) {
-      g.position.set(pos.current.x, sitting ? sitting.y : 0, pos.current.z)
+      g.position.set(pos.current.x, (sitting ? sitting.y : 0) + hop, pos.current.z)
       g.rotation.y = yaw.current
     }
     if (shadow.current) shadow.current.visible = !sitting
@@ -210,7 +237,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
         bestD = d
       }
     }
-    if (!sitting) {
+    if (!sitting && !anim) {
       interactables.forEach(check)
       dynamicInteractables.forEach(check)
     }

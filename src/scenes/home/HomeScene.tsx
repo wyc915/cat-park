@@ -6,7 +6,7 @@ import { useGame, newUid } from '../../store/game'
 import { useUi, registerInteractables } from '../../store/ui'
 import { input } from '../../systems/input'
 import { sfx } from '../../systems/audio'
-import { emote, sitAt } from '../../systems/playerAction'
+import { emote, furnFx, playAnim, sitAt, useLamps } from '../../systems/playerAction'
 import { Player } from '../common/Player'
 import { Room, exitTrigger, roomBounds } from '../common/Room'
 import { SceneLighting } from '../common/SceneLighting'
@@ -14,17 +14,18 @@ import type { Collider, Interactable } from '../common/types'
 import { FurnitureModel } from './FurnitureModel'
 import { canPlace, cellFor, centerOf, footprint, useDecorGhost } from './homeGrid'
 
-const FUN: Partial<Record<FurnitureId, [string, string]>> = {
-  yarn: ['玩毛線球', '撥一下、滾一圈、再撲上去！玩得毛都亂了。'],
-  tower: ['爬上貓跳台', '從最高處俯瞰整個房間，你是這裡的國王。'],
-  scratcher: ['磨爪子', '唰唰唰！爪子變得好俐落。'],
-  rug: ['在地毯上打滾', '你在地毯上翻了個肚子，好舒服。'],
-  aquarium: ['看魚缸', '小魚游來游去……你的眼睛也跟著轉來轉去。'],
-  luckycat: ['摸摸招財貓', '招財貓的手搖了搖。好像會有好事發生！'],
-  fishpillow: ['抱著小魚抱枕', '軟軟的，還有一點點魚的味道。'],
-  catlamp: ['點亮夜燈', '貓咪形狀的光，暖暖地照著房間。'],
-  xmasTree: ['看看聖誕樹', '樹上的燈一閃一閃，冬日祭快樂！'],
-  shelf: ['翻翻書', '你翻了幾頁……然後趴在書上睡著了。'],
+
+const ACTS: Partial<Record<FurnitureId, string>> = {
+  rug: '在地毯上打滾',
+  scratcher: '磨爪子',
+  yarn: '撲毛線球',
+  tower: '爬上貓跳台',
+  aquarium: '看魚缸',
+  xmasTree: '看聖誕樹',
+  shelf: '翻翻書',
+  fishpillow: '抱小魚抱枕',
+  luckycat: '摸摸招財貓',
+  catlamp: '開關夜燈',
 }
 
 export function HomeScene() {
@@ -106,9 +107,40 @@ export function HomeScene() {
         list.push({ id: `f-${p.uid}`, label: '坐下', pos: c, r, action: () => (seat(0.46, 'sit'), sfx('place')) })
       } else if (p.type === 'stove') {
         list.push({ id: `f-${p.uid}`, label: '做料理', pos: c, r, action: () => useUi.getState().setModal({ kind: 'cook' }) })
-      } else if (FUN[p.type]) {
-        const [label, text] = FUN[p.type]!
-        list.push({ id: `f-${p.uid}`, label, pos: c, r, action: () => useUi.getState().setModal({ kind: 'message', title: FURNITURE[p.type].name, text }) })
+      } else if (p.type in ACTS) {
+        // 面向家具坐在正前方
+        const fx2 = c.x + fx * front
+        const fz2 = c.z + fz * front
+        const faceIt = yaw + Math.PI
+        const toast = (t: string) => useUi.getState().showToast(t)
+        const fun: Record<string, () => void> = {
+          rug: () => (playAnim('roll', c.x, c.z, yaw, 2.6), toast('咕嚕咕嚕～在地毯上翻肚子打滾！'), emote('player', '♪')),
+          scratcher: () => (playAnim('scratch', c.x - fx * 0.15, c.z - fz * 0.15, yaw, 2.2), sfx('rustle'), toast('唰唰唰！爪子變得好俐落。')),
+          yarn: () => {
+            playAnim('pounce', c.x + fx * 1.1, c.z + fz * 1.1, faceIt, 0.85, { x: c.x + fx * 0.45, z: c.z + fz * 0.45 })
+            furnFx.set(p.uid, performance.now() + 750)
+            setTimeout(() => sfx('thud'), 750)
+            emote('player', '!')
+          },
+          tower: () => (seat(1.05, 'sit', 0), sfx('pick'), toast('跳上貓跳台！整個房間都是你的。（移動就會跳下來）')),
+          aquarium: () => (sitAt({ x: fx2, z: fz2, y: 0, yaw: faceIt, pose: 'sit', back: { x: fx2, z: fz2 } }), emote('player', '♥'), toast('小魚游來游去……你的眼睛也跟著轉。')),
+          xmasTree: () => (sitAt({ x: fx2, z: fz2, y: 0, yaw: faceIt, pose: 'sit', back: { x: fx2, z: fz2 } }), emote('player', '♪'), toast('樹上的燈一閃一閃，冬日祭快樂！')),
+          shelf: () => (sitAt({ x: fx2, z: fz2, y: 0, yaw: faceIt, pose: 'sleep', back: { x: fx2, z: fz2 } }), emote('player', 'z'), toast('翻了幾頁書……就趴著睡著了。')),
+          fishpillow: () => (seat(0.12, 'sleep', 0), emote('player', '♥'), toast('抱著小魚抱枕，軟綿綿的。')),
+          luckycat: () => {
+            playAnim('paw', fx2, fz2, faceIt, 1.6)
+            furnFx.set(p.uid, performance.now() + 300)
+            sfx('sparkle')
+            toast('招財貓招了招手，好像會有好事發生！')
+          },
+          catlamp: () => {
+            playAnim('paw', fx2, fz2, faceIt, 1.0)
+            const off = useLamps.getState().toggle(p.uid)
+            sfx('place')
+            toast(off ? '夜燈關掉了。' : '貓咪夜燈亮起來，暖暖的。')
+          },
+        }
+        list.push({ id: `f-${p.uid}`, label: ACTS[p.type]!, pos: c, r, action: fun[p.type] })
       }
     }
     return list
@@ -163,7 +195,7 @@ export function HomeScene() {
               useUi.getState().setDecorSelected(p.uid)
             }}
           >
-            <FurnitureModel type={p.type} />
+            <FurnitureModel type={p.type} uid={p.uid} />
             {decor && selected === p.uid && <Highlight w={FURNITURE[p.type].w} d={FURNITURE[p.type].d} color="#ffd24a" />}
           </group>
         )

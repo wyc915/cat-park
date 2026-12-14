@@ -10,6 +10,8 @@ import { ITEMS } from '../../data/items'
 import { FurnitureModel } from '../home/FurnitureModel'
 import { Sign, tm } from '../common/Props'
 import { glowMats } from '../common/SceneLighting'
+import { playAnim } from '../../systems/playerAction'
+import { sfx } from '../../systems/audio'
 import type { Collider, Interactable } from '../common/types'
 import { Counter, Mug, Pot, RoundTable, Shelf, Stool } from './Furnishings'
 import { Interior, msgInteract } from './Interior'
@@ -148,7 +150,18 @@ export function BarScene() {
   const inter = useMemo<Interactable[]>(
     () => [
       msgInteract('bar-juke', '點唱機', -4, -2.8, '點唱機', '播放著慵懶的爵士樂……「月光下的貓尾巴」。'),
-      msgInteract('bar-dart', '射飛鏢', 4.3, -1, '飛鏢', '咻——正中紅心！……其實是 3 分。'),
+      {
+        id: 'bar-dart', label: '射飛鏢', pos: { x: 4.3, z: -1 }, r: 1.2,
+        action: () => {
+          // 面向牆上的飛鏢靶伸爪丟出去
+          playAnim('paw', 3.9, -1, Math.PI / 2, 1.0)
+          setTimeout(() => {
+            const pts = [3, 5, 8, 10, 20, 50][Math.floor(Math.random() * 6)]
+            sfx('thud')
+            useUi.getState().showToast(pts === 50 ? '咻——正中紅心！50 分！' : `咻——射中了 ${pts} 分。`)
+          }, 450)
+        },
+      },
     ],
     [],
   )
