@@ -7,7 +7,7 @@ import type { Pose } from '../cat/CatModel'
 export type Personality = 'gentle' | 'lazy' | 'peppy' | 'cool' | 'smart'
 export type SceneKey =
   | 'world' | 'cafe' | 'store' | 'home' | 'furniture' | 'boutique' | 'restaurant' | 'bar' | 'supermarket'
-  | 'post' | 'library' | 'salon' | 'townhall' | 'museum'
+  | 'post' | 'library' | 'salon' | 'townhall' | 'museum' | 'visit'
 
 export interface ScheduleEntry {
   from: number

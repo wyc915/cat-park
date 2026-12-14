@@ -24,6 +24,10 @@ export interface JobRecord {
   earned: number
 }
 
+export type YardSlot =
+  | { kind: 'flower'; seed: string; water: number; last: string }
+  | { kind: 'furniture'; id: FurnitureId; rot: number }
+
 export interface Mail {
   id: string
   from: string // npc id 或 'system'
@@ -55,6 +59,8 @@ export interface SaveData {
   energyTs: number
   inventory: Record<string, number>
   storage: Partial<Record<FurnitureId, number>>
+  /** 庭院：花圃上的花或擺在戶外的家具 */
+  yard: Record<number, YardSlot>
   placed: Placed[]
   wallpaper: string
   floor: string
@@ -117,6 +123,8 @@ interface GameState extends SaveData {
   learnRecipe: (id: string) => boolean
   setSettings: (s: Partial<SaveData['settings']>) => void
   exportSave: () => string
+  setYard: (i: number, v: YardSlot | null) => void
+  useStored: (id: FurnitureId) => boolean
   importSave: (code: string) => boolean
   resetAll: () => void
 }
@@ -129,6 +137,7 @@ function initialData(): SaveData {
     energyTs: Date.now(),
     inventory: { onigiri: 1 },
     storage: {},
+    yard: {},
     placed: [
       { uid: 'start-bed', type: 'bed', x: 1, z: 1, rot: 0 },
       { uid: 'start-rug', type: 'rug', x: 3, z: 4, rot: 0 },
@@ -264,6 +273,19 @@ export const useGame = create<GameState>()(
           storage: { ...s.storage, [p.type]: (s.storage[p.type] ?? 0) + 1 },
         }))
       },
+      useStored: (id) => {
+        const have = get().storage[id] ?? 0
+        if (have <= 0) return false
+        set((s) => ({ storage: { ...s.storage, [id]: have - 1 } }))
+        return true
+      },
+      setYard: (i, v) =>
+        set((s) => {
+          const yard = { ...s.yard }
+          if (v) yard[i] = v
+          else delete yard[i]
+          return { yard }
+        }),
       setWallpaper: (hex) => set({ wallpaper: hex }),
       setFloor: (hex) => set({ floor: hex }),
       setHomeLevel: (homeLevel) => set({ homeLevel }),

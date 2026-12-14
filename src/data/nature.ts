@@ -130,3 +130,19 @@ export const availableNow = (id: string, w: When) => {
 }
 
 export const nowWhen = (hour: number, weather: Weather): When => ({ hour, month: new Date().getMonth() + 1, weather })
+
+/** 蟲的外觀（顏色、大小） */
+export const BUG_COLOR: Record<string, string> = {
+  bugWhite: '#fbfbf2', bugSwallow: '#f2c33a', bugBee: '#f2b84b', bugLadybug: '#d6383f', bugFirefly: '#ffe98a', bugMoth: '#bfe3b0',
+  bugDamselfly: '#7fc8e8', bugDragonfly: '#e8603c', bugCicada: '#8a7a5a', bugGrasshopper: '#8cc05a', bugMantis: '#7ab84a', bugCricket: '#5a4630',
+  bugBeetle: '#5a3a24', bugStag: '#3a2a20', bugJewel: '#3fc0a0', bugAnt: '#2e2a2b', bugPillbug: '#6f7178', bugSnail: '#d9a86a', bugSnowfly: '#ffffff', bugWinterMoth: '#d8d2c0',
+}
+export const BUG_SIZE: Record<string, number> = { bugSwallow: 1.4, bugMoth: 1.4, bugLadybug: 0.6, bugFirefly: 0.6, bugAnt: 0.5, bugPillbug: 0.7, bugBeetle: 1.2, bugStag: 1.2, bugSnowfly: 0.6, bugDamselfly: 0.8 }
+
+/** 魚的顏色（博物館水族箱用） */
+export const FISH_COLOR: Record<string, string> = {
+  fishSmall: '#b8c4cc', fishCrucian: '#a89a6a', fishCarp: '#8a7a50', fishBass: '#5f7a4a', fishTrout: '#a8b8a0', fishKoi: '#f07a3a',
+  fishGoldfish: '#f2662e', fishGlow: '#9af0e0', fishSunrise: '#f6b04a', fishTadpole: '#3a3a3a', fishFrog: '#6aa848', fishLoach: '#9a8460',
+  fishCatfish: '#5a5248', fishShrimp: '#f0a08a', fishCrab: '#d0583a', fishSweetfish: '#c8d0b8', fishSnakehead: '#4a4a3a', fishSakura: '#f2b0c0',
+  fishIce: '#e0f2fa', fishTurtle: '#5f8a4a', fishRainbow: '#c08af0',
+}

@@ -1,4 +1,7 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { useFrame } from '@react-three/fiber'
+import { BUG_COLOR, BUG_SIZE, COLLECTIBLE_BUGS, COLLECTIBLE_FISH, FISH_COLOR, fishSize } from '../../data/nature'
 import { RoundedBox } from '@react-three/drei'
 import { CatModel } from '../../cat/CatModel'
 import { useGame } from '../../store/game'
@@ -362,16 +365,90 @@ export function TownhallScene() {
 }
 
 // ---------------- 博物館 ----------------
+/** 水族箱裡的魚會游來游去 */
+function Aquarium({ fish }: { fish: string[] }) {
+  const refs = useRef<(THREE.Group | null)[]>([])
+  const seeds = useMemo(() => fish.map((_, i) => ({ y: 0.85 + ((i * 37) % 5) * 0.12, sp: 0.25 + ((i * 13) % 7) * 0.05, ph: i * 1.7, x: ((i * 29) % 5 - 2) * 0.07 })), [fish])
+  useFrame((st) => {
+    const t = st.clock.elapsedTime
+    seeds.forEach((s, i) => {
+      const g = refs.current[i]
+      if (!g) return
+      const z = Math.sin(t * s.sp + s.ph) * 1.5
+      g.position.set(-4.3 + s.x, s.y + Math.sin(t * 1.3 + s.ph) * 0.03, 0.6 + z)
+      g.rotation.y = Math.cos(t * s.sp + s.ph) > 0 ? 0 : Math.PI
+    })
+  })
+  return (
+    <>
+      {fish.map((id, i) => {
+        const sc = 0.6 + fishSize(id) * 0.15
+        return (
+          <group key={id} ref={(r) => void (refs.current[i] = r)} scale={sc}>
+            <mesh material={tm(FISH_COLOR[id] ?? '#ccc')} scale={[0.55, 0.6, 1]}>
+              <sphereGeometry args={[0.2, 10, 8]} />
+            </mesh>
+            <mesh position-z={-0.24} rotation-x={Math.PI / 2} material={tm(FISH_COLOR[id] ?? '#ccc')} scale={[1, 1, 0.3]}>
+              <coneGeometry args={[0.12, 0.16, 4]} />
+            </mesh>
+          </group>
+        )
+      })}
+    </>
+  )
+}
+
+/** 昆蟲標本：依顏色和大小排在標本櫃上 */
+function SpecimenBoard({ bugs }: { bugs: string[] }) {
+  return (
+    <group position={[4.3, 0.92, 0.6]}>
+      {bugs.map((id, i) => {
+        const c = BUG_COLOR[id] ?? '#fff'
+        const s = (BUG_SIZE[id] ?? 1) * 0.9
+        const z = -1.6 + (i % 10) * 0.35
+        const x = i < 10 ? -0.18 : 0.18
+        return (
+          <group key={id} position={[x, 0, z]} scale={s}>
+            <mesh rotation-x={-Math.PI / 2} position-y={0.005} material={tm('#e8dcc4')}>
+              <planeGeometry args={[0.3, 0.3]} />
+            </mesh>
+            <mesh position-y={0.02} material={tm('#3a2e28')} scale={[0.3, 0.3, 1]}>
+              <sphereGeometry args={[0.06, 6, 5]} />
+            </mesh>
+            {[-1, 1].map((k) => (
+              <mesh key={k} position={[k * 0.06, 0.015, 0]} rotation-x={-Math.PI / 2} material={tm(c)} scale={[1, 0.7, 1]}>
+                <circleGeometry args={[0.065, 10]} />
+              </mesh>
+            ))}
+          </group>
+        )
+      })}
+    </group>
+  )
+}
+
 export function MuseumScene() {
   const museum = useGame((s) => s.museum)
   const inter = useMemo<Interactable[]>(
     () => [
       { id: 'ms-fish', label: '看魚類展區', pos: { x: -3.2, z: 0.6 }, r: 1.5, action: open({ kind: 'museum', view: true }) },
       { id: 'ms-bug', label: '看昆蟲展區', pos: { x: 3.2, z: 0.6 }, r: 1.5, action: open({ kind: 'museum', view: true }) },
+      {
+        id: 'ms-plaque',
+        label: '看收藏進度',
+        pos: { x: 0, z: 3 },
+        r: 1,
+        action: () => {
+          const m = useGame.getState().museum
+          const f = m.filter((id) => COLLECTIBLE_FISH.includes(id)).length
+          const b = m.filter((id) => COLLECTIBLE_BUGS.includes(id)).length
+          useUi.getState().setModal({ kind: 'message', title: '小鎮博物館・收藏進度', text: `🐟 魚類 ${f}/${COLLECTIBLE_FISH.length}\n🦋 昆蟲 ${b}/${COLLECTIBLE_BUGS.length}\n\n博士：「每一件收藏都是小鎮的寶物，謝謝你！」` })
+        },
+      },
     ],
     [],
   )
-  const col = useMemo<Collider[]>(() => [...counterColliders(0), { kind: 'box', x: -4.3, z: 0.6, w: 1.0, d: 4 }, { kind: 'box', x: 4.3, z: 0.6, w: 1.0, d: 4 }], [])
+  const col = useMemo<Collider[]>(() => [...counterColliders(0), { kind: 'box', x: -4.3, z: 0.6, w: 1.0, d: 4 }, { kind: 'box', x: 4.3, z: 0.6, w: 1.0, d: 4 }, { kind: 'box', x: 0, z: 2.4, w: 1, d: 0.3 }], [])
   const fish = museum.filter((id) => ITEMS[id]?.cat === 'fish')
   const bugs = museum.filter((id) => ITEMS[id]?.cat === 'bug')
   return (
@@ -381,30 +458,28 @@ export function MuseumScene() {
       {/* 水族箱 */}
       <group position={[-4.3, 0, 0.6]}>
         <RoundedBox args={[0.9, 0.7, 3.8]} radius={0.04} position-y={0.35} material={tm('#6a645a')} />
-        <mesh position-y={1.2} material={glowMats.fountain}>
+      </group>
+      <group userData={{ noMerge: true }}>
+        <mesh position={[-4.3, 1.2, 0.6]} renderOrder={2}>
           <boxGeometry args={[0.8, 1, 3.6]} />
+          <meshBasicMaterial color="#9fd8ea" transparent opacity={0.35} depthWrite={false} />
         </mesh>
-        <group userData={{ noMerge: true }}>
-        {fish.map((id, i) => (
-          <mesh key={id} position={[0, 1.0 + (i % 3) * 0.2, -1.5 + i * 0.45]} rotation-y={Math.PI / 2} material={tm(['#f2b84b', '#e86b5a', '#6bb2e8', '#f7f0e0'][i % 4])} scale={[1, 0.5, 0.3]}>
-            <sphereGeometry args={[0.15, 10, 8]} />
-          </mesh>
-        ))}
-        </group>
+        <Aquarium fish={fish} />
+        <SpecimenBoard bugs={bugs} />
       </group>
       {/* 昆蟲標本櫃 */}
       <group position={[4.3, 0, 0.6]}>
         <RoundedBox args={[0.9, 0.9, 3.8]} radius={0.04} position-y={0.45} material={tm('#8a6a4a')} />
-        <mesh position-y={0.95} rotation-x={-Math.PI / 2} material={tm('#f7f0e0')}>
+        <mesh position-y={0.91} rotation-x={-Math.PI / 2} material={tm('#f7f0e0')}>
           <planeGeometry args={[0.8, 3.6]} />
         </mesh>
-        <group userData={{ noMerge: true }}>
-        {bugs.map((id, i) => (
-          <mesh key={id} position={[0, 0.97, -1.5 + i * 0.5]} rotation-x={-Math.PI / 2} material={tm(['#f2b84b', '#6bb2e8', '#e86b5a', '#8fd06b', '#c98df0'][i % 5])}>
-            <circleGeometry args={[0.13, 4]} />
-          </mesh>
-        ))}
-        </group>
+      </group>
+      {/* 收藏進度的牌子 */}
+      <group position={[0, 0, 2.4]}>
+        <RoundedBox args={[0.9, 1, 0.2]} radius={0.04} position-y={0.5} material={tm('#6a645a')} />
+        <mesh position={[0, 0.85, 0.11]} material={tm('#fff6e0')}>
+          <planeGeometry args={[0.7, 0.4]} />
+        </mesh>
       </group>
       <Pot x={-4.4} z={3.4} s={0.8} />
     </Interior>

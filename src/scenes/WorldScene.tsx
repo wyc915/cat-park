@@ -19,6 +19,8 @@ import { SceneLighting, glowMats } from './common/SceneLighting'
 import { Bench, Bush, Fence, Flowers, Fountain, LampPost, Sign, Tree, tm } from './common/Props'
 import { FurnitureModel } from './home/FurnitureModel'
 import { Merged } from './common/Merged'
+import { Yard } from './common/Yard'
+import { BUG_COLOR, BUG_SIZE } from '../data/nature'
 import { Gathering, ROCKS, gatherInteractables } from './common/Gathering'
 import { SEASON_LOOK } from '../systems/seasonLook'
 import { useQuality } from '../systems/quality'
@@ -244,6 +246,11 @@ export function WorldScene() {
       </Merged>
       <Mailbox />
       <Gathering trees={TREES} />
+      <group userData={{ noMerge: true }}>
+        <Yard />
+      </group>
+      {fest?.fireworks && <Fireworks />}
+      {fest?.moon && PONDS.map((p) => <MoonReflection key={p.id} x={p.x} z={p.z} r={p.r} />)}
       <WeatherFx />
       {fest?.lanterns && LAMPS.map(([x, z], i) => <Lantern key={i} x={x} z={z} />)}
 
@@ -296,6 +303,66 @@ function Lantern({ x, z }: { x: number; z: number }) {
 }
 
 /** 下雪：粒子跟著玩家附近落下 */
+/** 晚上的煙火（在畫面上方的天空炸開） */
+const FW_N = 70
+function Fireworks() {
+  const hour = useUi((s) => s.hour)
+  const on = hour >= 19 || hour < 1
+  const bursts = useMemo(
+    () =>
+      Array.from({ length: 4 }, () => {
+        const g = new THREE.BufferGeometry()
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FW_N * 3), 3))
+        const dirs = Array.from({ length: FW_N }, () => new THREE.Vector3().randomDirection())
+        const mat = new THREE.PointsMaterial({ size: 0.22, transparent: true, depthWrite: false, toneMapped: false })
+        return { pts: new THREE.Points(g, mat), dirs, t0: -99, c: new THREE.Vector3() }
+      }),
+    [],
+  )
+  const next = useRef(0)
+  const idx = useRef(0)
+  useFrame((s) => {
+    const t = s.clock.elapsedTime
+    if (on && t > next.current) {
+      next.current = t + 0.9 + Math.random() * 1.6
+      const b = bursts[idx.current++ % bursts.length]
+      b.t0 = t
+      b.c.set(playerPos.x + (Math.random() - 0.5) * 12, 6 + Math.random() * 3, playerPos.z - 8 - Math.random() * 5)
+      ;(b.pts.material as THREE.PointsMaterial).color.setHSL(Math.random(), 0.9, 0.65)
+      setTimeout(() => sfx('boom'), 150)
+    }
+    for (const b of bursts) {
+      const age = t - b.t0
+      b.pts.visible = age < 1.8
+      if (!b.pts.visible) continue
+      const r = (1 - Math.exp(-age * 3)) * 3
+      const a = b.pts.geometry.attributes.position as THREE.BufferAttribute
+      b.dirs.forEach((d, i) => a.setXYZ(i, b.c.x + d.x * r, b.c.y + d.y * r - age * age * 0.6, b.c.z + d.z * r))
+      a.needsUpdate = true
+      ;(b.pts.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - age / 1.8)
+    }
+  })
+  return (
+    <>
+      {bursts.map((b, i) => (
+        <primitive key={i} object={b.pts} frustumCulled={false} />
+      ))}
+    </>
+  )
+}
+
+/** 賞月祭：晚上池塘裡映著圓圓的月亮 */
+function MoonReflection({ x, z, r }: { x: number; z: number; r: number }) {
+  const night = useUi((s) => s.hour >= 18.5 || s.hour < 5)
+  if (!night) return null
+  return (
+    <mesh rotation-x={-Math.PI / 2} position={[x - r * 0.25, 0.031, z + r * 0.1]}>
+      <circleGeometry args={[r * 0.32, 28]} />
+      <meshBasicMaterial color="#fff2b8" transparent opacity={0.85} toneMapped={false} />
+    </mesh>
+  )
+}
+
 /** 依天氣顯示下雪或下雨 */
 function WeatherFx() {
   const w = useUi((s) => s.weather)
@@ -461,13 +528,6 @@ function FishShadow({ f, p }: { f: PondFish; p: Pond }) {
 
 /** 在地上爬的蟲（不飛） */
 const CRAWLERS = new Set(['bugAnt', 'bugPillbug', 'bugSnail', 'bugBeetle', 'bugStag', 'bugMantis', 'bugGrasshopper', 'bugCricket', 'bugCicada', 'bugLadybug'])
-const BUG_COLOR: Record<string, string> = {
-  bugWhite: '#fbfbf2', bugSwallow: '#f2c33a', bugBee: '#f2b84b', bugLadybug: '#d6383f', bugFirefly: '#ffe98a', bugMoth: '#bfe3b0',
-  bugDamselfly: '#7fc8e8', bugDragonfly: '#e8603c', bugCicada: '#8a7a5a', bugGrasshopper: '#8cc05a', bugMantis: '#7ab84a', bugCricket: '#5a4630',
-  bugBeetle: '#5a3a24', bugStag: '#3a2a20', bugJewel: '#3fc0a0', bugAnt: '#2e2a2b', bugPillbug: '#6f7178', bugSnail: '#d9a86a', bugSnowfly: '#ffffff', bugWinterMoth: '#d8d2c0',
-}
-const BUG_SIZE: Record<string, number> = { bugSwallow: 1.4, bugMoth: 1.4, bugLadybug: 0.6, bugFirefly: 0.6, bugAnt: 0.5, bugPillbug: 0.7, bugBeetle: 1.2, bugStag: 1.2, bugSnowfly: 0.6, bugDamselfly: 0.8 }
-
 /** 一個蟲的出沒點：依時段出現不同的蟲，被抓走或嚇跑後幾分鐘才會再出現 */
 function BugSpot({ id, x, z }: { id: string; x: number; z: number }) {
   const period = useUi((s) => periodOf(s.hour))

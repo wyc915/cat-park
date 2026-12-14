@@ -3,12 +3,16 @@ import { CATALOG_ORDER, FURNITURE } from '../data/furniture'
 import { CAT_LABEL, ITEMS, type ItemCat, type WearSlot } from '../data/items'
 import { JOBS, canStartJob } from '../data/jobs'
 import { NPCS, friendshipHearts, type NpcAction } from '../data/npcs'
-import { SHOPS, type ShopId } from '../data/shops'
+import { SHOPS, shopToday, type ShopId } from '../data/shops'
+import { SALE_RATE, dailyPick, dailySale } from '../systems/daily'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { setVolumes, sfx, voice } from '../systems/audio'
 import { openNpcDialog, voicePitch } from '../systems/npc'
 import { teachRecipe } from '../systems/crafting'
+import { canVisit, isBirthday, openRequest, thanksText } from '../systems/residents'
+import { festivalOf } from '../systems/festival'
+import { playerPos } from '../scenes/common/Player'
 import { emote, talking } from '../systems/playerAction'
 import { formatHour } from '../systems/time'
 import { QUALITY_LABEL, autoTier } from '../systems/quality'
@@ -21,6 +25,8 @@ const act = <K extends keyof ActMod>(k: K) => lazy(() => import('./ActivityModal
 const CatchGame = act('CatchGame')
 const CookSheet = act('CookSheet')
 const CraftSheet = act('CraftSheet')
+const CalendarSheet = act('CalendarSheet')
+const YardSheet = act('YardSheet')
 const ExpandSheet = act('ExpandSheet')
 const Gacha = act('Gacha')
 const LibrarySheet = act('LibrarySheet')
@@ -95,6 +101,10 @@ function ModalBody() {
       return <CookSheet />
     case 'craft':
       return <CraftSheet />
+    case 'calendar':
+      return <CalendarSheet />
+    case 'yard':
+      return <YardSheet slot={modal.slot} />
     case 'expand':
       return <ExpandSheet />
     case 'salon':
@@ -179,11 +189,29 @@ function NpcDialog({ npcId, text }: { npcId: string; text: string }) {
   // 店員只有在自己店裡才提供店家服務
   const atWork = npc.schedule.some((e) => e.scene === scene && e.scene !== 'world' && e.y)
   const actions = atWork ? npc.actions ?? [] : []
+  const inv = useGame((s) => s.inventory)
+  const asked = useGame((s) => s.stats)
+  const req = openRequest(npcId)
+  const showReq = req && asked[`asked:${req.key}`]
+  const visitable = scene === 'world' && canVisit(npcId, useUi.getState().hour)
+  const deliver = () => {
+    if (!req) return
+    const g = useGame.getState()
+    if (!g.removeItem(req.item)) return
+    g.bump(req.key)
+    g.bump('requestsDone')
+    g.addMoney(req.reward)
+    g.addFriendship(npcId, 6)
+    sfx('sparkle')
+    emote(npcId, '♥')
+    ui.setModal({ kind: 'dialog', npcId, text: `${thanksText(npc, g.profile?.name ?? '')}（+🐟${req.reward}）` })
+  }
   return (
     <div className="dialog-wrap" onPointerDown={(e) => e.target === e.currentTarget && ui.setModal(null)}>
       <div className="dialog">
         <div className="dialog-name">
           {npc.name}
+          {isBirthday(npcId) && ' 🎂'}
           <small>{npc.title}</small>
           <span className="hearts">{friendshipHearts(f)}</span>
         </div>
@@ -191,6 +219,14 @@ function NpcDialog({ npcId, text }: { npcId: string; text: string }) {
         <div className="dialog-options">
           <button className="btn" onClick={() => openNpcDialog(npcId)}>💬 聊天</button>
           <button className="btn" onClick={() => ui.setModal({ kind: 'gift', npcId })}>🎁 送禮</button>
+          {showReq && (
+            <button className="btn primary" disabled={!(inv[req.item] > 0)} onClick={deliver}>
+              📦 交給{npc.name}{ITEMS[req.item].icon}{ITEMS[req.item].name}{inv[req.item] > 0 ? '' : '（還沒有）'}
+            </button>
+          )}
+          {visitable && (
+            <button className="btn" onClick={() => useUi.getState().startVisit(npcId, [playerPos.x, playerPos.z, Math.PI])}>🏠 去你家玩</button>
+          )}
           {actions.map((a) => (
             <button key={a.label} className={`btn ${a.kind === 'job' ? 'primary' : ''}`} onClick={() => runAction(npcId, a)}>{a.label}</button>
           ))}
@@ -226,6 +262,14 @@ function GiftPicker({ npcId }: { npcId: string }) {
     const daily = useGame.getState().daily
     const t = daily.tasks.find((q) => q.kind === 'deliver' && !q.done && q.npc === npcId && q.target === id)
     if (t) useGame.getState().setDaily({ ...daily, tasks: daily.tasks.map((q) => (q === t ? { ...q, done: true } : q)) })
+    const bday = isBirthday(npcId)
+    const fest = festivalOf()
+    if (bday || fest?.key === 'valentine') useGame.getState().addFriendship(npcId, liked ? 8 : 4)
+    if (bday) {
+      sfx('sparkle')
+      emote(npcId, '🎂')
+      return ui.setModal({ kind: 'dialog', npcId, text: `生日禮物！${ITEMS[id].name}……謝謝你記得我的生日，我好開心！♥` })
+    }
     sfx('sparkle')
     emote(npcId, liked ? '♥' : '♪')
     ui.setModal({
@@ -260,9 +304,11 @@ function Shop({ shopId }: { shopId: ShopId }) {
   const inv = useGame((s) => s.inventory)
   const wear = useGame((s) => s.profile?.wear)
   const shop = SHOPS[shopId]
+  const today = useMemo(() => shopToday(shopId), [shopId])
+  const priceOf = (id: string) => (id === today.sale ? Math.round(ITEMS[id].price * SALE_RATE) : ITEMS[id].price)
   const buy = (id: string) => {
     const it = ITEMS[id]
-    if (!useGame.getState().spend(it.price)) return useUi.getState().showToast('魚乾幣不夠……')
+    if (!useGame.getState().spend(priceOf(id))) return useUi.getState().showToast('魚乾幣不夠……')
     useGame.getState().addItem(id)
     useGame.getState().bump('bought')
     sfx('buy')
@@ -274,8 +320,9 @@ function Shop({ shopId }: { shopId: ShopId }) {
         <p className="muted grow">持有 🐟 {money.toLocaleString()}</p>
         {shop.buys && <button className="btn small" onClick={() => useUi.getState().setModal({ kind: 'sell' })}>💰 賣東西</button>}
       </div>
+      {shop.rotate && <p className="muted">商品每天換一批，季節限定的只在當季上架。</p>}
       <div className="list">
-        {shop.items.map((id) => {
+        {today.items.map((id) => {
           const it = ITEMS[id]
           const owned = it.cat === 'tool' && (inv[id] ?? 0) > 0
           const worn = it.cat === 'wear' && ((inv[id] ?? 0) > 0 || Object.values(wear ?? {}).includes(id))
@@ -283,13 +330,15 @@ function Shop({ shopId }: { shopId: ShopId }) {
             <div key={id} className="list-row">
               <span className="item-icon">{it.icon}</span>
               <div className="grow">
-                <b>{it.name}</b>
+                <b>{it.name}{id === today.sale && <em className="tag sale">今日特價</em>}</b>
                 <small>{it.desc}{it.energy ? `・體力 +${it.energy}` : ''}</small>
               </div>
               {owned || worn ? (
                 <span className="tag">已擁有</span>
               ) : (
-                <button className="btn primary small" disabled={money < it.price} onClick={() => buy(id)}>🐟 {it.price}</button>
+                <button className="btn primary small" disabled={money < priceOf(id)} onClick={() => buy(id)}>
+                  {id === today.sale && <s className="was">{it.price}</s>}🐟 {priceOf(id)}
+                </button>
               )}
             </div>
           )
@@ -432,16 +481,17 @@ function Catalog({ store }: { store?: boolean }) {
     <Sheet title={store ? '🛋️ 木木家具' : '📖 家具型錄'} wide>
       <p className="muted">
         持有 🐟 {money.toLocaleString()}・買的家具會送到收納，回家按 🛠️ 佈置來擺放。
-        {!store && '型錄郵購要多收 10% 運費，去家具店買比較划算。'}
+        {store ? '店裡的商品每天換一批，型錄可以買到全部。' : '型錄郵購要多收 10% 運費，去家具店買比較划算。'}
       </p>
       <div className="item-grid catalog">
-        {CATALOG_ORDER.map((id) => {
+        {(store ? catalogToday() : CATALOG_ORDER).map((id) => {
           const f = FURNITURE[id]
-          const price = store ? f.price : Math.round(f.price * 1.1)
+          const sale = store && id === catalogSale()
+          const price = store ? Math.round(f.price * (sale ? SALE_RATE : 1)) : Math.round(f.price * 1.1)
           return (
             <div key={id} className="item">
               <span className="item-icon">{f.icon}</span>
-              <span>{f.name}</span>
+              <span>{f.name}{sale && <em className="tag sale">特價</em>}</span>
               <small className="muted">{f.w}×{f.d} 格{storage[id] ? `・收納 ${storage[id]}` : ''}</small>
               <button
                 className="btn primary small"
@@ -460,6 +510,9 @@ function Catalog({ store }: { store?: boolean }) {
     </Sheet>
   )
 }
+
+const catalogToday = () => dailyPick(CATALOG_ORDER, 8, 'furniture')
+const catalogSale = () => dailySale('furniture', catalogToday())
 
 const JOB_NAME: Record<string, string> = { barista: '咖啡師', cashier: '收銀員', chef: '廚師', bartender: '調酒師' }
 

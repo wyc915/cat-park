@@ -1,4 +1,4 @@
-export type ItemCat = 'food' | 'fish' | 'bug' | 'tool' | 'ingredient' | 'dish' | 'wear' | 'letter' | 'material'
+export type ItemCat = 'food' | 'fish' | 'bug' | 'tool' | 'ingredient' | 'dish' | 'wear' | 'letter' | 'material' | 'seed' | 'flower'
 export type WearSlot = 'hat' | 'neck' | 'face'
 
 export interface ItemDef {
@@ -79,6 +79,14 @@ const list: ItemDef[] = [
   { id: 'clover', name: '四葉草', icon: '🍀', cat: 'material', price: 0, sell: 250, desc: '找到會有好運！' },
   { id: 'acorn', name: '橡實', icon: '🌰', cat: 'material', price: 0, sell: 20, desc: '秋天從樹上掉下來' },
   { id: 'pinecone', name: '松果', icon: '🌲', cat: 'material', price: 0, sell: 20, desc: '冬天的樹下撿得到' },
+  { id: 'seedTulip', name: '鬱金香種子', icon: '🌱', cat: 'seed', price: 40, sell: 10, desc: '種在庭院，澆水 3 天就會開花' },
+  { id: 'seedCosmos', name: '波斯菊種子', icon: '🌱', cat: 'seed', price: 40, sell: 10, desc: '種在庭院，澆水 3 天就會開花' },
+  { id: 'seedRose', name: '玫瑰種子', icon: '🌱', cat: 'seed', price: 60, sell: 15, desc: '種在庭院，澆水 3 天就會開花' },
+  { id: 'seedPansy', name: '三色堇種子', icon: '🌱', cat: 'seed', price: 40, sell: 10, desc: '種在庭院，澆水 3 天就會開花，耐寒' },
+  { id: 'flowerTulip', name: '鬱金香', icon: '🌷', cat: 'flower', price: 0, sell: 80, desc: '自己種的鬱金香，送人很有心意' },
+  { id: 'flowerCosmos', name: '波斯菊', icon: '🌼', cat: 'flower', price: 0, sell: 80, desc: '自己種的波斯菊' },
+  { id: 'flowerRose', name: '玫瑰', icon: '🌹', cat: 'flower', price: 0, sell: 120, desc: '自己種的玫瑰' },
+  { id: 'flowerPansy', name: '三色堇', icon: '🌸', cat: 'flower', price: 0, sell: 80, desc: '自己種的三色堇' },
   { id: 'petal', name: '櫻花瓣', icon: '🌸', cat: 'material', price: 0, sell: 25, desc: '春天隨風飄落' },
   { id: 'apple', name: '蘋果', icon: '🍎', cat: 'food', price: 0, sell: 40, energy: 12, desc: '小鎮果樹結的，脆脆甜甜' },
   { id: 'orange', name: '橘子', icon: '🍊', cat: 'food', price: 0, sell: 40, energy: 12, desc: '酸酸甜甜，冬天最好吃' },
@@ -121,5 +129,5 @@ const list: ItemDef[] = [
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(list.map((i) => [i.id, i]))
 
 export const CAT_LABEL: Record<ItemCat, string> = {
-  food: '食物', fish: '魚', bug: '昆蟲', tool: '工具', ingredient: '食材', dish: '料理', wear: '穿戴', letter: '信件', material: '素材',
+  food: '食物', fish: '魚', bug: '昆蟲', tool: '工具', ingredient: '食材', dish: '料理', wear: '穿戴', letter: '信件', material: '素材', seed: '種子', flower: '花',
 }

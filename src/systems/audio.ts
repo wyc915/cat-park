@@ -12,7 +12,11 @@ let ambGain: GainNode
 let vol = { bgm: 0.5, sfx: 0.7 }
 let getHour: () => number = () => 12
 
+/** 開發測試用：網址加上 ?mute 就完全靜音 */
+const MUTED = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('mute')
+
 export function setVolumes(bgm: number, sfx: number) {
+  if (MUTED) bgm = sfx = 0
   vol = { bgm, sfx }
   if (!ctx) return
   bgmGain.gain.setTargetAtTime(bgm * 0.22, ctx.currentTime, 0.2)
@@ -27,6 +31,7 @@ export function initAudio(hourGetter: () => number) {
     if (ctx) return
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
     ctx = new AC()
+    if (MUTED) void ctx.suspend()
     bgmGain = ctx.createGain()
     sfxGain = ctx.createGain()
     // 簡單殘響：延遲回授
@@ -92,7 +97,7 @@ function noise(t: number, dur: number, gain: number, freq: number, q = 1, dest?:
   src.start(t)
 }
 
-export type Sfx = 'click' | 'coin' | 'buy' | 'splash' | 'bite' | 'catch' | 'fail' | 'meow' | 'door' | 'pour' | 'ding' | 'sparkle' | 'scan' | 'place' | 'rustle' | 'knock' | 'pick' | 'thud' | 'craft'
+export type Sfx = 'click' | 'coin' | 'buy' | 'splash' | 'bite' | 'catch' | 'fail' | 'meow' | 'door' | 'pour' | 'ding' | 'sparkle' | 'scan' | 'place' | 'rustle' | 'knock' | 'pick' | 'thud' | 'craft' | 'boom'
 
 export function sfx(name: Sfx) {
   if (!ctx || vol.sfx <= 0) return
@@ -122,6 +127,11 @@ export function sfx(name: Sfx) {
     case 'pick':
       tone(784, t, 0.07, 'triangle', 0.3, d)
       tone(1175, t + 0.06, 0.12, 'triangle', 0.25, d)
+      break
+    case 'boom':
+      tone(90, t, 0.6, 'sine', 0.7, d, 40)
+      noise(t, 0.5, 0.5, 400, 0.6)
+      for (let i = 0; i < 6; i++) noise(t + 0.25 + i * 0.06, 0.05, 0.15, 3000, 2)
       break
     case 'thud':
       tone(220, t, 0.08, 'sine', 0.35, d, 140)

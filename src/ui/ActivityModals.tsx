@@ -10,7 +10,8 @@ import { useUi } from '../store/ui'
 import { useWorld } from '../store/world'
 import { sfx } from '../systems/audio'
 import { act, emote, setPhase as setAct, setTool, splashAt } from '../systems/playerAction'
-import { festivalOf } from '../systems/festival'
+import { calendar, festivalOf } from '../systems/festival'
+import { BLOOM, FLOWER_OF, STAGE_NAME, outdoorOk, pick, plant, stageOf, water } from '../systems/yard'
 import { todayKey } from '../systems/time'
 import { shiftForExpand } from '../scenes/home/homeGrid'
 import { Swatches } from './CreatorPanel'
@@ -122,6 +123,19 @@ export function CatchGame({ mode, bug, spot }: { mode: 'fish' | 'bug'; bug?: str
       setMsg(`抓到了 ${ITEMS[target].icon} ${ITEMS[target].name}！`)
       sfx('catch')
       emote('player', ITEMS[target].icon)
+      const fest = festivalOf()
+      if (fest?.contest === mode && target !== 'boot') {
+        const k = `contest:${fest.contestId}`
+        const v = ITEMS[target].sell ?? 0
+        const cur = useGame.getState().stats[k] ?? 0
+        if (v > cur) {
+          useGame.getState().bump(k, v - cur)
+          const pool = mode === 'fish' ? COLLECTIBLE_FISH : COLLECTIBLE_BUGS
+          const ik = `contestItem:${fest.contestId}`
+          useGame.getState().bump(ik, pool.indexOf(target) + 1 - (useGame.getState().stats[ik] ?? 0))
+          toast(`🏆 大賽新紀錄：${ITEMS[target].name} ${v} 分！`)
+        }
+      }
       if (mode === 'fish') splashAt(act.bobber.x, act.bobber.z, true)
       setPhase('win')
     } else {
@@ -581,7 +595,7 @@ export function TownhallSheet() {
     toast(`委託完成！+🐟${t.reward}`)
   }
   const claimFest = () => {
-    if (!fest || festClaimed) return
+    if (!fest?.gift || festClaimed) return
     const g = useGame.getState()
     const [kind, val] = fest.gift.includes(':') ? fest.gift.split(':') : ['item', fest.gift]
     if (kind === 'furniture') g.addFurniture(val as FurnitureId)
@@ -595,11 +609,13 @@ export function TownhallSheet() {
     <Sheet title="📋 鎮公所佈告欄">
       {fest && (
         <div className="festival-card">
-          <b>🎉 {fest.name}</b>
+          <b>{fest.icon} {fest.name}</b>
           <p>{fest.desc}</p>
-          {festClaimed ? <small className="muted">已領取節慶禮物</small> : <button className="btn primary small" onClick={claimFest}>領取節慶禮物</button>}
+          {fest.gift && (festClaimed ? <small className="muted">已領取節慶禮物</small> : <button className="btn primary small" onClick={claimFest}>領取節慶禮物</button>)}
+          {fest.contest && <ContestCard fest={fest} />}
         </div>
       )}
+      <button className="btn small" onClick={() => useUi.getState().setModal({ kind: 'calendar' })}>📅 小鎮行事曆</button>
       <div className="field-label">今日委託・{s.daily.day || todayKey()}</div>
       <div className="list">
         {s.daily.tasks.map((t) => {
@@ -619,6 +635,72 @@ export function TownhallSheet() {
         })}
       </div>
       <p className="muted">委託每天早上更新。</p>
+    </Sheet>
+  )
+}
+
+// ======================= 大賽 =======================
+const CONTEST_TIERS = [
+  { min: 300, name: '金牌', icon: '🥇', money: 1500 },
+  { min: 150, name: '銀牌', icon: '🥈', money: 700 },
+  { min: 1, name: '銅牌', icon: '🥉', money: 300 },
+]
+function ContestCard({ fest }: { fest: NonNullable<ReturnType<typeof festivalOf>> }) {
+  const best = useGame((s) => s.stats[`contest:${fest.contestId}`] ?? 0)
+  const bestItem = useGame((s) => s.stats[`contestItem:${fest.contestId}`])
+  const claimed = useGame((s) => (s.stats[`contestClaimed:${fest.contestId}`] ?? 0) > 0)
+  const tier = CONTEST_TIERS.find((t) => best >= t.min)
+  const what = fest.contest === 'fish' ? '魚' : '蟲'
+  const pool = fest.contest === 'fish' ? COLLECTIBLE_FISH : COLLECTIBLE_BUGS
+  const item = bestItem ? pool[bestItem - 1] : undefined
+  return (
+    <div className="contest">
+      <p>目前成績：{item ? `${ITEMS[item].icon} ${ITEMS[item].name}（${best} 分）` : `還沒有${what}`}</p>
+      <small className="muted">金牌 300 分以上・銀牌 150 分以上・分數 = 價值</small>
+      {claimed ? (
+        <small className="muted">已登記，獎品已領取</small>
+      ) : (
+        <button
+          className="btn primary small"
+          disabled={!tier}
+          onClick={() => {
+            if (!tier) return
+            const g = useGame.getState()
+            g.addMoney(tier.money)
+            g.bump(`contestClaimed:${fest.contestId}`)
+            g.bump('contestWins')
+            sfx('catch')
+            toast(`${tier.icon} 拿到${tier.name}！獎金 🐟${tier.money}`)
+          }}
+        >登記成績{tier ? `（${tier.icon}${tier.name}）` : ''}</button>
+      )}
+    </div>
+  )
+}
+
+// ======================= 行事曆 =======================
+export function CalendarSheet() {
+  const list = calendar()
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  return (
+    <Sheet title="📅 小鎮行事曆">
+      <p className="muted">節慶跟現實日期同步，按照下一次舉辦的時間排列。</p>
+      <div className="list">
+        {list.map((e) => {
+          const days = e.next ? Math.round((e.next.getTime() - today.getTime()) / 86400000) : null
+          return (
+            <div key={e.key} className={`list-row ${days === 0 ? 'on' : ''}`}>
+              <span className="item-icon">{e.icon}</span>
+              <div className="grow">
+                <b>{e.name}</b>
+                <small>{e.when}</small>
+              </div>
+              <span className="tag">{days === 0 ? '今天！' : days !== null ? `${days} 天後` : ''}</span>
+            </div>
+          )
+        })}
+      </div>
     </Sheet>
   )
 }
@@ -665,6 +747,89 @@ export function CraftSheet() {
           )
         })}
       </div>
+    </Sheet>
+  )
+}
+
+// ======================= 庭院 =======================
+export function YardSheet({ slot }: { slot: number }) {
+  const s = useGame((g) => g.yard[slot])
+  const inv = useGame((g) => g.inventory)
+  const storage = useGame((g) => g.storage)
+  const seeds = Object.keys(inv).filter((k) => inv[k] > 0 && ITEMS[k]?.cat === 'seed')
+  const furn = (Object.keys(storage) as FurnitureId[]).filter((k) => (storage[k] ?? 0) > 0 && outdoorOk(k))
+  const clear = () => {
+    const g = useGame.getState()
+    if (s?.kind === 'furniture') g.addFurniture(s.id)
+    g.setYard(slot, null)
+    sfx('place')
+    useUi.getState().setModal(null)
+  }
+  if (s?.kind === 'flower') {
+    const st = stageOf(s)
+    const watered = s.last === todayKey()
+    return (
+      <Sheet title={`${ITEMS[FLOWER_OF[s.seed].item].icon} 花圃`}>
+        <p>{ITEMS[s.seed].name.replace('種子', '')}・{STAGE_NAME[st]}{st < BLOOM && `（還要澆 ${BLOOM - st} 天水）`}</p>
+        <p className="muted">{watered ? '今天已經澆過水了。' : '今天還沒澆水。'}下雨天會自動澆水。</p>
+        <div className="row">
+          {st < BLOOM && <button className="btn primary" disabled={watered} onClick={() => water(slot)}>💧 澆水</button>}
+          {st >= BLOOM && <button className="btn primary" onClick={() => pick(slot)}>✂️ 摘一朵</button>}
+          <button className="btn" onClick={clear}>鏟掉</button>
+        </div>
+      </Sheet>
+    )
+  }
+  if (s?.kind === 'furniture') {
+    const f = FURNITURE[s.id]
+    return (
+      <Sheet title={`${f.icon} ${f.name}`}>
+        <div className="row">
+          <button className="btn" onClick={() => useGame.getState().setYard(slot, { ...s, rot: s.rot + Math.PI / 2 })}>🔄 轉向</button>
+          <button className="btn" onClick={clear}>📦 收回收納</button>
+        </div>
+      </Sheet>
+    )
+  }
+  return (
+    <Sheet title="🌱 整理花圃">
+      <div className="field-label">種花</div>
+      {seeds.length ? (
+        <div className="list">
+          {seeds.map((id) => (
+            <div key={id} className="list-row">
+              <span className="item-icon">{ITEMS[FLOWER_OF[id].item].icon}</span>
+              <div className="grow"><b>{ITEMS[id].name}</b><small>持有 {inv[id]}</small></div>
+              <button className="btn primary small" onClick={() => plant(slot, id)}>種下</button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="muted">沒有種子。貓貓超市有賣花的種子（依季節不同）。</p>
+      )}
+      <div className="field-label">擺戶外家具</div>
+      {furn.length ? (
+        <div className="list">
+          {furn.map((id) => (
+            <div key={id} className="list-row">
+              <span className="item-icon">{FURNITURE[id].icon}</span>
+              <div className="grow"><b>{FURNITURE[id].name}</b><small>收納 {storage[id]}</small></div>
+              <button
+                className="btn small"
+                onClick={() => {
+                  const g = useGame.getState()
+                  g.useStored(id)
+                  g.setYard(slot, { kind: 'furniture', id, rot: 0 })
+                  sfx('place')
+                  useUi.getState().setModal(null)
+                }}
+              >擺這裡</button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="muted">收納裡沒有適合放在戶外的家具。</p>
+      )}
     </Sheet>
   )
 }

@@ -34,12 +34,16 @@ const LibraryScene = more('LibraryScene')
 const SalonScene = more('SalonScene')
 const TownhallScene = more('TownhallScene')
 const MuseumScene = more('MuseumScene')
+const VisitScene = lazy(() => import('./scenes/interiors/VisitScene').then((m) => ({ default: m.VisitScene })))
 
 const SCENES: Record<Exclude<SceneId, 'creator'>, ComponentType> = {
   world: WorldScene, cafe: CafeScene, store: StoreScene, home: HomeScene, furniture: FurnitureStoreScene, boutique: BoutiqueScene,
   restaurant: RestaurantScene, bar: BarScene, supermarket: SupermarketScene, post: PostScene, library: LibraryScene, salon: SalonScene,
-  townhall: TownhallScene, museum: MuseumScene,
+  townhall: TownhallScene, museum: MuseumScene, visit: VisitScene,
 }
+
+import { birthdayNpcs } from './systems/residents'
+import { NPCS } from './data/npcs'
 
 /** 換日：產生今天的委託與居民來信 */
 function refreshDay() {
@@ -50,6 +54,10 @@ function refreshDay() {
   if (g.mailDay !== today) {
     if (!g.mailDay) g.addMail({ from: 'laoye', title: '歡迎信', text: '歡迎搬來貓貓小鎮！有空來鎮公所看看佈告欄，大家都需要你的幫忙。附上一點心意。', gift: 'pudding', day: today })
     else for (const m of makeDailyMail(g)) g.addMail({ ...m, day: today })
+    for (const id of birthdayNpcs()) {
+      const n = NPCS[id]
+      g.addMail({ from: 'laoye', title: `今天是${n.name}的生日`, text: `今天是${n.name}的生日！找到${n.name}的話，送份禮物祝他生日快樂吧，他一定會很高興的。（生日當天送禮，好感度加倍）`, day: today })
+    }
     g.setMailDay(today)
   }
 }

@@ -20,6 +20,8 @@ export type Modal =
   | { kind: 'quests' }
   | { kind: 'cook' }
   | { kind: 'craft' }
+  | { kind: 'calendar' }
+  | { kind: 'yard'; slot: number }
   | { kind: 'expand' }
   | { kind: 'salon' }
   | { kind: 'museum'; view?: boolean }
@@ -37,6 +39,9 @@ export interface Nearby {
 
 interface UiState {
   scene: SceneId
+  /** 正在拜訪哪位居民（以及回去時的位置） */
+  visit: { npc: string; back: [number, number, number] } | null
+  startVisit: (npc: string, back: [number, number, number]) => void
   spawn: [number, number, number] // x, z, 朝向角度
   fading: boolean
   modal: Modal
@@ -108,6 +113,11 @@ export const useUi = create<UiState>()((set, get) => ({
       set({ scene, spawn, nearby: null, modal: null, photo: false, decor: false, decorPick: null, decorSelected: null })
       setTimeout(() => set({ fading: false }), 80)
     }, 320)
+  },
+  visit: null,
+  startVisit: (npc, back) => {
+    set({ visit: { npc, back } })
+    get().goTo('visit', [0, 2.6, Math.PI])
   },
   setModal: (modal) => set({ modal }),
   setNearby: (nearby) => {

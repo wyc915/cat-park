@@ -22,19 +22,24 @@ interface Props {
   colliders?: Collider[]
   interactables?: Interactable[]
   children?: ReactNode
+  onExit?: () => void // 自訂出口（預設回到建築門口）
 }
 
 /** 通用室內場景：房間、出口、居民、玩家都幫你接好 */
-export function Interior({ scene, buildingId, w = 10, d = 8, wall, floor, trim, windows = [], colliders = [], interactables = [], children }: Props) {
+export function Interior({ scene, buildingId, w = 10, d = 8, wall, floor, trim, windows = [], colliders = [], interactables = [], children, onExit }: Props) {
   const goTo = useUi((s) => s.goTo)
   const triggers = useMemo(
     () => [
-      exitTrigger(d, () => {
-        sfx('door')
-        goTo('world', doorSpawn(buildingId))
-      }),
+      exitTrigger(
+        d,
+        onExit ??
+          (() => {
+            sfx('door')
+            goTo('world', doorSpawn(buildingId))
+          }),
+      ),
     ],
-    [goTo, d, buildingId],
+    [goTo, d, buildingId, onExit],
   )
   useEffect(() => registerInteractables(interactables), [interactables])
   return (

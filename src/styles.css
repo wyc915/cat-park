@@ -295,3 +295,10 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 .needs { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .needs .ok { color: var(--green); }
 .needs .lack { color: #d0645a; }
+
+.tag.sale { background: #e8604f; color: #fff; margin-left: 6px; font-style: normal; }
+.was { opacity: 0.6; margin-right: 4px; font-weight: 400; }
+
+.contest { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.contest p { margin: 0; }
+.list-row.on { border-color: var(--accent); background: #fff1ea; }
