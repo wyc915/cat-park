@@ -21,7 +21,12 @@ import { OUT_CAM, OUT_CAT, OUT_SHADOW, OUT_SPEED } from './common/outdoor'
 import { SceneNpcs, npcWorld } from './common/Npc'
 import { Player, playerPos } from './common/Player'
 import { SceneLighting, glowMats } from './common/SceneLighting'
-import { Bench, Bush, Fence, Flowers, Fountain, LampPost, Sign, Tree, tm } from './common/Props'
+import { Bench, Bush, Fence, Flowers, LampPost, Tree, tm } from './common/Props'
+import { TownGround, Traffic, WhaleFountain, WORLD_SIZE, canalSegments } from './common/Town'
+import {
+  AVENUES, BENCHES, BOUNDS, BRIDGES, BRIDGE_HALF, BUG_SPOTS, BUS_STOP, BUSHES, CANAL, FLOWERS, FOUNTAIN, LAMPS, MAILBOX, MERCHANT, NPC_SPOTS,
+  PATHS, PLAYGROUND, PLAZA, PONDS, ROAD_HALF, STREETS, TREES, WALK_W, WORKBENCH, XMAS, fishSpot,
+} from '../data/townMap'
 import { FurnitureModel } from './home/FurnitureModel'
 import { Merged } from './common/Merged'
 import { Yard } from './common/Yard'
@@ -30,57 +35,18 @@ import { Gathering, ROCKS, gatherInteractables } from './common/Gathering'
 import { SEASON_LOOK } from '../systems/seasonLook'
 import { useQuality } from '../systems/quality'
 import { fadeUniforms } from '../systems/occlusionFade'
-import type { Bounds, Collider, Interactable, Trigger } from './common/types'
+import type { Collider, Interactable, Trigger } from './common/types'
 
-const BOUNDS: Bounds = { minX: -28, maxX: 28, minZ: -25, maxZ: 28 }
-
-/** 道路：[中心 x, 中心 z, 寬, 深] */
-const ROADS: [number, number, number, number][] = [
-  [0, -3.5, 50, 2.2],
-  [0, -15.4, 36, 2.2],
-  [0, 10.6, 50, 2.4],
-  [-7, 24, 22, 2.2],
-  [0, 3, 2.2, 30],
-  [0, -9.5, 2.2, 10],
-]
-/** 每棟建築門口到道路的小路 */
+/** 每棟建築門口到人行道的小路 */
 function doorPaths() {
   return BUILDINGS.map((b) => {
     const front = b.z + footD(b) / 2
-    const roadZ = b.z < -12 ? -15.4 : b.z < 0 ? -3.5 : b.z < 15 ? 10.6 : 24
-    const z0 = Math.min(front, roadZ)
-    const z1 = Math.max(front, roadZ)
-    return [b.x, (z0 + z1) / 2, 1.6, z1 - z0 + 0.2] as [number, number, number, number]
+    // 往南找最近的人行道或廣場邊
+    const edges = [-12.7, -3.25, 7.3, 26.2]
+    const to = edges.find((e) => e >= front - 0.01) ?? front + 1
+    return [b.x, (front + to) / 2, 1.6, to - front + 0.2] as [number, number, number, number]
   })
 }
-
-const TREES: [number, number, number][] = [
-  // 北邊
-  [-26, -22, 1.2], [-22, -23, 1], [-7, -23, 1.1], [-4, -22.5, 0.9], [5, -23, 1.2], [8, -22, 1], [21, -22, 1.1], [25, -23, 1.2],
-  [-26, -13, 1], [-24.5, -9, 1.1], [26, -13, 1.1], [25.5, -9, 1], [-13, -11.5, 0.9], [13, -11.5, 0.9], [-1.5, -11.5, 0.8], [1.5, -11.5, 0.8],
-  // 中段
-  [-26, 0, 1.2], [-26, 4, 1], [26, 0, 1.1], [26, 4, 1],
-  [-12.5, 1.5, 0.9], [12.5, 1.5, 0.9],
-  // 南邊與公園
-  [-26, 14, 1.1], [-26, 22, 1.2], [-25, 27, 1], [-19, 27, 1.1], [-8, 27.5, 1], [-3, 27, 0.9],
-  [8.6, 16.8, 1.1], [9, 21, 1], [10, 26, 1.2], [15, 27, 1.1], [19, 16, 0.9], [26, 14.5, 1.2], [27, 20, 1.1], [27, 26.5, 1.2], [13, 25.5, 1.3],
-]
-const BUSHES: [number, number][] = [[-4, -5.6], [4, -5.6], [-13, -5.4], [13, -5.4], [-25, -5.4], [25, -5.4], [-4, 8.6], [4, 8.6], [-15, 8.6], [15, 8.6], [-5, 21], [5, 21], [-21, 21]]
-const LAMPS: [number, number][] = [[-3, 3.2], [3, 3.2], [-3, -2], [3, -2], [-13, -2], [13, -2], [-22, -2], [22, -2], [-7, -14], [7, -14], [-13, 12.2], [13, 12.2], [-22, 12.2], [22, 12.2], [-7, 25.6], [12, 18], [22, 18.5]]
-const BENCHES: [number, number, number][] = [[0, 5.4, Math.PI], [-5, 0, Math.PI / 2], [5, 0, -Math.PI / 2], [15, 19, 0], [18, 26, Math.PI]]
-const FLOWERS: [number, number, number][] = [[-2.5, 2.5, 6], [2.5, -1.4, 6], [-10, -5.4, 8], [10, -5.4, 8], [-17, 12.8, 8], [17, 12.8, 8], [12, 16, 10], [17, 22, 10], [23, 16.5, 8], [-6, 22, 6], [-22, 25, 8]]
-const PONDS: { id: string; x: number; z: number; r: number; sx: number }[] = [
-  { id: 'pond', x: 21.5, z: 22.5, r: 3.0, sx: 1.35 },
-  { id: 'pond2', x: -22, z: 16.5, r: 2.2, sx: 1.2 },
-]
-/** 蝴蝶 / 昆蟲出沒點 */
-const BUG_SPOTS: [string, number, number][] = [
-  ['p1', 12.5, 16.5], ['p2', 17, 22.5], ['p3', 23.5, 17], ['p4', 16, 24.5], ['p5', 25, 25], ['t1', -10, -5.4], ['t2', 10, -5.4], ['t3', -6, 22],
-]
-const MAILBOX = { x: -4.7, z: 8.9 }
-/** 公用手作台（我的家和圖書館中間） */
-const WORKBENCH = { x: -12.8, z: 8.0 }
-const XMAS = { x: -6.5, z: 1.5 }
 
 const sunCooldown = { t: 0 }
 
@@ -95,10 +61,17 @@ export function WorldScene() {
     for (const [x, z] of BUSHES) c.push({ kind: 'circle', x, z, r: 0.45 })
     for (const [x, z] of LAMPS) c.push({ kind: 'circle', x, z, r: 0.12 })
     for (const [x, z, r] of BENCHES) c.push({ kind: 'box', x, z, w: Math.abs(Math.cos(r)) * 1.4 + Math.abs(Math.sin(r)) * 0.5, d: Math.abs(Math.sin(r)) * 1.4 + Math.abs(Math.cos(r)) * 0.5 })
-    for (const p of PONDS) c.push({ kind: 'circle', x: p.x, z: p.z, r: p.r * 0.95 })
+    // 運河（橋的地方可以走）與橋的欄杆
+    for (const [x0, x1] of canalSegments()) c.push({ kind: 'box', x: (x0 + x1) / 2, z: CANAL.z, w: x1 - x0, d: CANAL.half * 2 + 0.5 })
+    for (const bx of BRIDGES) for (const sx of [-1, 1]) c.push({ kind: 'box', x: bx + sx * (BRIDGE_HALF - 0.1), z: CANAL.z, w: 0.3, d: CANAL.half * 2 + 1.3 })
+    // 公車站、遊樂場
+    c.push({ kind: 'box', x: BUS_STOP.x, z: BUS_STOP.z + 0.55, w: 3, d: 0.3 })
+    c.push({ kind: 'box', x: PLAYGROUND.x - 1.4, z: PLAYGROUND.z + 0.2, w: 1.4, d: 3.2 })
+    c.push({ kind: 'box', x: PLAYGROUND.x + 1.5, z: PLAYGROUND.z + 0.2, w: 2.4, d: 1.2 })
+    c.push({ kind: 'box', x: PLAYGROUND.x + 0.6, z: PLAYGROUND.z + 2.2, w: 1.9, d: 1.2 })
     c.push({ kind: 'box', x: WORKBENCH.x, z: WORKBENCH.z, w: 1.8, d: 0.85 })
     for (const [x, z] of ROCKS) c.push({ kind: 'circle', x, z, r: 0.6 })
-    c.push({ kind: 'circle', x: 0, z: 0, r: 1.6 })
+    c.push({ kind: 'circle', x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r })
     c.push({ kind: 'circle', x: MAILBOX.x, z: MAILBOX.z, r: 0.25 })
     if (fest?.tree) c.push({ kind: 'circle', x: XMAS.x, z: XMAS.z, r: 0.9 })
     return c
@@ -112,7 +85,7 @@ export function WorldScene() {
       const [x, z] = PLOTS[Number(k)]
       extra.push({ kind: 'circle', x, z, r: 0.38 })
     }
-    if (merchantDay) extra.push({ kind: 'box', x: 6.5, z: 1.5, w: 2.2, d: 1 })
+    if (merchantDay) extra.push({ kind: 'box', x: MERCHANT.x, z: MERCHANT.z, w: 2.2, d: 1 })
     return extra.length ? [...colliders, ...extra] : colliders
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [yard])
@@ -121,11 +94,10 @@ export function WorldScene() {
     npcWorld.colliders = allColliders
     npcWorld.bounds = BOUNDS
     npcWorld.spots = [
-      ...BENCHES.map(([x, z, r]): [number, number] => [x + Math.sin(r) * 1.3, z + Math.cos(r) * 1.3]),
-      [0, 2.4], [2.3, -1.2], [-2.3, -1.2], // 噴水池邊
-      ...PONDS.map((p): [number, number] => [p.x, p.z + p.r + 0.9]),
-      ...BUILDINGS.filter((b) => b.scene !== 'home').map((b): [number, number] => [b.x + 2.2, b.z + footD(b) / 2 + 2.2]),
-      [12.5, 16.5], [17, 22.5], [16, 24.5], [-6, 22], [-10, 12.5], [10, 12.5], [-14, -2], [14, -2],
+      // 長椅前（公車站那張面向車道，不算）
+      ...BENCHES.filter(([x, z]) => x !== BUS_STOP.x || z > BUS_STOP.z + 1).map(([x, z, r]): [number, number] => [x + Math.sin(r) * 1.3, z + Math.cos(r) * 1.3]),
+      ...BUILDINGS.filter((b) => b.scene !== 'home').map((b): [number, number] => [b.x + 2.2, b.z + footD(b) / 2 + 0.9]),
+      ...NPC_SPOTS,
     ]
   }, [allColliders])
 
@@ -157,7 +129,7 @@ export function WorldScene() {
   const interactables = useMemo<Interactable[]>(() => {
     const ui = () => useUi.getState()
     const list: Interactable[] = [
-      { id: 'fountain', label: '丟幣許願', pos: { x: 0, z: 1.9 }, r: 1.2, action: () => {
+      { id: 'fountain', label: '丟幣許願', pos: { x: FOUNTAIN.x, z: FOUNTAIN.z + 1.9 }, r: 1.2, action: () => {
         // 面向噴水池伸爪丟一枚魚乾幣，硬幣飛進水裡濺起水花
         if (!useGame.getState().spend(1)) return ui().showToast('身上一枚魚乾幣都沒有……')
         const px = playerPos.x
@@ -174,7 +146,7 @@ export function WorldScene() {
         }, 1100)
       } },
       { id: 'mailbox', label: '看信箱', pos: { x: MAILBOX.x, z: MAILBOX.z + 0.3 }, r: 1.0, action: () => ui().setModal({ kind: 'mailbox' }) },
-      ...PONDS.map((p) => ({ id: p.id, label: '🎣 釣魚', pos: { x: p.x, z: p.z + p.r + 0.4 }, r: 1.5, action: () => {
+      ...PONDS.map((p) => ({ id: p.id, label: '🎣 釣魚', pos: fishSpot(p), r: 2.2, action: () => {
           act.focus = { x: p.x, z: p.z, r: p.r }
           ui().setModal({ kind: 'catch', mode: 'fish', spot: p.id })
         } }) as Interactable),
@@ -219,46 +191,21 @@ export function WorldScene() {
       <SceneLighting shadowSize={OUT_SHADOW} far />
       {/* 地面 */}
       <mesh rotation-x={-Math.PI / 2} receiveShadow onPointerDown={onGround} material={tm(grass)}>
-        <planeGeometry args={[120, 120]} />
+        <planeGeometry args={[WORLD_SIZE * 2, WORLD_SIZE * 2]} />
       </mesh>
       <OcclusionFade />
       <Merged key={season} cell={24} fade>
-      {/* 公園草地（顏色深一點） */}
-      <mesh rotation-x={-Math.PI / 2} position={[18.5, 0.006, 21]} receiveShadow material={tm(look.park)}>
-        <planeGeometry args={[19, 15]} />
-      </mesh>
-      <Sign text="小鎮公園" bg="#5a8a4a" fg="#fff6e0" position={[10.5, 1.2, 13.4]} width={1.6} />
-      <mesh position={[10.5, 0.5, 13.38]} material={tm('#8a6448')}>
-        <boxGeometry args={[0.1, 1, 0.1]} />
-      </mesh>
-      {/* 廣場與道路 */}
-      <mesh rotation-x={-Math.PI / 2} position-y={0.015} receiveShadow material={tm('#ecdcb4')}>
-        <circleGeometry args={[4.6, 40]} />
-      </mesh>
-      {[...ROADS, ...paths].map(([x, z, w, d], i) => (
-        <mesh key={i} rotation-x={-Math.PI / 2} position={[x, 0.012, z]} receiveShadow material={tm('#ecdcb4')}>
+      <TownGround />
+      {paths.map(([x, z, w, d], i) => (
+        <mesh key={i} rotation-x={-Math.PI / 2} position={[x, 0.016, z]} receiveShadow material={tm('#efe2c6')}>
           <planeGeometry args={[w, d]} />
         </mesh>
-      ))}
-      {PONDS.map((p) => (
-        <group key={p.id} position={[p.x, 0, p.z]}>
-          <mesh rotation-x={-Math.PI / 2} position-y={0.018} scale={[p.sx, 1, 1]} material={tm('#d8c9a0')}>
-            <circleGeometry args={[p.r + 0.3, 32]} />
-          </mesh>
-          <mesh rotation-x={-Math.PI / 2} position-y={0.025} scale={[p.sx, 1, 1]}>
-            <circleGeometry args={[p.r, 32]} />
-            <meshToonMaterial color="#7cc4e4" />
-          </mesh>
-          <mesh rotation-x={-Math.PI / 2} position={[p.r * 0.4, 0.034, -p.r * 0.3]} material={tm('#7fbf6a')}>
-            <circleGeometry args={[0.3, 12]} />
-          </mesh>
-        </group>
       ))}
 
       {BUILDINGS.map((b) => (
         <Building key={b.id} x={b.x} z={b.z} s={b.style} scale={BUILDING_SCALE} />
       ))}
-      <Fountain x={0} z={0} />
+      <WhaleFountain />
       <WishCoin />
       {TREES.map(([x, z, s], i) => (
         <Tree key={i} x={x} z={z} s={s} color={look.trees[i % 3]} />
@@ -291,6 +238,7 @@ export function WorldScene() {
       )}
       </Merged>
       <Mailbox />
+      <Traffic />
       <Gathering trees={TREES} />
       <group userData={{ noMerge: true }}>
         <Yard />
@@ -314,10 +262,16 @@ export function WorldScene() {
   )
 }
 
-const STONE = [...ROADS, ...doorPaths()]
+const STONE: [number, number, number, number][] = [
+  ...AVENUES.map(([z, x0, x1]): [number, number, number, number] => [(x0 + x1) / 2, z, x1 - x0, (ROAD_HALF + WALK_W) * 2]),
+  ...STREETS.map(([x, z0, z1]): [number, number, number, number] => [x, (z0 + z1) / 2, (ROAD_HALF + WALK_W) * 2, z1 - z0]),
+  [(PLAZA.x0 + PLAZA.x1) / 2, (PLAZA.z0 + PLAZA.z1) / 2, PLAZA.x1 - PLAZA.x0, PLAZA.z1 - PLAZA.z0],
+  ...BRIDGES.map((x): [number, number, number, number] => [x, CANAL.z, BRIDGE_HALF * 2, CANAL.half * 2 + 1.4]),
+  ...PATHS,
+  ...doorPaths(),
+]
 /** 腳下是石板路還是草地 */
 function surfaceAt(x: number, z: number): Surface {
-  if (Math.hypot(x, z) < 4.6) return 'stone'
   for (const [cx, cz, w, d] of STONE) if (Math.abs(x - cx) <= w / 2 && Math.abs(z - cz) <= d / 2) return 'stone'
   return 'grass'
 }
@@ -375,7 +329,7 @@ function TutorialArrow() {
 /** 旅行商人的小貨攤 */
 function MerchantStall() {
   return (
-    <group position={[6.5, 0, 1.5]}>
+    <group position={[MERCHANT.x, 0, MERCHANT.z]}>
       <mesh position-y={0.45} material={tm('#9a6a44')}>
         <boxGeometry args={[2, 0.9, 0.8]} />
       </mesh>

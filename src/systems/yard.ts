@@ -3,10 +3,11 @@ import { useGame, type YardSlot } from '../store/game'
 import { useUi } from '../store/ui'
 import { sfx } from './audio'
 import { todayKey } from './time'
+import { PLOTS_ORIGIN } from '../data/townMap'
 
 /** 庭院花圃：我的家東側 3×3 格 */
 export const PLOTS: [number, number][] = []
-for (const z of [4.9, 6.0, 7.1]) for (const x of [-4.4, -3.3, -2.2]) PLOTS.push([x, z])
+for (const dz of [-1.1, 0, 1.1]) for (const dx of [-1.1, 0, 1.1]) PLOTS.push([PLOTS_ORIGIN.x + dx, PLOTS_ORIGIN.z + dz])
 
 export const FLOWER_OF: Record<string, { item: string; color: string }> = {
   seedTulip: { item: 'flowerTulip', color: '#f0606a' },

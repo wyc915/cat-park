@@ -6,9 +6,10 @@ import './styles.css'
 import { useGame } from './store/game'
 import { useUi } from './store/ui'
 import { input } from './systems/input'
+import { playerPos } from './scenes/common/Player'
 
 // 開發模式下的除錯入口（主控台可用 __cat 操作狀態）
-if (import.meta.env.DEV) Object.assign(window, { __cat: { useGame, useUi, useWorld, input } })
+if (import.meta.env.DEV) Object.assign(window, { __cat: { useGame, useUi, useWorld, input, playerPos } })
 
 const root = createRoot(document.getElementById('root')!)
 const devQ = new URLSearchParams(location.search)

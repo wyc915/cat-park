@@ -63,7 +63,7 @@ export const NPCS: Record<string, NpcDef> = {
     likes: ['starPiece', 'flowerRose', 'fishKoi'],
     hello: '喲，第一次見面吧？我是旅行商人喵吉，每週三和週日會帶著稀奇貨物路過這裡。',
     visitDays: [0, 3],
-    schedule: [{ from: 8, to: 20, scene: 'world', x: 6.5, z: 2.6, yaw: 0, note: '在廣場擺攤' }],
+    schedule: [{ from: 8, to: 20, scene: 'world', x: -7.5, z: 3.0, yaw: 0, note: '在廣場擺攤' }],
     actions: [{ kind: 'merchant', label: '🧳 看看貨物' }],
   },
   coco: {
@@ -99,9 +99,9 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '嗨嗨！你是新搬來的嗎？我是小雪！這個小鎮的每個角落我都跑過喔！',
     schedule: [
       { from: 5, to: 9, scene: 'world', x: 3, z: 3, waypoints: [[3, 3], [3, -3], [-3, -3], [-3, 3]], loop: true, note: '晨跑中' },
-      { from: 9, to: 16.5, scene: 'world', x: 14, z: 18, waypoints: [[14, 18], [18, 15], [22, 18], [19, 23], [13, 22]], note: '追蝴蝶中' },
-      { from: 16.5, to: 19, scene: 'world', x: 0, z: 5.6, yaw: 0, pose: 'sit', note: '在長椅看夕陽' },
-      { from: 19, to: 5, scene: 'world', x: 16, z: 15.5, yaw: 0, pose: 'sit', note: '在公園看星星' },
+      { from: 9, to: 16.5, scene: 'world', x: 11, z: 21, waypoints: [[11, 21], [10.5, 26.6], [19.5, 26.8], [20.6, 21], [15, 20.2]], note: '追蝴蝶中' },
+      { from: 16.5, to: 19, scene: 'world', x: 14, z: 13.85, yaw: 0, pose: 'sit', note: '在河邊長椅看夕陽' },
+      { from: 19, to: 5, scene: 'world', x: -14, z: 13.85, yaw: 0, pose: 'sit', note: '在河邊看星星' },
     ],
   },
   mumu: {
@@ -137,7 +137,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '……夜子。這裡晚上七點開門。安靜的貓，我都歡迎。',
     schedule: [
       { from: 19, to: 3, scene: 'bar', x: 0, z: -2.6, y: 0.5 },
-      { from: 10, to: 16, scene: 'world', x: 15, z: 25.5, yaw: 0, pose: 'sleep', note: '在公園樹下睡午覺' },
+      { from: 10, to: 16, scene: 'world', x: 9.6, z: 25.2, yaw: 0, pose: 'sleep', note: '在遊樂場旁的樹下睡午覺' },
     ],
     actions: [
       { kind: 'shop', shop: 'bar', label: '🍸 點一杯' },
@@ -170,7 +170,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '我是郵差飛飛！寫信給朋友，我一定幫你送到。',
     schedule: [
       { from: 8, to: 17, scene: 'post', x: 0, z: -2.6, y: 0.5 },
-      { from: 17, to: 19, scene: 'world', x: -4, z: 12.5, waypoints: [[-4, 12.5], [13, 12.5], [13, -2], [-4, -2]], loop: true, note: '送完最後一批信' },
+      { from: 17, to: 19, scene: 'world', x: -12, z: 7.9, waypoints: [[-12, 7.9], [12, 7.9], [12, -7.9], [-12, -7.9]], loop: true, note: '送完最後一批信' },
     ],
     actions: [
       { kind: 'post', label: '✉️ 寄信' },
@@ -200,7 +200,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '呵呵，歡迎來到貓咪小鎮。我是鎮長老爺。佈告欄每天都有委託，有空來幫幫大家吧。',
     schedule: [
       { from: 8, to: 20, scene: 'townhall', x: 0, z: -2.6, y: 0.5 },
-      { from: 6, to: 8, scene: 'world', x: 1.5, z: 25, yaw: 0, roam: true, note: '在鎮公所前散步' },
+      { from: 6, to: 8, scene: 'world', x: 3, z: 26.9, yaw: 0, roam: true, note: '在鎮公所前散步' },
     ],
     actions: [{ kind: 'townhall', label: '📋 每日委託' }],
   },
@@ -228,8 +228,8 @@ export const NPCS: Record<string, NpcDef> = {
     likes: ['pudding', 'biscuit', 'bugLadybug'],
     hello: '哇！你好大隻！我是豆豆！我以後也要像你一樣厲害！',
     schedule: [
-      { from: 8, to: 12, scene: 'world', x: -10, z: 2, waypoints: [[-10, 2], [-14, -1], [-18, 2], [-14, 4]], note: '在探險' },
-      { from: 12, to: 18, scene: 'world', x: 10, z: 18, waypoints: [[10, 18], [12, 24], [8, 26], [6, 20]], note: '在公園玩' },
+      { from: 8, to: 12, scene: 'world', x: -18, z: -1.6, waypoints: [[-18, -1.6], [-26.2, -1.6], [-26.2, 2.2], [-18, 2.2]], note: '在探險' },
+      { from: 12, to: 18, scene: 'world', x: 10.5, z: 21, waypoints: [[10.5, 21], [11, 26.8], [6, 26.9], [5.2, 21]], note: '在遊樂場玩' },
     ],
   },
 }

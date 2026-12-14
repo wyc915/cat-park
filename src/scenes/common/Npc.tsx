@@ -19,6 +19,9 @@ export const npcWorld = {
   spots: [] as [number, number][], // 長椅前、噴水池邊、池塘邊、店門口、公園……
 }
 
+/** 戶外居民目前的位置（車子會停下來讓貓過馬路） */
+export const npcPositions = new Map<string, { x: number; z: number }>()
+
 interface Props {
   def: NpcDef
   pos: { x: number; z: number } // 會被改寫（巡邏時）
@@ -55,6 +58,11 @@ export function Npc({ def, pos, yaw = 0, waypoints, loop, roam, y = 0, pose = 's
   const anchor = useRef({ x: pos.x, z: pos.z })
   const nearT = useRef(0)
   const R = useRef({ target: null as [number, number] | null, last: null as [number, number] | null, linger: 1 + Math.random() * 4, lingerPose: 'stand' as Pose, lookYaw: yaw, stuckT: 0, stuckFrom: { x: pos.x, z: pos.z } })
+  useEffect(() => {
+    if (!outdoor) return
+    npcPositions.set(def.id, pos)
+    return () => void npcPositions.delete(def.id)
+  }, [outdoor, def.id, pos])
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05)

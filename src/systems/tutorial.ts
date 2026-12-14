@@ -2,6 +2,7 @@ import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { sfx } from './audio'
 import { doorSpawn } from '../data/buildings'
+import { MAILBOX, TUT_TREE } from '../data/townMap'
 import { playerPos } from '../scenes/common/Player'
 
 /** 搬來第一天：老爺帶著逛小鎮的新手引導 */
@@ -18,7 +19,7 @@ export const TUTORIAL: TutStep[] = [
   {
     goal: '打開家門口的信箱，看看歡迎信',
     say: '歡迎搬來貓咪小鎮！我是鎮長老爺。你家門口的信箱裡有封信，先去看看吧。走到信箱旁邊按互動（E 鍵或右下角按鈕）就能打開。',
-    target: [-4.7, 8.9],
+    target: [MAILBOX.x, MAILBOX.z],
     done: () => g().mail.some((m) => m.title === '歡迎信' && m.read),
   },
   {
@@ -30,12 +31,12 @@ export const TUTORIAL: TutStep[] = [
   {
     goal: '走到樹旁邊，搖一搖樹',
     say: '小鎮裡到處是寶物。搖一搖樹會掉下樹枝或水果，敲石頭會有礦石，這些都是手作的材料喔。',
-    target: [-12.5, 1.5],
+    target: TUT_TREE,
     done: () => g().gather.used.some((u) => u.startsWith('tree-')),
   },
   {
     goal: '到鎮公所找老爺報到',
-    say: '做得好！最後來鎮公所找我報到吧，在小鎮南邊。（晚上鎮公所沒開的話，走到門口就可以了）我準備了一份見面禮給你。',
+    say: '做得好！最後來鎮公所找我報到吧，在運河對岸，過橋就到了。（晚上鎮公所沒開的話，走到門口就可以了）我準備了一份見面禮給你。',
     target: doorSpawn('townhall').slice(0, 2) as [number, number],
     // 晚上鎮公所沒開，走到門口也算
     done: () => ui().scene === 'townhall' || (ui().scene === 'world' && Math.hypot(playerPos.x - doorSpawn('townhall')[0], playerPos.z - doorSpawn('townhall')[1]) < 2),

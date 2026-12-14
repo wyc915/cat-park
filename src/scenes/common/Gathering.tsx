@@ -13,14 +13,9 @@ import type { Season } from '../../systems/weather'
 import { playerPos } from './Player'
 import { tm } from './Props'
 import type { Interactable } from './types'
+import { GROUND_SPOTS, ROCKS } from '../../data/townMap'
 
-/** 大石頭：每天每顆可以敲 3 次 */
-export const ROCKS: [number, number][] = [[-25, -18], [24, -16], [-3.6, 14.6], [-10.5, 14.8], [23.8, 13]]
-/** 每天會自然出現東西的草地 */
-const GROUND_SPOTS: [number, number][] = [
-  [14, 15], [20, 17.5], [23, 24], [16.5, 23.5], [-21, 23], [-12, 25], [8, 1], [-9, 1], [16, 0], [-16, 0], [22, 2], [-22, 2],
-  [-10, -12], [10, -12], [-22, -14], [22, -13], [-4, 15], [6, 15],
-]
+export { ROCKS }
 const FRUITS = ['apple', 'orange', 'peach'] as const
 const FRUIT_COLOR: Record<(typeof FRUITS)[number], string> = { apple: '#e0453f', orange: '#f29a2e', peach: '#f6a7a0' }
 export const isFruitTree = (i: number) => i % 4 === 2

@@ -7,6 +7,7 @@ import { BLOOM, FLOWER_OF, PLOTS, rainWater, stageOf, water } from '../../system
 import { FurnitureModel } from '../home/FurnitureModel'
 import { tm } from './Props'
 import type { Interactable } from './types'
+import { PLOTS_ORIGIN } from '../../data/townMap'
 
 /** 我的家旁邊的庭院：花圃與戶外家具 */
 export function Yard() {
@@ -34,7 +35,7 @@ export function Yard() {
   return (
     <group>
       {/* 花圃外框 */}
-      <mesh position={[-3.3, 0.02, 6]} rotation-x={-Math.PI / 2} material={tm('#c7a77c')}>
+      <mesh position={[PLOTS_ORIGIN.x, 0.02, PLOTS_ORIGIN.z]} rotation-x={-Math.PI / 2} material={tm('#c7a77c')}>
         <planeGeometry args={[3.5, 3.5]} />
       </mesh>
       {PLOTS.map(([x, z], i) => (
