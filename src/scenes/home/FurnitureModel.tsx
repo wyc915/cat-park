@@ -171,32 +171,42 @@ export function FurnitureModel({ type }: { type: FurnitureId }) {
         </group>
       )
     case 'box':
-      // 開口的紙箱：貓可以鑽進去，只露出頭
+      // 開口的紙箱：貓可以鑽進去，只露出頭。
+      // 各片之間不重疊（重疊的同平面會互相搶著畫而破圖），箱蓋從箱口邊緣往外翻開。
       return (
         <group>
-          <mesh position-y={0.03} receiveShadow material={tm('#b8884e')}>
-            <boxGeometry args={[0.8, 0.06, 0.7]} />
+          <mesh position-y={0.02} receiveShadow material={tm('#b8884e')}>
+            <boxGeometry args={[0.72, 0.03, 0.62]} />
           </mesh>
-          {[
-            [0, 0.22, -0.335, 0.8, 0.04],
-            [0, 0.22, 0.335, 0.8, 0.04],
-            [-0.38, 0.22, 0, 0.04, 0.7],
-            [0.38, 0.22, 0, 0.04, 0.7],
-          ].map(([x, y, z, w, d], i) => (
-            <mesh key={i} position={[x, y, z]} castShadow receiveShadow material={tm('#d2a468')}>
-              <boxGeometry args={[w, 0.44, d]} />
+          {/* 前後兩片包住兩側，側板只填在中間 */}
+          <mesh position={[0, 0.22, 0.335]} castShadow receiveShadow material={tm('#d2a468')}>
+            <boxGeometry args={[0.8, 0.44, 0.04]} />
+          </mesh>
+          <mesh position={[0, 0.22, -0.335]} castShadow receiveShadow material={tm('#d2a468')}>
+            <boxGeometry args={[0.8, 0.44, 0.04]} />
+          </mesh>
+          <mesh position={[0.38, 0.215, 0]} castShadow receiveShadow material={tm('#cc9d62')}>
+            <boxGeometry args={[0.04, 0.43, 0.63]} />
+          </mesh>
+          <mesh position={[-0.38, 0.215, 0]} castShadow receiveShadow material={tm('#cc9d62')}>
+            <boxGeometry args={[0.04, 0.43, 0.63]} />
+          </mesh>
+          {/* 箱蓋：以箱口外緣為軸往外上翻 */}
+          <group position={[0, 0.44, 0.355]} rotation-x={-0.5}>
+            <mesh position={[0, 0, 0.15]} castShadow material={tm('#c99a5e')}>
+              <boxGeometry args={[0.76, 0.02, 0.3]} />
             </mesh>
-          ))}
-          {/* 打開的箱蓋 */}
-          <mesh position={[0, 0.48, 0.45]} rotation-x={0.9} castShadow material={tm('#c99a5e')}>
-            <boxGeometry args={[0.78, 0.02, 0.3]} />
-          </mesh>
-          <mesh position={[0, 0.48, -0.45]} rotation-x={-0.9} castShadow material={tm('#c99a5e')}>
-            <boxGeometry args={[0.78, 0.02, 0.3]} />
-          </mesh>
-          <mesh position={[-0.5, 0.46, 0]} rotation-z={0.9} castShadow material={tm('#c99a5e')}>
-            <boxGeometry args={[0.02, 0.26, 0.68]} />
-          </mesh>
+          </group>
+          <group position={[0, 0.44, -0.355]} rotation-x={0.5}>
+            <mesh position={[0, 0, -0.15]} castShadow material={tm('#c99a5e')}>
+              <boxGeometry args={[0.76, 0.02, 0.3]} />
+            </mesh>
+          </group>
+          <group position={[-0.4, 0.43, 0]} rotation-z={-0.5}>
+            <mesh position={[-0.13, 0, 0]} castShadow material={tm('#c99a5e')}>
+              <boxGeometry args={[0.26, 0.02, 0.6]} />
+            </mesh>
+          </group>
         </group>
       )
     case 'rug':
