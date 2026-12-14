@@ -11,8 +11,8 @@ import { SEASON_LOOK } from '../../systems/seasonLook'
 import { todayKey } from '../../systems/time'
 import type { Season } from '../../systems/weather'
 import { playerPos } from './Player'
-import { tm } from './Props'
 import type { Interactable } from './types'
+import { clay } from './Building'
 import { GROUND_SPOTS, ROCKS } from '../../data/townMap'
 
 export { ROCKS }
@@ -172,11 +172,15 @@ function Rocks() {
     <>
       {ROCKS.map(([x, z], i) => (
         <group key={i} ref={(g) => void (refs.current[i] = g)} position={[x, 0, z]} rotation-y={i * 1.3}>
-          <mesh position-y={0.32} scale={[0.75, 0.55, 0.65]} castShadow receiveShadow material={tm('#a7a29a')}>
-            <dodecahedronGeometry args={[0.7, 0]} />
+          {/* 圓圓的鵝卵石：一顆大的、旁邊一顆小的 */}
+          <mesh position-y={0.3} scale={[0.62, 0.44, 0.52]} castShadow receiveShadow material={clay('#b9b2a8')}>
+            <sphereGeometry args={[0.7, 18, 12]} />
           </mesh>
-          <mesh position={[0.35, 0.18, 0.25]} scale={0.3} castShadow material={tm('#958f86')}>
-            <dodecahedronGeometry args={[0.7, 0]} />
+          <mesh position={[-0.12, 0.52, -0.05]} scale={[0.36, 0.14, 0.3]} material={clay('#cbc5bc')}>
+            <sphereGeometry args={[0.7, 14, 10]} />
+          </mesh>
+          <mesh position={[0.4, 0.13, 0.28]} scale={[0.24, 0.17, 0.2]} castShadow material={clay('#a9a299')}>
+            <sphereGeometry args={[0.7, 12, 10]} />
           </mesh>
         </group>
       ))}

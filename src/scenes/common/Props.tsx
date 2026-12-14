@@ -4,6 +4,7 @@ import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { toonMat, signTexture } from './materials'
 import { glowMats } from './SceneLighting'
+import { clay } from './Building'
 
 /** 依顏色快取卡通材質，避免重複建立 */
 const matCache = new Map<string, THREE.MeshToonMaterial>()
@@ -16,39 +17,78 @@ export function tm(color: string) {
   return m
 }
 
+/** 依位置給一個 0~1 的固定亂數（同一棵樹每次長一樣） */
+function rnd(x: number, z: number, k = 0) {
+  const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453
+  return v - Math.floor(v)
+}
+const lighten = (c: string, t: number) => '#' + new THREE.Color(c).lerp(new THREE.Color('#fffbe8'), t).getHexString()
+
+/** 圓滾滾的軟陶樹：短胖樹幹＋幾團雲朵樹冠，上面一層比較亮 */
 export function Tree({ x, z, s = 1, color = '#7cbf6a' }: { x: number; z: number; s?: number; color?: string }) {
+  const light = lighten(color, 0.22)
+  const tilt = (rnd(x, z) - 0.5) * 0.5
   return (
-    <group position={[x, 0, z]} scale={s}>
-      <mesh position-y={0.55} castShadow material={tm('#9a6b4a')}>
-        <cylinderGeometry args={[0.13, 0.18, 1.1, 8]} />
+    <group position={[x, 0, z]} scale={s} rotation-y={rnd(x, z, 1) * Math.PI * 2}>
+      <mesh position-y={0.5} castShadow material={clay('#b98a66')}>
+        <cylinderGeometry args={[0.15, 0.22, 1.0, 10]} />
       </mesh>
-      <mesh position-y={1.55} castShadow material={tm(color)}>
-        <sphereGeometry args={[0.8, 14, 10]} />
+      <mesh position-y={0.06} material={clay('#a97b58')} scale={[1, 0.45, 1]}>
+        <sphereGeometry args={[0.27, 12, 8]} />
       </mesh>
-      <mesh position={[0.35, 1.25, 0.3]} castShadow material={tm(color)}>
-        <sphereGeometry args={[0.5, 12, 8]} />
+      <mesh position-y={1.5} castShadow material={clay(color)} scale={[1, 0.88, 1]}>
+        <sphereGeometry args={[0.82, 20, 14]} />
       </mesh>
-      <mesh position={[-0.35, 1.35, -0.2]} castShadow material={tm(color)}>
-        <sphereGeometry args={[0.55, 12, 8]} />
+      <mesh position={[0.5, 1.25, 0.32]} castShadow material={clay(color)}>
+        <sphereGeometry args={[0.48, 16, 12]} />
+      </mesh>
+      <mesh position={[-0.52, 1.3, 0.18]} castShadow material={clay(color)}>
+        <sphereGeometry args={[0.5, 16, 12]} />
+      </mesh>
+      <mesh position={[0.05, 1.22, -0.5]} castShadow material={clay(color)}>
+        <sphereGeometry args={[0.5, 16, 12]} />
+      </mesh>
+      <mesh position={[0.18 + tilt * 0.3, 2.02, 0.12]} castShadow material={clay(light)} scale={[1, 0.85, 1]}>
+        <sphereGeometry args={[0.5, 16, 12]} />
+      </mesh>
+      <mesh position={[-0.28, 1.86, -0.22]} material={clay(light)}>
+        <sphereGeometry args={[0.38, 14, 10]} />
       </mesh>
     </group>
   )
 }
 
+/** 一叢圓圓的灌木，偶爾點綴幾朵小花 */
 export function Bush({ x, z, color = '#86c46f' }: { x: number; z: number; color?: string }) {
+  const light = lighten(color, 0.2)
+  const bloom = rnd(x, z, 3) > 0.55
+  const fc = FLOWER_COLORS[Math.floor(rnd(x, z, 4) * FLOWER_COLORS.length)]
   return (
-    <group position={[x, 0, z]}>
-      <mesh position-y={0.28} castShadow material={tm(color)} scale={[1.2, 0.8, 1]}>
-        <sphereGeometry args={[0.38, 12, 8]} />
+    <group position={[x, 0, z]} rotation-y={rnd(x, z, 2) * Math.PI * 2}>
+      <mesh position-y={0.3} castShadow material={clay(color)} scale={[1.15, 0.85, 1]}>
+        <sphereGeometry args={[0.38, 16, 12]} />
       </mesh>
-      <mesh position={[0.3, 0.22, 0.1]} castShadow material={tm(color)}>
-        <sphereGeometry args={[0.26, 10, 8]} />
+      <mesh position={[0.34, 0.22, 0.08]} castShadow material={clay(color)}>
+        <sphereGeometry args={[0.27, 14, 10]} />
       </mesh>
+      <mesh position={[-0.3, 0.2, 0.12]} castShadow material={clay(color)}>
+        <sphereGeometry args={[0.24, 14, 10]} />
+      </mesh>
+      <mesh position={[0.05, 0.52, 0.02]} material={clay(light)}>
+        <sphereGeometry args={[0.22, 14, 10]} />
+      </mesh>
+      {bloom &&
+        [[0.2, 0.5, 0.25], [-0.22, 0.38, 0.28], [0.42, 0.34, 0.2]].map(([fx, fy, fz], i) => (
+          <mesh key={i} position={[fx, fy, fz]} material={clay(fc)}>
+            <sphereGeometry args={[0.06, 8, 6]} />
+          </mesh>
+        ))}
     </group>
   )
 }
 
 const FLOWER_COLORS = ['#f59ab0', '#ffd56b', '#ffffff', '#b99cf0', '#ff9c6b']
+/** 一小片花：每朵五片圓花瓣＋黃色花心＋兩片葉子 */
 export function Flowers({ x, z, n = 6, seed = 1 }: { x: number; z: number; n?: number; seed?: number }) {
   const items = useMemo(() => {
     const r = (i: number) => {
@@ -59,35 +99,60 @@ export function Flowers({ x, z, n = 6, seed = 1 }: { x: number; z: number; n?: n
       x: (r(i) - 0.5) * 1.4,
       z: (r(i + 50) - 0.5) * 1.0,
       c: FLOWER_COLORS[Math.floor(r(i + 99) * FLOWER_COLORS.length)],
+      h: 0.18 + r(i + 7) * 0.08,
+      rot: r(i + 3) * 6,
     }))
   }, [n, seed])
   return (
     <group position={[x, 0, z]}>
       {items.map((f, i) => (
-        <group key={i} position={[f.x, 0, f.z]}>
-          <mesh position-y={0.1} material={tm('#5fa85a')}>
-            <cylinderGeometry args={[0.015, 0.015, 0.2, 4]} />
+        <group key={i} position={[f.x, 0, f.z]} rotation-y={f.rot}>
+          <mesh position-y={f.h / 2} material={clay('#6fae62')}>
+            <cylinderGeometry args={[0.018, 0.022, f.h, 5]} />
           </mesh>
-          <mesh position-y={0.22} material={tm(f.c)}>
-            <sphereGeometry args={[0.07, 8, 6]} />
-          </mesh>
+          {[-1, 1].map((sx) => (
+            <mesh key={sx} position={[sx * 0.06, f.h * 0.35, 0]} rotation-z={sx * -0.9} scale={[1, 0.35, 0.6]} material={clay('#7dbd6c')}>
+              <sphereGeometry args={[0.065, 8, 6]} />
+            </mesh>
+          ))}
+          <group position-y={f.h + 0.02} rotation-x={-0.5}>
+            {[0, 1, 2, 3, 4].map((k) => (
+              <mesh key={k} position={[Math.cos((k / 5) * Math.PI * 2) * 0.06, Math.sin((k / 5) * Math.PI * 2) * 0.06, 0]} scale={[1, 1, 0.45]} material={clay(f.c)}>
+                <sphereGeometry args={[0.048, 8, 6]} />
+              </mesh>
+            ))}
+            <mesh position-z={0.018} material={clay(f.c === '#ffd56b' ? '#f29a4a' : '#ffd56b')}>
+              <sphereGeometry args={[0.035, 8, 6]} />
+            </mesh>
+          </group>
         </group>
       ))}
     </group>
   )
 }
 
+/** 粉藍色的圓頭路燈：圓底座、胖燈柱、奶油色燈罩 */
 export function LampPost({ x, z }: { x: number; z: number }) {
+  const post = '#7f9fae'
   return (
     <group position={[x, 0, z]}>
-      <mesh position-y={1.1} castShadow material={tm('#4d5a66')}>
-        <cylinderGeometry args={[0.05, 0.08, 2.2, 8]} />
+      <mesh position-y={0.1} castShadow material={clay(post)}>
+        <cylinderGeometry args={[0.2, 0.24, 0.2, 14]} />
       </mesh>
-      <mesh position-y={2.3} material={glowMats.bulb}>
-        <sphereGeometry args={[0.2, 12, 10]} />
+      <mesh position-y={1.15} castShadow material={clay(post)}>
+        <cylinderGeometry args={[0.065, 0.085, 2.0, 10]} />
       </mesh>
-      <mesh position-y={2.48} material={tm('#4d5a66')}>
-        <coneGeometry args={[0.24, 0.18, 10]} />
+      <mesh position-y={2.12} material={clay(post)}>
+        <torusGeometry args={[0.1, 0.035, 8, 16]} />
+      </mesh>
+      <mesh position-y={2.32} material={glowMats.bulb}>
+        <sphereGeometry args={[0.19, 16, 12]} />
+      </mesh>
+      <mesh position-y={2.5} castShadow material={clay('#fbf1dc')} scale={[1, 0.6, 1]}>
+        <sphereGeometry args={[0.27, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+      </mesh>
+      <mesh position-y={2.68} material={clay(post)}>
+        <sphereGeometry args={[0.06, 10, 8]} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={0.03} material={glowMats.pool}>
         <circleGeometry args={[2.2, 24]} />
@@ -96,15 +161,24 @@ export function LampPost({ x, z }: { x: number; z: number }) {
   )
 }
 
+/** 木條長椅：圓角椅面三條、椅背兩條、粉藍色彎腳 */
 export function Bench({ x, z, rot = 0 }: { x: number; z: number; rot?: number }) {
+  const wood = '#dca877'
+  const leg = '#7f9fae'
   return (
     <group position={[x, 0, z]} rotation-y={rot}>
-      <RoundedBox args={[1.4, 0.1, 0.45]} radius={0.04} position-y={0.4} castShadow material={tm('#c98d5a')} />
-      <RoundedBox args={[1.4, 0.35, 0.08]} radius={0.04} position={[0, 0.65, -0.2]} castShadow material={tm('#c98d5a')} />
-      {[-0.55, 0.55].map((bx) => (
-        <mesh key={bx} position={[bx, 0.2, 0]} material={tm('#5c5048')}>
-          <boxGeometry args={[0.08, 0.4, 0.4]} />
-        </mesh>
+      {[-0.14, 0, 0.14].map((sz) => (
+        <RoundedBox key={sz} args={[1.45, 0.08, 0.12]} radius={0.035} smoothness={3} position={[0, 0.42, sz]} castShadow material={clay(wood)} />
+      ))}
+      {[0.58, 0.76].map((by) => (
+        <RoundedBox key={by} args={[1.45, 0.12, 0.07]} radius={0.03} smoothness={3} position={[0, by, -0.23]} rotation-x={-0.12} castShadow material={clay(wood)} />
+      ))}
+      {[-0.58, 0.58].map((bx) => (
+        <group key={bx} position-x={bx}>
+          <RoundedBox args={[0.08, 0.42, 0.08]} radius={0.03} smoothness={2} position={[0, 0.2, 0.13]} material={clay(leg)} />
+          <RoundedBox args={[0.08, 0.82, 0.08]} radius={0.03} smoothness={2} position={[0, 0.41, -0.2]} material={clay(leg)} />
+          <RoundedBox args={[0.08, 0.07, 0.42]} radius={0.03} smoothness={2} position={[0, 0.5, -0.03]} material={clay(leg)} />
+        </group>
       ))}
     </group>
   )
@@ -136,22 +210,25 @@ export function Fountain({ x, z }: { x: number; z: number }) {
   )
 }
 
+/** 奶油色木柵欄：圓頭柱子＋兩條圓角橫木 */
 export function Fence({ from, to }: { from: [number, number]; to: [number, number] }) {
   const len = Math.hypot(to[0] - from[0], to[1] - from[1])
   const ang = Math.atan2(to[1] - from[1], to[0] - from[0])
   const n = Math.max(2, Math.round(len / 1.2))
   return (
     <group position={[from[0], 0, from[1]]} rotation-y={-ang}>
-      <mesh position={[len / 2, 0.45, 0]} material={tm('#f2e6d0')}>
-        <boxGeometry args={[len, 0.08, 0.06]} />
-      </mesh>
-      <mesh position={[len / 2, 0.25, 0]} material={tm('#f2e6d0')}>
-        <boxGeometry args={[len, 0.08, 0.06]} />
-      </mesh>
+      {[0.45, 0.25].map((y) => (
+        <RoundedBox key={y} args={[len, 0.09, 0.07]} radius={0.03} smoothness={2} position={[len / 2, y, 0]} material={clay('#f2e3c9')} />
+      ))}
       {Array.from({ length: n + 1 }, (_, i) => (
-        <mesh key={i} position={[(i / n) * len, 0.3, 0]} castShadow material={tm('#f7eedd')}>
-          <boxGeometry args={[0.1, 0.6, 0.1]} />
-        </mesh>
+        <group key={i} position={[(i / n) * len, 0, 0]}>
+          <mesh position-y={0.3} castShadow material={clay('#f8eedb')}>
+            <cylinderGeometry args={[0.07, 0.075, 0.6, 10]} />
+          </mesh>
+          <mesh position-y={0.6} material={clay('#f8eedb')}>
+            <sphereGeometry args={[0.075, 10, 8]} />
+          </mesh>
+        </group>
       ))}
     </group>
   )

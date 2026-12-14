@@ -22,6 +22,8 @@ import { SceneNpcs, npcWorld } from './common/Npc'
 import { Player, playerPos } from './common/Player'
 import { SceneLighting, glowMats } from './common/SceneLighting'
 import { Bench, Bush, Fence, Flowers, LampPost, Tree, tm } from './common/Props'
+import { clay } from './common/Building'
+import { RoundedBox } from '@react-three/drei'
 import { TownGround, Traffic, WhaleFountain, WORLD_SIZE, canalSegments } from './common/Town'
 import {
   AVENUES, BENCHES, BOUNDS, BRIDGES, BRIDGE_HALF, BUG_SPOTS, BUS_STOP, BUSHES, CANAL, FLOWERS, FOUNTAIN, LAMPS, MAILBOX, MERCHANT, NPC_SPOTS,
@@ -284,15 +286,24 @@ function Mailbox() {
   const unread = useGame((s) => s.mail.some((m) => !m.read))
   return (
     <group position={[MAILBOX.x, 0, MAILBOX.z]}>
-      <mesh position-y={0.45} material={tm('#8a6448')}>
-        <boxGeometry args={[0.08, 0.9, 0.08]} />
+      <mesh position-y={0.42} material={clay('#f6ead2')}>
+        <cylinderGeometry args={[0.055, 0.07, 0.84, 10]} />
       </mesh>
-      <mesh position-y={0.98} castShadow material={tm('#e86b5a')}>
-        <boxGeometry args={[0.32, 0.26, 0.42]} />
+      {/* 圓頂信箱本體 */}
+      <RoundedBox args={[0.36, 0.24, 0.46]} radius={0.06} smoothness={3} position-y={0.94} castShadow material={clay('#ee8a78')} />
+      <mesh position-y={1.06} rotation-x={Math.PI / 2} scale={[1, 1, 1]} castShadow material={clay('#ee8a78')}>
+        <cylinderGeometry args={[0.18, 0.18, 0.46, 16, 1, false, -Math.PI / 2, Math.PI]} />
       </mesh>
-      <mesh position={[0.18, 1.08, -0.05]} rotation-z={unread ? 0 : -1.2} material={tm('#f2c33a')}>
-        <boxGeometry args={[0.03, 0.22, 0.08]} />
+      <mesh position={[0, 1.0, 0.235]} rotation-x={Math.PI / 2} material={clay('#f7c9b8')}>
+        <cylinderGeometry args={[0.13, 0.13, 0.02, 16]} />
       </mesh>
+      {/* 小旗子：有新信時立起來 */}
+      <group position={[0.2, 1.0, -0.05]} rotation-z={unread ? 0 : -1.2}>
+        <mesh position-y={0.1} material={clay('#f6ead2')}>
+          <cylinderGeometry args={[0.018, 0.018, 0.22, 6]} />
+        </mesh>
+        <RoundedBox args={[0.03, 0.1, 0.14]} radius={0.012} position={[0, 0.17, -0.06]} material={clay('#f5c84f')} />
+      </group>
     </group>
   )
 }
@@ -327,27 +338,27 @@ function TutorialArrow() {
   )
 }
 
-/** 旅行商人的小貨攤 */
+/** 旅行商人的小貨攤：圓角木櫃台、條紋波浪雨棚、三箱貨 */
 function MerchantStall() {
   return (
     <group position={[MERCHANT.x, 0, MERCHANT.z]}>
-      <mesh position-y={0.45} material={tm('#9a6a44')}>
-        <boxGeometry args={[2, 0.9, 0.8]} />
-      </mesh>
-      {[-0.9, 0.9].map((x) => (
-        <mesh key={x} position={[x, 1.2, 0.3]} material={tm('#7a5236')}>
-          <cylinderGeometry args={[0.05, 0.05, 1.6, 6]} />
+      <RoundedBox args={[2, 0.85, 0.8]} radius={0.1} smoothness={3} position-y={0.43} castShadow material={clay('#d8a272')} />
+      <RoundedBox args={[2.1, 0.08, 0.9]} radius={0.04} smoothness={2} position-y={0.88} material={clay('#f3e3c6')} />
+      {[-0.92, 0.92].map((x) => (
+        <mesh key={x} position={[x, 1.35, -0.25]} material={clay('#7f9fae')}>
+          <cylinderGeometry args={[0.05, 0.05, 1.7, 8]} />
         </mesh>
       ))}
-      {[0, 1, 2, 3].map((i) => (
-        <mesh key={i} position={[-0.75 + i * 0.5, 2.0, 0.3]} rotation-x={0.35} material={tm(i % 2 ? '#fff4e0' : '#5ab0a0')}>
-          <boxGeometry args={[0.5, 0.05, 1.1]} />
-        </mesh>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <group key={i} position={[-0.88 + i * 0.44, 2.12, 0.05]} rotation-x={0.35}>
+          <RoundedBox args={[0.44, 0.06, 1.0]} radius={0.025} smoothness={2} material={clay(i % 2 ? '#fff4e0' : '#7cc4b4')} />
+          <mesh position={[0, -0.02, 0.5]} rotation-z={Math.PI / 2} material={clay(i % 2 ? '#fff4e0' : '#7cc4b4')}>
+            <cylinderGeometry args={[0.11, 0.11, 0.44, 12, 1, false, 0, Math.PI]} />
+          </mesh>
+        </group>
       ))}
-      {[['#f2c94a', -0.6], ['#d6344a', 0], ['#6fa8f0', 0.6]].map(([c, x]) => (
-        <mesh key={x as number} position={[x as number, 1.0, 0]} material={tm(c as string)}>
-          <boxGeometry args={[0.3, 0.2, 0.3]} />
-        </mesh>
+      {[['#f5c84f', -0.6], ['#ee8a78', 0], ['#8fb4dc', 0.6]].map(([c, x]) => (
+        <RoundedBox key={x as number} args={[0.34, 0.22, 0.3]} radius={0.05} smoothness={2} position={[x as number, 1.03, 0]} castShadow material={clay(c as string)} />
       ))}
     </group>
   )
