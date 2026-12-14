@@ -189,7 +189,8 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
       turnTo(sitting.yaw, dt * 10)
     } else if (act.tool && act.focus) {
       turnTo(Math.atan2(act.focus.x - pos.current.x, act.focus.z - pos.current.z), dt * 8)
-    } else if (ui.photo && act.lookAtCam) {
+    } else if ((ui.photo && act.lookAtCam) || ui.modal?.kind === 'salon') {
+      // 拍照或在沙龍換造型時轉身面向鏡頭
       turnTo(Math.atan2(camera.position.x - pos.current.x, camera.position.z - pos.current.z), dt * 8)
     }
 

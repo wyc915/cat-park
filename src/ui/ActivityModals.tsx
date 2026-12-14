@@ -353,8 +353,8 @@ export function SalonSheet() {
     close()
   }
   return (
-    <Sheet title="✂️ 剪剪沙龍" onClose={cancel}>
-      <p className="muted">改完的樣子會直接出現在鏡子前的你身上。滿意再付款：🐟{SALON_COST}</p>
+    <Sheet title="✂️ 剪剪沙龍" onClose={cancel} side>
+      <p className="muted">點選項就會直接換在你身上，看看畫面中間的自己吧！滿意再付款：🐟{SALON_COST}</p>
       <div className="field-label">體型</div>
       <div className="chips row">
         {BREEDS.map((b) => (

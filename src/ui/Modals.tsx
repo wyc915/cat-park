@@ -38,10 +38,10 @@ const QuestSheet = act('QuestSheet')
 const SalonSheet = act('SalonSheet')
 const TownhallSheet = act('TownhallSheet')
 
-export function Sheet({ title, children, onClose, wide, dock }: { title: ReactNode; children: ReactNode; onClose?: () => void; wide?: boolean; dock?: boolean }) {
+export function Sheet({ title, children, onClose, wide, dock, side }: { title: ReactNode; children: ReactNode; onClose?: () => void; wide?: boolean; dock?: boolean; side?: boolean }) {
   const close = onClose ?? (() => useUi.getState().setModal(null))
   return (
-    <div className={`backdrop ${dock ? 'dock' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && close()}>
+    <div className={`backdrop ${dock ? 'dock' : ''} ${side ? 'side' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className={`sheet ${wide ? 'wide' : ''}`}>
         <div className="sheet-head">
           <h2>{title}</h2>
