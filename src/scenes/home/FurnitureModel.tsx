@@ -171,14 +171,31 @@ export function FurnitureModel({ type }: { type: FurnitureId }) {
         </group>
       )
     case 'box':
+      // 開口的紙箱：貓可以鑽進去，只露出頭
       return (
         <group>
-          <RoundedBox args={[0.8, 0.55, 0.7]} radius={0.03} position-y={0.28} castShadow material={tm('#d2a468')} />
-          <mesh position={[0, 0.56, 0]} material={tm('#7a5a3a')}>
-            <boxGeometry args={[0.66, 0.02, 0.56]} />
+          <mesh position-y={0.03} receiveShadow material={tm('#b8884e')}>
+            <boxGeometry args={[0.8, 0.06, 0.7]} />
           </mesh>
-          <mesh position={[0, 0.6, 0.42]} rotation-x={-0.6} material={tm('#c99a5e')}>
+          {[
+            [0, 0.22, -0.335, 0.8, 0.04],
+            [0, 0.22, 0.335, 0.8, 0.04],
+            [-0.38, 0.22, 0, 0.04, 0.7],
+            [0.38, 0.22, 0, 0.04, 0.7],
+          ].map(([x, y, z, w, d], i) => (
+            <mesh key={i} position={[x, y, z]} castShadow receiveShadow material={tm('#d2a468')}>
+              <boxGeometry args={[w, 0.44, d]} />
+            </mesh>
+          ))}
+          {/* 打開的箱蓋 */}
+          <mesh position={[0, 0.48, 0.45]} rotation-x={0.9} castShadow material={tm('#c99a5e')}>
             <boxGeometry args={[0.78, 0.02, 0.3]} />
+          </mesh>
+          <mesh position={[0, 0.48, -0.45]} rotation-x={-0.9} castShadow material={tm('#c99a5e')}>
+            <boxGeometry args={[0.78, 0.02, 0.3]} />
+          </mesh>
+          <mesh position={[-0.5, 0.46, 0]} rotation-z={0.9} castShadow material={tm('#c99a5e')}>
+            <boxGeometry args={[0.02, 0.26, 0.68]} />
           </mesh>
         </group>
       )

@@ -15,7 +15,6 @@ import { FurnitureModel } from './FurnitureModel'
 import { canPlace, cellFor, centerOf, footprint, useDecorGhost } from './homeGrid'
 
 const FUN: Partial<Record<FurnitureId, [string, string]>> = {
-  box: ['鑽進紙箱', '你縮成一團擠進紙箱……剛剛好！這就是貓的幸福。'],
   yarn: ['玩毛線球', '撥一下、滾一圈、再撲上去！玩得毛都亂了。'],
   tower: ['爬上貓跳台', '從最高處俯瞰整個房間，你是這裡的國王。'],
   scratcher: ['磨爪子', '唰唰唰！爪子變得好俐落。'],
@@ -92,6 +91,17 @@ export function HomeScene() {
         })
       } else if (p.type === 'workbench') {
         list.push({ id: `f-${p.uid}`, label: '🔨 手作', pos: c, r, action: () => useUi.getState().setModal({ kind: 'craft' }) })
+      } else if (p.type === 'box') {
+        list.push({
+          id: `f-${p.uid}`, label: '鑽進紙箱', pos: c, r,
+          action: () => {
+            // 坐進箱子正中央，箱壁擋住身體、只露出頭（移動就會跳出來）
+            seat(0.06, 'sit', 0)
+            sfx('place')
+            emote('player', '♥')
+            useUi.getState().showToast('擠進紙箱……剛剛好！這就是貓的幸福。（移動就會跳出來）')
+          },
+        })
       } else if (p.type === 'logStool') {
         list.push({ id: `f-${p.uid}`, label: '坐下', pos: c, r, action: () => (seat(0.46, 'sit'), sfx('place')) })
       } else if (p.type === 'stove') {
