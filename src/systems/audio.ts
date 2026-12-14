@@ -22,6 +22,30 @@ export function setVolumes(bgm: number, sfx: number) {
   bgmGain.gain.setTargetAtTime(bgm * 0.22, ctx.currentTime, 0.2)
   sfxGain.gain.setTargetAtTime(sfx * 0.5, ctx.currentTime, 0.05)
   ambGain.gain.setTargetAtTime(sfx * 0.35, ctx.currentTime, 0.2)
+  musicGain?.gain.setTargetAtTime(bgm * 0.55, ctx.currentTime, 0.2)
+}
+
+// ---------- 背景音樂：CC0 授權的 Loop Town（Fupi，OpenGameArt） ----------
+let musicGain: GainNode | null = null
+// Safari 不一定能播 ogg，那時改用 mp3
+const MUSIC_URL = `${import.meta.env.BASE_URL}music/loop-town.${typeof Audio !== 'undefined' && new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3'}`
+function startTrack() {
+  if (!ctx || !musicGain) return
+  const el = new Audio(MUSIC_URL)
+  el.loop = true
+  el.crossOrigin = 'anonymous'
+  // 檔案讀不到（或瀏覽器不支援 ogg）時，改回合成的音樂
+  let fellBack = false
+  const fallback = () => {
+    if (fellBack) return
+    fellBack = true
+    startBgm()
+  }
+  el.addEventListener('error', fallback)
+  ctx.createMediaElementSource(el).connect(musicGain)
+  el.play().catch(fallback)
+  // 分頁切到背景時暫停，回來再播
+  document.addEventListener('visibilitychange', () => (document.hidden ? el.pause() : void el.play().catch(() => {})))
 }
 
 export function initAudio(hourGetter: () => number) {
@@ -51,8 +75,10 @@ export function initAudio(hourGetter: () => number) {
     sfxGain.connect(ctx.destination)
     ambGain = ctx.createGain()
     ambGain.connect(ctx.destination)
+    musicGain = ctx.createGain()
+    musicGain.connect(ctx.destination)
     setVolumes(vol.bgm, vol.sfx)
-    startBgm()
+    startTrack()
     startAmbient()
     window.removeEventListener('pointerdown', start)
     window.removeEventListener('keydown', start)

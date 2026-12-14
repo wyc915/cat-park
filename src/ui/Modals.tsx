@@ -554,7 +554,7 @@ function Settings() {
   }
 
   return (
-    <Sheet title="⚙️ 設定">
+    <Sheet title="⚙️ 設定" wide>
       <div className="field-label">音量</div>
       <label className="row">
         <span>🎵 音樂</span>
@@ -590,19 +590,19 @@ function Settings() {
       )}
 
       <div className="field-label">天氣與季節預覽（除錯用）</div>
-      <div className="chips row">
+      <div className="chips row nowrap">
         <button className={`chip small ${weatherO === null ? 'on' : ''}`} onClick={() => useUi.getState().setWeatherOverride(null)}>跟現實</button>
         {(Object.keys(WEATHER_LABEL) as Weather[]).map((w) => (
           <button key={w} className={`chip small ${weatherO === w ? 'on' : ''}`} onClick={() => useUi.getState().setWeatherOverride(w)}>{WEATHER_LABEL[w].icon} {WEATHER_LABEL[w].name}</button>
         ))}
       </div>
-      <div className="chips row" style={{ marginTop: 6 }}>
+      <div className="chips row nowrap" style={{ marginTop: 6 }}>
         <button className={`chip small ${seasonO === null ? 'on' : ''}`} onClick={() => useUi.getState().setSeasonOverride(null)}>跟現實</button>
         {(Object.keys(SEASON_LABEL) as Season[]).map((k) => (
           <button key={k} className={`chip small ${seasonO === k ? 'on' : ''}`} onClick={() => useUi.getState().setSeasonOverride(k)}>{SEASON_LABEL[k].icon} {SEASON_LABEL[k].name}</button>
         ))}
       </div>
-      <div className="chips row" style={{ marginTop: 6 }}>
+      <div className="chips row nowrap" style={{ marginTop: 6 }}>
         {([[null, '跟現實'], ['rainbow', '🌈 彩虹'], ['meteor', '🌠 流星'], ['off', '關閉']] as const).map(([k, label]) => (
           <button key={label} className={`chip small ${skyO === k ? 'on' : ''}`} onClick={() => useUi.getState().setSkyOverride(k)}>{label}</button>
         ))}
