@@ -34,6 +34,7 @@ export type NpcAction =
   | { kind: 'post'; label: string }
   | { kind: 'townhall'; label: string }
   | { kind: 'expand'; label: string }
+  | { kind: 'merchant'; label: string }
 
 export interface NpcDef {
   id: string
@@ -46,11 +47,21 @@ export interface NpcDef {
   schedule: ScheduleEntry[]
   actions?: NpcAction[]
   hello: string // 第一次見面
+  visitDays?: number[] // 只在星期幾出現（0=日），旅行商人用
 }
 
 const L = (breed: CatLook['breed'], pattern: CatLook['pattern'], color1: string, color2: string, eye: string): CatLook => ({ breed, pattern, color1, color2, eye })
 
 export const NPCS: Record<string, NpcDef> = {
+  miaoji: {
+    id: 'miaoji', name: '喵吉', title: '旅行商人', personality: 'cool',
+    look: L('longhair', 'tabby', '#b07a4a', '#e8d2b0', '#5ab0a0'), wear: { hat: 'hatBeret', neck: 'neckBandana' },
+    likes: ['starPiece', 'flowerRose', 'fishKoi'],
+    hello: '喲，第一次見面吧？我是旅行商人喵吉，每週三和週日會帶著稀奇貨物路過這裡。',
+    visitDays: [0, 3],
+    schedule: [{ from: 8, to: 20, scene: 'world', x: 6.5, z: 2.6, yaw: 0, note: '在廣場擺攤' }],
+    actions: [{ kind: 'merchant', label: '🧳 看看貨物' }],
+  },
   coco: {
     id: 'coco', name: '可可', title: '咖啡廳老闆', personality: 'gentle',
     look: L('fold', 'solid', '#6f7b8c', '#6f7b8c', '#e0a526'), wear: { neck: 'neckBowtie' },
@@ -280,6 +291,7 @@ export function inRange(h: number, from: number, to: number) {
 }
 
 export function activeEntry(npc: NpcDef, hour: number) {
+  if (npc.visitDays && !npc.visitDays.includes(new Date().getDay())) return null
   return npc.schedule.find((e) => inRange(hour, e.from, e.to)) ?? null
 }
 

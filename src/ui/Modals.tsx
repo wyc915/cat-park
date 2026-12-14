@@ -27,6 +27,7 @@ const CookSheet = act('CookSheet')
 const CraftSheet = act('CraftSheet')
 const CalendarSheet = act('CalendarSheet')
 const YardSheet = act('YardSheet')
+const MerchantSheet = act('MerchantSheet')
 const ExpandSheet = act('ExpandSheet')
 const Gacha = act('Gacha')
 const LibrarySheet = act('LibrarySheet')
@@ -105,6 +106,8 @@ function ModalBody() {
       return <CalendarSheet />
     case 'yard':
       return <YardSheet slot={modal.slot} />
+    case 'merchant':
+      return <MerchantSheet />
     case 'expand':
       return <ExpandSheet />
     case 'salon':
@@ -127,6 +130,8 @@ function runAction(npcId: string, a: NpcAction) {
   switch (a.kind) {
     case 'shop':
       return ui.setModal({ kind: 'shop', shopId: a.shop })
+    case 'merchant':
+      return ui.setModal({ kind: 'merchant' })
     case 'sell':
       return ui.setModal({ kind: 'sell' })
     case 'job':
@@ -187,7 +192,7 @@ function NpcDialog({ npcId, text }: { npcId: string; text: string }) {
   const scene = useUi((s) => s.scene)
   const ui = useUi.getState()
   // 店員只有在自己店裡才提供店家服務
-  const atWork = npc.schedule.some((e) => e.scene === scene && e.scene !== 'world' && e.y)
+  const atWork = npc.schedule.some((e) => e.scene === scene && e.scene !== 'world' && e.y) || !!npc.visitDays
   const actions = atWork ? npc.actions ?? [] : []
   const inv = useGame((s) => s.inventory)
   const asked = useGame((s) => s.stats)
@@ -520,6 +525,7 @@ function Settings() {
   const override = useUi((s) => s.hourOverride)
   const weatherO = useUi((s) => s.weatherOverride)
   const seasonO = useUi((s) => s.seasonOverride)
+  const skyO = useUi((s) => s.skyOverride)
   const jobs = useGame((s) => s.jobs)
   const settings = useGame((s) => s.settings)
   const [code, setCode] = useState('')
@@ -594,6 +600,11 @@ function Settings() {
         <button className={`chip small ${seasonO === null ? 'on' : ''}`} onClick={() => useUi.getState().setSeasonOverride(null)}>跟現實</button>
         {(Object.keys(SEASON_LABEL) as Season[]).map((k) => (
           <button key={k} className={`chip small ${seasonO === k ? 'on' : ''}`} onClick={() => useUi.getState().setSeasonOverride(k)}>{SEASON_LABEL[k].icon} {SEASON_LABEL[k].name}</button>
+        ))}
+      </div>
+      <div className="chips row" style={{ marginTop: 6 }}>
+        {([[null, '跟現實'], ['rainbow', '🌈 彩虹'], ['meteor', '🌠 流星'], ['off', '關閉']] as const).map(([k, label]) => (
+          <button key={label} className={`chip small ${skyO === k ? 'on' : ''}`} onClick={() => useUi.getState().setSkyOverride(k)}>{label}</button>
         ))}
       </div>
 

@@ -302,3 +302,23 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 .contest { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .contest p { margin: 0; }
 .list-row.on { border-color: var(--accent); background: #fff1ea; }
+
+/* 彩虹與流星 */
+.sky-rainbow {
+  position: fixed; left: 50%; top: -38vh; width: 120vw; height: 70vh; transform: translateX(-50%);
+  border-radius: 50%; pointer-events: none; z-index: 3; opacity: 0.38;
+  background: radial-gradient(closest-side, transparent 80%, #c58af0 81%, #6fa8f0 83%, #6fd08a 85%, #f6e05a 87%, #f6a04a 89%, #f0606a 91%, transparent 93%);
+  animation: fadeIn 3s ease;
+}
+.sky-night { position: fixed; inset: 0 0 auto 0; height: 35vh; pointer-events: none; z-index: 3; overflow: hidden; }
+.meteor {
+  position: absolute; width: 140px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255,255,255,0.95), rgba(255,255,255,0));
+  transform: rotate(-28deg); animation: meteor 1.1s ease-out forwards;
+}
+@keyframes meteor { from { opacity: 0; translate: 0 0; } 15% { opacity: 1; } to { opacity: 0; translate: -260px 140px; } }
+@keyframes fadeIn { from { opacity: 0; } }
+.wish-btn { position: fixed; left: 50%; top: 22vh; transform: translateX(-50%); z-index: 6; }
+.order-regular { font-size: 13px; color: #c27a1a; margin-top: 2px; }
+.tut-goal { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: #fff1ea; border: 2px solid #ff8a5c; font-size: 12px; color: #a0583a; display: flex; flex-direction: column; gap: 2px; max-width: 220px; pointer-events: none; }
+.tut-goal b { font-size: 14px; color: #5a3b2e; }

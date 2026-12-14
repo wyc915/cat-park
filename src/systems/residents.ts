@@ -37,7 +37,7 @@ const THANKS: Record<NpcDef['personality'], string> = {
 /** 今天有委託的居民（只會找已經認識的居民） */
 export function requesters(day = todayKey()) {
   const { stats, friendship } = useGame.getState()
-  const met = Object.keys(NPCS).filter((id) => (stats[`met:${id}`] ?? 0) > 0 || (friendship[id] ?? 0) > 0)
+  const met = Object.keys(NPCS).filter((id) => id !== 'miaoji').filter((id) => (stats[`met:${id}`] ?? 0) > 0 || (friendship[id] ?? 0) > 0)
   return dailyPick(met, Math.min(2, met.length), 'req', day)
 }
 export function requestOf(npcId: string, day = todayKey()) {
@@ -61,4 +61,4 @@ export function thanksText(npc: NpcDef, name: string) {
 
 // ---------------- 拜訪居民的家 ----------------
 export const VISIT_FRIENDSHIP = 30
-export const canVisit = (npcId: string, hour: number) => (useGame.getState().friendship[npcId] ?? 0) >= VISIT_FRIENDSHIP && hour >= 9 && hour < 20 && npcId !== 'laoye'
+export const canVisit = (npcId: string, hour: number) => (useGame.getState().friendship[npcId] ?? 0) >= VISIT_FRIENDSHIP && hour >= 9 && hour < 20 && npcId !== 'laoye' && npcId !== 'miaoji'

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useGame } from './game'
 
 /** 戶外的暫時狀態（不存檔）：被抓走或嚇跑的蟲，幾分鐘後再出現 */
 export interface PondFish {
@@ -25,6 +26,7 @@ export interface Drop {
   t: number // 掉落時間（performance.now），用來播落下動畫
   fromY: number
   gid?: string // 每日地上物品的採集 id（撿起時標記今天已撿）
+  uid?: string // 有存檔的掉落物（搖樹、敲石頭掉的）
 }
 let dropKey = 0
 let fishKey = 0
@@ -35,7 +37,34 @@ export const useWorld = create<WorldState>()((set) => ({
   pondFish: {},
   setPond: (pond, list) => set((s) => ({ pondFish: { ...s.pondFish, [pond]: list } })),
   drops: [],
-  addDrop: (d) => set((s) => ({ drops: [...s.drops, { ...d, key: ++dropKey, t: d.t ?? performance.now() }] })),
-  removeDrop: (key) => set((s) => ({ drops: s.drops.filter((d) => d.key !== key) })),
+  addDrop: (d) => {
+    const drop: Drop = { ...d, key: ++dropKey, t: d.t ?? performance.now() }
+    // 搖樹、敲石頭掉的東西會存檔，重新整理後還在地上
+    if (!d.gid && !d.uid) {
+      drop.uid = `${Date.now().toString(36)}-${dropKey}`
+      useGame.getState().setGround([...useGame.getState().ground, { uid: drop.uid, item: d.item, x: d.x, z: d.z }])
+    }
+    set((s) => ({ drops: [...s.drops, drop] }))
+  },
+  removeDrop: (key) => {
+    const d = useWorld.getState().drops.find((q) => q.key === key)
+    if (d?.uid) useGame.getState().setGround(useGame.getState().ground.filter((g) => g.uid !== d.uid))
+    set((s) => ({ drops: s.drops.filter((q) => q.key !== key) }))
+  },
   takeFish: (pond, key) => set((s) => ({ pondFish: { ...s.pondFish, [pond]: (s.pondFish[pond] ?? []).filter((f) => f.key !== key) } })),
 }))
+
+/** 讀檔後把存起來的掉落物放回地上（每次開頁面只做一次） */
+let restored = false
+export function restoreGround() {
+  if (restored) return
+  restored = true
+  const now = performance.now() - 5000
+  for (const g of useGame.getState().ground) useWorld.getState().addDrop({ item: g.item, x: g.x, z: g.z, fromY: 0.2, uid: g.uid, t: now })
+}
+
+/** 在地上放一個會存檔的東西（遊戲中途也能馬上看到） */
+export function placeGround(item: string, x: number, z: number) {
+  if (restored) useWorld.getState().addDrop({ item, x, z, fromY: 1.2 })
+  else useGame.getState().setGround([...useGame.getState().ground, { uid: `${Date.now().toString(36)}-${item}-${x}`, item, x, z }])
+}

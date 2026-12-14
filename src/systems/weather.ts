@@ -57,3 +57,14 @@ export function weatherOf(d = new Date(), hour = d.getHours()): Weather {
 
 /** 下雨或下雪（不適合蝴蝶飛、適合某些魚） */
 export const isWet = (w: Weather) => w === 'rain' || w === 'snow'
+
+export type SkyEvent = 'rainbow' | 'meteor' | null
+/** 天空特別景象：上午下雨、下午放晴就有彩虹；晴朗的夜晚偶爾有流星雨 */
+export function skyEventOf(d = new Date(), hour = d.getHours() + d.getMinutes() / 60): SkyEvent {
+  const pm = weatherOf(d, 13)
+  if (hour >= 12 && hour < 16.5 && weatherOf(d, 9) === 'rain' && (pm === 'sunny' || pm === 'cloudy')) return 'rainbow'
+  // 夜晚算到隔天清晨：凌晨看前一天晚上的天氣
+  const night = hour >= 20 ? d : hour < 4 ? new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1) : null
+  if (night && weatherOf(night, 20) === 'sunny' && hash(`meteor-${night.toDateString()}`) < 0.22) return 'meteor'
+  return null
+}

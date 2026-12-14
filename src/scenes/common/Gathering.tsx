@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { ITEMS } from '../../data/items'
 import { useGame } from '../../store/game'
 import { registerInteractables, useUi } from '../../store/ui'
-import { useWorld, type Drop } from '../../store/world'
+import { restoreGround, useWorld, type Drop } from '../../store/world'
 import { sfx } from '../../systems/audio'
 import { emote } from '../../systems/playerAction'
 import { SEASON_LOOK } from '../../systems/seasonLook'
@@ -119,6 +119,7 @@ export function gatherInteractables(trees: TreeDef[]): Interactable[] {
 
 // ---------- 畫面 ----------
 export function Gathering({ trees }: { trees: TreeDef[] }) {
+  useEffect(() => restoreGround(), [])
   return (
     <>
       <FruitTrees trees={trees} />

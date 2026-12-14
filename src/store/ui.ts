@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import type { SceneKey } from '../data/npcs'
 import type { ShopId } from '../data/shops'
 import type { Interactable } from '../scenes/common/types'
-import { seasonOf, weatherOf, type Season, type Weather } from '../systems/weather'
+import { seasonOf, skyEventOf, weatherOf, type Season, type SkyEvent, type Weather } from '../systems/weather'
 
 export type SceneId = 'creator' | SceneKey
 export type Modal =
@@ -22,6 +22,7 @@ export type Modal =
   | { kind: 'craft' }
   | { kind: 'calendar' }
   | { kind: 'yard'; slot: number }
+  | { kind: 'merchant' }
   | { kind: 'expand' }
   | { kind: 'salon' }
   | { kind: 'museum'; view?: boolean }
@@ -57,6 +58,10 @@ interface UiState {
   season: Season
   weatherOverride: Weather | null
   seasonOverride: Season | null
+  /** 除錯用：強制顯示彩虹或流星 */
+  skyOverride: SkyEvent | 'off' | null
+  sky: SkyEvent
+  setSkyOverride: (s: SkyEvent | 'off' | null) => void
   refreshWeather: () => void
   setWeatherOverride: (w: Weather | null) => void
   setSeasonOverride: (s: Season | null) => void
@@ -95,7 +100,15 @@ export const useUi = create<UiState>()((set, get) => ({
     const s = get()
     const weather = s.weatherOverride ?? weatherOf(new Date(), Math.floor(s.hour))
     const season = s.seasonOverride ?? seasonOf()
-    if (weather !== s.weather || season !== s.season) set({ weather, season })
+    const auto = s.weatherOverride ? null : skyEventOf(new Date(), s.hour)
+    const sky = s.skyOverride === 'off' ? null : s.skyOverride ?? auto
+    if (weather !== s.weather || season !== s.season || sky !== s.sky) set({ weather, season, sky })
+  },
+  skyOverride: null,
+  sky: null,
+  setSkyOverride: (skyOverride) => {
+    set({ skyOverride })
+    get().refreshWeather()
   },
   setWeatherOverride: (weatherOverride) => {
     set({ weatherOverride })

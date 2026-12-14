@@ -5,6 +5,8 @@ import type { CatLook } from '../data/cat'
 import type { FurnitureId } from '../data/furniture'
 import { ITEMS, type WearSlot } from '../data/items'
 import { todayKey } from '../systems/time'
+import { UNIFORM_LEVEL, UNIFORMS, jobLevel, payRate } from '../systems/jobLevel'
+import { useUi } from './ui'
 
 export const SAVE_VERSION = 2
 export const MAX_ENERGY = 100
@@ -61,6 +63,14 @@ export interface SaveData {
   storage: Partial<Record<FurnitureId, number>>
   /** 庭院：花圃上的花或擺在戶外的家具 */
   yard: Record<number, YardSlot>
+  /** 還沒撿的掉落物 */
+  ground: { uid: string; item: string; x: number; z: number }[]
+  /** 昨晚許願的次數：明天早上家門口會出現星星碎片 */
+  pendingStars: number
+  /** 新手引導進度（-1 = 完成或舊存檔） */
+  tutorial: number
+  tutorialSeen: boolean
+  starDay: string
   placed: Placed[]
   wallpaper: string
   floor: string
@@ -125,6 +135,9 @@ interface GameState extends SaveData {
   exportSave: () => string
   setYard: (i: number, v: YardSlot | null) => void
   useStored: (id: FurnitureId) => boolean
+  setGround: (g: SaveData['ground']) => void
+  setPendingStars: (n: number) => void
+  setTutorial: (step: number, seen: boolean) => void
   importSave: (code: string) => boolean
   resetAll: () => void
 }
@@ -138,6 +151,11 @@ function initialData(): SaveData {
     inventory: { onigiri: 1 },
     storage: {},
     yard: {},
+    ground: [],
+    pendingStars: 0,
+    tutorial: -1,
+    tutorialSeen: false,
+    starDay: '',
     placed: [
       { uid: 'start-bed', type: 'bed', x: 1, z: 1, rot: 0 },
       { uid: 'start-rug', type: 'rug', x: 3, z: 4, rot: 0 },
@@ -186,7 +204,7 @@ export const useGame = create<GameState>()(
       ...initialData(),
       hydrated: false,
 
-      createCat: (name, look) => set({ ...initialData(), profile: { name, look, createdAt: Date.now(), wear: {} } }),
+      createCat: (name, look) => set({ ...initialData(), tutorial: 0, profile: { name, look, createdAt: Date.now(), wear: {} } }),
       setLook: (look) => set((s) => (s.profile ? { profile: { ...s.profile, look } } : {})),
 
       addMoney: (n) => set((s) => ({ money: s.money + n })),
@@ -273,6 +291,9 @@ export const useGame = create<GameState>()(
           storage: { ...s.storage, [p.type]: (s.storage[p.type] ?? 0) + 1 },
         }))
       },
+      setGround: (ground) => set({ ground }),
+      setTutorial: (tutorial, tutorialSeen) => set({ tutorial, tutorialSeen }),
+      setPendingStars: (pendingStars) => set({ pendingStars, starDay: todayKey(new Date(Date.now() - 4 * 3600_000)) }),
       useStored: (id) => {
         const have = get().storage[id] ?? 0
         if (have <= 0) return false
@@ -310,7 +331,21 @@ export const useGame = create<GameState>()(
       },
       addFriendship: (npcId, n) => set((s) => ({ friendship: { ...s.friendship, [npcId]: (s.friendship[npcId] ?? 0) + n } })),
 
-      finishJob: (jobId, earned) => {
+      finishJob: (jobId, base) => {
+        // 打工等級加給、升級與制服
+        const before = get().jobs[jobId]?.shifts ?? 0
+        const lv = jobLevel(before)
+        const earned = Math.round(base * payRate(lv))
+        const lv2 = jobLevel(before + 1)
+        if (lv2 > lv) {
+          setTimeout(() => {
+            const uni = UNIFORMS[jobId]
+            if (lv2 === UNIFORM_LEVEL && uni) {
+              get().addItem(uni)
+              useUi.getState().showToast(`🎉 打工升到 Lv${lv2}！收到店裡的制服 ${ITEMS[uni].icon}${ITEMS[uni].name}`)
+            } else useUi.getState().showToast(`🎉 打工升到 Lv${lv2}！薪水提高了`)
+          }, 600)
+        }
         set((s) => {
           const r = s.jobs[jobId] ?? { shifts: 0, best: 0, earned: 0 }
           return {

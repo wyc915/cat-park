@@ -5,6 +5,10 @@ import { BUILDINGS, isOpen } from '../data/buildings'
 import { ITEMS } from '../data/items'
 import { fishSize, nowWhen, rollBug, rollFish, availableNow } from '../data/nature'
 import { useGame } from '../store/game'
+import { NPCS } from '../data/npcs'
+import { FURNITURE } from '../data/furniture'
+import { PLOTS } from '../systems/yard'
+import { TUTORIAL } from '../systems/tutorial'
 import { registerInteractables, useUi } from '../store/ui'
 import { newFishKey, useWorld, type PondFish } from '../store/world'
 import { input } from '../systems/input'
@@ -98,6 +102,19 @@ export function WorldScene() {
     if (fest?.tree) c.push({ kind: 'circle', x: XMAS.x, z: XMAS.z, r: 0.9 })
     return c
   }, [fest])
+  const yard = useGame((s) => s.yard)
+  const merchantDay = useMemo(() => NPCS.miaoji.visitDays!.includes(new Date().getDay()), [])
+  const allColliders = useMemo<Collider[]>(() => {
+    const extra: Collider[] = []
+    for (const [k, v] of Object.entries(yard)) {
+      if (v.kind !== 'furniture' || !FURNITURE[v.id].solid) continue
+      const [x, z] = PLOTS[Number(k)]
+      extra.push({ kind: 'circle', x, z, r: 0.38 })
+    }
+    if (merchantDay) extra.push({ kind: 'box', x: 6.5, z: 1.5, w: 2.2, d: 1 })
+    return extra.length ? [...colliders, ...extra] : colliders
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [yard])
 
   const triggers = useMemo<Trigger[]>(
     () =>
@@ -249,6 +266,8 @@ export function WorldScene() {
       <group userData={{ noMerge: true }}>
         <Yard />
       </group>
+      {merchantDay && <MerchantStall />}
+      <TutorialArrow />
       {fest?.fireworks && <Fireworks />}
       {fest?.moon && PONDS.map((p) => <MoonReflection key={p.id} x={p.x} z={p.z} r={p.r} />)}
       <WeatherFx />
@@ -261,7 +280,7 @@ export function WorldScene() {
         <BugSpot key={id} id={id} x={x} z={z} />
       ))}
       <SceneNpcs scene="world" />
-      <Player colliders={colliders} bounds={BOUNDS} interactables={interactables} triggers={triggers} surface={surfaceAt} />
+      <Player colliders={allColliders} bounds={BOUNDS} interactables={interactables} triggers={triggers} surface={surfaceAt} />
     </>
   )
 }
@@ -303,6 +322,53 @@ function Lantern({ x, z }: { x: number; z: number }) {
 }
 
 /** 下雪：粒子跟著玩家附近落下 */
+/** 新手引導：目標上方上下跳動的箭頭 */
+function TutorialArrow() {
+  const step = useGame((s) => s.tutorial)
+  const ref = useRef<THREE.Group>(null)
+  useFrame((st) => {
+    if (ref.current) ref.current.position.y = 2.2 + Math.sin(st.clock.elapsedTime * 3) * 0.2
+  })
+  const t = step >= 0 ? TUTORIAL[step]?.target : undefined
+  if (!t) return null
+  return (
+    <group position={[t[0], 0, t[1]]}>
+      <group ref={ref}>
+        <mesh rotation-x={Math.PI}>
+          <coneGeometry args={[0.32, 0.6, 4]} />
+          <meshBasicMaterial color="#ff8a5c" toneMapped={false} />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
+/** 旅行商人的小貨攤 */
+function MerchantStall() {
+  return (
+    <group position={[6.5, 0, 1.5]}>
+      <mesh position-y={0.45} material={tm('#9a6a44')}>
+        <boxGeometry args={[2, 0.9, 0.8]} />
+      </mesh>
+      {[-0.9, 0.9].map((x) => (
+        <mesh key={x} position={[x, 1.2, 0.3]} material={tm('#7a5236')}>
+          <cylinderGeometry args={[0.05, 0.05, 1.6, 6]} />
+        </mesh>
+      ))}
+      {[0, 1, 2, 3].map((i) => (
+        <mesh key={i} position={[-0.75 + i * 0.5, 2.0, 0.3]} rotation-x={0.35} material={tm(i % 2 ? '#fff4e0' : '#5ab0a0')}>
+          <boxGeometry args={[0.5, 0.05, 1.1]} />
+        </mesh>
+      ))}
+      {[['#f2c94a', -0.6], ['#d6344a', 0], ['#6fa8f0', 0.6]].map(([c, x]) => (
+        <mesh key={x as number} position={[x as number, 1.0, 0]} material={tm(c as string)}>
+          <boxGeometry args={[0.3, 0.2, 0.3]} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
 /** 晚上的煙火（在畫面上方的天空炸開） */
 const FW_N = 70
 function Fireworks() {

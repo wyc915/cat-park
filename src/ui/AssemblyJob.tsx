@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AssemblyJobDef, JobRecipe } from '../data/jobs'
+import { jobLevel, nextLevelAt, payRate, pickRegular } from '../systems/jobLevel'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { sfx } from '../systems/audio'
@@ -8,7 +9,22 @@ interface Order {
   recipe: JobRecipe
   who: string
   left: number
+  regular?: string // 熟客說的話（小費加倍）
 }
+
+/** 下班後顯示等級加給與升級資訊 */
+export function JobLevelNote({ jobId }: { jobId: string }) {
+  const shifts = useGame((s) => s.jobs[jobId]?.shifts ?? 0)
+  const lv = jobLevel(shifts)
+  const next = nextLevelAt(shifts)
+  return (
+    <p className="muted">
+      {JOB_TITLE_LV[lv - 1]} Lv{lv}{lv > 1 && `・薪水 +${Math.round((payRate(lv) - 1) * 100)}%`}
+      {next !== undefined ? `・再上 ${next - shifts} 次班升級` : '・已經是最高等級'}
+    </p>
+  )
+}
+const JOB_TITLE_LV = ['見習生', '新手店員', '熟練店員', '店裡的王牌', '傳說店員']
 
 /** 通用的組裝型打工：咖啡師、廚師、調酒師都用這個 */
 export function AssemblyJob({ job }: { job: AssemblyJobDef }) {
@@ -30,7 +46,8 @@ export function AssemblyJob({ job }: { job: AssemblyJobDef }) {
 
   const newOrder = () => {
     const recipe = pool[Math.floor(Math.random() * pool.length)]
-    setOrder({ recipe, who: job.customers[Math.floor(Math.random() * job.customers.length)], left: job.patience })
+    const reg = pickRegular(job.id, jobLevel(shifts))
+    setOrder({ recipe, who: reg?.name ?? job.customers[Math.floor(Math.random() * job.customers.length)], left: job.patience, regular: reg?.line })
     setCup([])
     sfx('ding')
   }
@@ -78,7 +95,7 @@ export function AssemblyJob({ job }: { job: AssemblyJobDef }) {
     if (!order) return
     const ok = cup.length === order.recipe.steps.length && cup.every((c, i) => c === order.recipe.steps[i])
     if (ok) {
-      const tip = Math.round((Math.max(0, order.left) / job.patience) * job.maxTip)
+      const tip = Math.round((Math.max(0, order.left) / job.patience) * job.maxTip) * (order.regular ? 2 : 1)
       earnedRef.current += job.basePay + tip
       servedRef.current += 1
       setEarned(earnedRef.current)
@@ -129,6 +146,7 @@ export function AssemblyJob({ job }: { job: AssemblyJobDef }) {
             <div className="order">
               <div>
                 <div className="order-who">{order.who}</div>
+                {order.regular && <div className="order-regular">「{order.regular}」小費加倍！</div>}
                 <div className="order-drink">「一份<b>{order.recipe.name}</b>，謝謝！」</div>
               </div>
               <div className="patience"><i style={{ width: `${Math.max(0, order.left / job.patience) * 100}%` }} /></div>
@@ -176,6 +194,7 @@ export function AssemblyJob({ job }: { job: AssemblyJobDef }) {
         {phase === 'result' && (
           <div className="sheet-body center">
             <div className="result-big">🐟 {earned}</div>
+            <JobLevelNote jobId={job.id} />
             <p>完成 {served} 份・失誤 {missed} 次</p>
             <p className="prose">「{served >= 6 ? job.praise[0] : served >= 3 ? job.praise[1] : job.praise[2]}」</p>
             <button className="btn primary big" onClick={() => useUi.getState().setModal(null)}>下班</button>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { JobLevelNote } from './AssemblyJob'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { sfx } from '../systems/audio'
@@ -160,6 +161,7 @@ export function CashierGame() {
         {phase === 'result' && (
           <div className="sheet-body center">
             <div className="result-big">🐟 {earned}</div>
+            <JobLevelNote jobId="cashier" />
             <p>服務 {served} 位客人・找錯 {missed} 次</p>
             <p className="prose">阿肥：「{served >= 5 ? '……哇，你比我勤勞一百倍。' : served >= 2 ? '……辛苦了。罐罐分你一個。' : '……沒關係，我第一天也睡著了。'}」</p>
             <button className="btn primary big" onClick={() => useUi.getState().setModal(null)}>下班</button>

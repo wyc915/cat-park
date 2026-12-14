@@ -13,6 +13,7 @@ export const FLOWER_OF: Record<string, { item: string; color: string }> = {
   seedCosmos: { item: 'flowerCosmos', color: '#f29ac4' },
   seedRose: { item: 'flowerRose', color: '#d6344a' },
   seedPansy: { item: 'flowerPansy', color: '#9a7ae0' },
+  seedGold: { item: 'flowerGold', color: '#f2c94a' },
 }
 export const BLOOM = 3
 export const STAGE_NAME = ['剛種下', '發芽了', '長出花苞', '開花了！']

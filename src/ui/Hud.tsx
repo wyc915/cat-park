@@ -1,3 +1,4 @@
+import { TUTORIAL } from '../systems/tutorial'
 import { useEffect, useState } from 'react'
 import { MAX_ENERGY, useGame } from '../store/game'
 import { triggerInteract, useUi, type SceneId } from '../store/ui'
@@ -58,6 +59,7 @@ export function Hud() {
               {Math.floor(energy)}
             </span>
           </div>
+          <TutorialGoal />
         </div>
         <div className="hud-right">
           <div className="card place">{sceneName(scene)}</div>
@@ -103,4 +105,15 @@ export function Toast() {
 export function Fade() {
   const fading = useUi((s) => s.fading)
   return <div className={`fade ${fading ? 'on' : ''}`} />
+}
+
+function TutorialGoal() {
+  const step = useGame((s) => s.tutorial)
+  if (step < 0 || step >= TUTORIAL.length) return null
+  return (
+    <div className="tut-goal">
+      🧭 新手引導 {step + 1}/{TUTORIAL.length}
+      <b>{TUTORIAL[step].goal}</b>
+    </div>
+  )
 }

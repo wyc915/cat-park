@@ -55,6 +55,30 @@ export function buildAccessory(id: string): { obj: THREE.Object3D; dispose: () =
       add(new THREE.TorusGeometry(0.2, 0.045, 8, 24), '#ffffff', [0, 0.0, 0], [Math.PI / 2, 0, 0])
       add(new THREE.SphereGeometry(0.055, 10, 8), '#ffffff', [0, 0.3, -0.17])
       break
+    case 'hatBarista':
+      add(new THREE.SphereGeometry(0.2, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#7a4c36', [0, -0.02, 0], [0, 0, 0], [1, 0.55, 1])
+      add(new THREE.CylinderGeometry(0.15, 0.15, 0.015, 20, 1, false, -Math.PI / 2, Math.PI), '#5a3426', [0, -0.02, 0.08])
+      add(new THREE.SphereGeometry(0.025, 8, 6), '#f6e3c8', [0, 0.1, 0])
+      break
+    case 'hatChef':
+      add(new THREE.CylinderGeometry(0.15, 0.16, 0.18, 18), '#ffffff', [0, 0.06, 0])
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2
+        add(new THREE.SphereGeometry(0.09, 10, 8), '#ffffff', [Math.sin(a) * 0.08, 0.18, Math.cos(a) * 0.08])
+      }
+      add(new THREE.SphereGeometry(0.1, 10, 8), '#ffffff', [0, 0.21, 0])
+      break
+    case 'neckApron':
+      add(new THREE.TorusGeometry(0.17, 0.02, 8, 28), '#3f9a6a', [0, 0, -0.08], [Math.PI / 2 - 0.25, 0, 0])
+      add(new THREE.BoxGeometry(0.2, 0.22, 0.03), '#3f9a6a', [0, -0.12, 0.08], [0.25, 0, 0])
+      add(new THREE.BoxGeometry(0.08, 0.05, 0.035), '#ffffff', [0, -0.1, 0.09], [0.25, 0, 0])
+      break
+    case 'neckBartender':
+      add(new THREE.TorusGeometry(0.17, 0.025, 8, 28), '#ffffff', [0, 0, -0.08], [Math.PI / 2 - 0.25, 0, 0])
+      add(new THREE.ConeGeometry(0.06, 0.1, 8), '#b8323a', [-0.055, -0.02, 0.07], [0, 0, -Math.PI / 2])
+      add(new THREE.ConeGeometry(0.06, 0.1, 8), '#b8323a', [0.055, -0.02, 0.07], [0, 0, Math.PI / 2])
+      add(new THREE.SphereGeometry(0.03, 8, 6), '#8a2028', [0, -0.02, 0.075])
+      break
     case 'neckBell':
       add(new THREE.TorusGeometry(0.17, 0.022, 8, 28), '#d6383f', [0, 0, -0.08], [Math.PI / 2 - 0.25, 0, 0])
       add(new THREE.SphereGeometry(0.045, 12, 10), '#f2c33a', [0, -0.05, 0.08])

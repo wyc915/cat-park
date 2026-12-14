@@ -11,6 +11,7 @@ import { useWorld } from '../store/world'
 import { sfx } from '../systems/audio'
 import { act, emote, setPhase as setAct, setTool, splashAt } from '../systems/playerAction'
 import { calendar, festivalOf } from '../systems/festival'
+import { dailyPick } from '../systems/daily'
 import { BLOOM, FLOWER_OF, STAGE_NAME, outdoorOk, pick, plant, stageOf, water } from '../systems/yard'
 import { todayKey } from '../systems/time'
 import { shiftForExpand } from '../scenes/home/homeGrid'
@@ -830,6 +831,58 @@ export function YardSheet({ slot }: { slot: number }) {
       ) : (
         <p className="muted">收納裡沒有適合放在戶外的家具。</p>
       )}
+    </Sheet>
+  )
+}
+
+// ======================= 旅行商人 =======================
+type Ware = { kind: 'furniture'; id: FurnitureId; price: number } | { kind: 'item'; id: string; price: number }
+const WARES: Ware[] = [
+  { kind: 'furniture', id: 'luckycat', price: 1200 },
+  { kind: 'furniture', id: 'fishpillow', price: 600 },
+  { kind: 'furniture', id: 'catlamp', price: 900 },
+  { kind: 'furniture', id: 'sakuraLamp', price: 800 },
+  { kind: 'furniture', id: 'stoneLantern', price: 700 },
+  { kind: 'furniture', id: 'ironLamp', price: 900 },
+  { kind: 'furniture', id: 'cloverFrame', price: 750 },
+  { kind: 'item', id: 'seedGold', price: 480 },
+  { kind: 'item', id: 'iron', price: 160 },
+]
+export function MerchantSheet() {
+  const money = useGame((s) => s.money)
+  const bought = useGame((s) => (s.gather.day === todayKey() ? s.gather.used : []))
+  const today = dailyPick(WARES.slice(0, 7), 3, 'merchant').concat(WARES.slice(7))
+  const buy = (w: Ware, i: number) => {
+    const g = useGame.getState()
+    if (g.gathered(`merchant-${i}`)) return
+    if (!g.spend(w.price)) return toast('魚乾幣不夠……')
+    g.gatherOnce(`merchant-${i}`)
+    if (w.kind === 'furniture') g.addFurniture(w.id)
+    else g.addItem(w.id)
+    g.bump('merchantBought')
+    sfx('buy')
+    toast(w.kind === 'furniture' ? `${FURNITURE[w.id].name} 已送到收納！` : `買了 ${ITEMS[w.id].icon}${ITEMS[w.id].name}`)
+  }
+  return (
+    <Sheet title="🧳 喵吉的旅行貨攤">
+      <p className="muted">持有 🐟 {money.toLocaleString()}・每件貨今天只有一個，下次來會換別的。</p>
+      <div className="list">
+        {today.map((w, i) => {
+          const sold = bought.includes(`merchant-${i}`)
+          const name = w.kind === 'furniture' ? FURNITURE[w.id].name : ITEMS[w.id].name
+          const icon = w.kind === 'furniture' ? FURNITURE[w.id].icon : ITEMS[w.id].icon
+          return (
+            <div key={w.id} className={`list-row ${sold ? 'faded' : ''}`}>
+              <span className="item-icon">{icon}</span>
+              <div className="grow">
+                <b>{name}</b>
+                <small>{w.kind === 'furniture' ? '稀有家具' : ITEMS[w.id].desc}</small>
+              </div>
+              {sold ? <span className="tag">賣完了</span> : <button className="btn primary small" disabled={money < w.price} onClick={() => buy(w, i)}>🐟 {w.price}</button>}
+            </div>
+          )
+        })}
+      </div>
     </Sheet>
   )
 }
