@@ -105,9 +105,9 @@ export function CatModel({ look, wear, motion, scale = 1 }: Props) {
     rig.body.rotation.x = -0.38 * sit
     rig.tail.rotation.z = Math.sin(t * (sleep > 0.5 ? 0.6 : 2.2)) * 0.35 * (1 - m.speed * 0.5) * (1 - sleep * 0.7)
     rig.tail.rotation.x = -0.1 + Math.sin(t * 1.3) * 0.08 + 0.9 * sleep
-    // 麻糬貓沒有脖子：五官只做很小的點頭、歪頭，不會滑出臉
-    rig.head.rotation.z = Math.sin(t * 0.7) * 0.025 * (1 - m.speed)
-    rig.head.rotation.x = Math.sin(t * 0.9) * 0.015 + 0.06 * sit + 0.08 * sleep + (m.talk ? Math.sin(t * 13) * 0.035 : 0)
+    // 頭是獨立的一顆：輕輕點頭、歪頭；坐下時把頭擺正（抵銷身體往後仰）
+    rig.head.rotation.z = Math.sin(t * 0.7) * 0.05 * (1 - m.speed)
+    rig.head.rotation.x = Math.sin(t * 0.9) * 0.03 + 0.3 * sit + 0.12 * sleep + (m.talk ? Math.sin(t * 13) * 0.06 : 0)
     // 跑步時身體前傾
     rig.body.rotation.x += -Math.max(0, m.speed - 1) * 0.12
 

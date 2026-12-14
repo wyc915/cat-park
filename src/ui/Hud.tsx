@@ -39,7 +39,9 @@ export function Hud() {
   const weather = useUi((s) => s.weather)
   const season = useUi((s) => s.season)
   const photo = useUi((s) => s.photo)
+  const orbit = useUi((s) => s.orbit)
   if (photo) return <PhotoMode />
+  if (orbit) return <OrbitBar />
 
   return (
     <div className="hud">
@@ -68,6 +70,7 @@ export function Hud() {
               <>
                 <button className="btn round" onClick={() => useUi.getState().setModal({ kind: 'catalog' })} title="家具型錄">📖</button>
                 <button className={`btn round ${decor ? 'on' : ''}`} onClick={() => useUi.getState().setDecor(!decor)} title="佈置模式">🛠️</button>
+                <button className="btn round" onClick={() => useUi.getState().setOrbit(true)} title="環繞視角">🔄</button>
               </>
             )}
             <button className="btn round badge-wrap" onClick={() => useUi.getState().setModal({ kind: 'quests' })} title="生活指南">📋{questBadge && <i className="badge" />}</button>
@@ -114,6 +117,25 @@ function TutorialGoal() {
     <div className="tut-goal">
       🧭 新手引導 {step + 1}/{TUTORIAL.length}
       <b>{TUTORIAL[step].goal}</b>
+    </div>
+  )
+}
+
+/** 環繞視角時只留一條提示和返回鈕（Esc 也可以返回） */
+function OrbitBar() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') useUi.getState().setOrbit(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  return (
+    <div className="hud">
+      <div className="orbit-bar">
+        <span>拖曳旋轉・滾輪縮放</span>
+        <button className="btn" onClick={() => useUi.getState().setOrbit(false)}>返回</button>
+      </div>
     </div>
   )
 }

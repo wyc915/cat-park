@@ -343,3 +343,22 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
   .backdrop.side { place-items: end center; padding: 0 8px calc(10px + var(--safe-b)); }
   .backdrop.side .sheet { width: 100%; max-height: 44%; }
 }
+
+/* 家裡的環繞視角 */
+.orbit-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 18px;
+  border-radius: 999px;
+  background: rgba(255, 250, 240, 0.92);
+  box-shadow: 0 4px 14px rgba(120, 90, 60, 0.18);
+  color: #6b5444;
+  font-size: 14px;
+  pointer-events: auto;
+  white-space: nowrap;
+}

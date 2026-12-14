@@ -146,10 +146,11 @@ export function WorldScene() {
         }, 1100)
       } },
       { id: 'mailbox', label: '看信箱', pos: { x: MAILBOX.x, z: MAILBOX.z + 0.3 }, r: 1.0, action: () => ui().setModal({ kind: 'mailbox' }) },
-      ...PONDS.map((p) => ({ id: p.id, label: '🎣 釣魚', pos: fishSpot(p), r: 2.2, action: () => {
+      // 運河南北兩岸都可以釣（同一段河共用魚）
+      ...PONDS.flatMap((p) => ([-1, 1] as const).map((side) => ({ id: side < 0 ? p.id : `${p.id}-s`, label: '🎣 釣魚', pos: fishSpot(p, side), r: 2.2, action: () => {
           act.focus = { x: p.x, z: p.z, r: p.r }
           ui().setModal({ kind: 'catch', mode: 'fish', spot: p.id })
-        } }) as Interactable),
+        } }) as Interactable)),
       ...BENCHES.map(([x, z, r], i) => ({
         id: `bench-${i}`,
         label: '坐下來曬太陽',

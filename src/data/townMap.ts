@@ -66,7 +66,8 @@ export const PONDS: { id: string; x: number; z: number; r: number; sx: number }[
   { id: 'pond3', x: 0, z: 17, r: 1.2, sx: 3.6 },
 ]
 /** 站在北岸、面向運河釣魚的位置 */
-export const fishSpot = (p: (typeof PONDS)[number]) => ({ x: p.x, z: CANAL.z - CANAL.half - 0.9 })
+/** 釣魚點：運河北岸（side 1 = 南岸） */
+export const fishSpot = (p: (typeof PONDS)[number], side: -1 | 1 = -1) => ({ x: p.x, z: CANAL.z + side * (CANAL.half + 0.9) })
 
 export const FOUNTAIN = { x: 0, z: 0, r: 1.6 }
 export const MAILBOX = { x: -21.9, z: 6.9 }

@@ -3,7 +3,7 @@ import { mergeRigid } from './mergeRigid'
 import { BREEDS, CREAM_FUR, type CatLook } from '../data/cat'
 import { clayMat } from '../scenes/common/materials'
 
-type Part = 'body' | 'ear' | 'leg' | 'tail' | 'fluff'
+type Part = 'body' | 'head' | 'ear' | 'leg' | 'tail' | 'fluff'
 
 export interface CatRig {
   root: THREE.Group
@@ -38,7 +38,7 @@ function noise3(x: number, y: number, z: number) {
 const ss = THREE.MathUtils.smoothstep
 const cream = new THREE.Color(CREAM_FUR)
 
-/** 麻糬身形：一顆前高後低的豆子（頭和身體是同一團） */
+/** 麻糬形狀：豆子形的身體，或圓圓的大頭 */
 class Blob {
   constructor(
     public cx: number,
@@ -48,6 +48,7 @@ class Blob {
     public rz: number,
     public ryBack: number,
     public ryFront: number,
+    public flatBottom = true,
   ) {}
   ry(z: number) {
     return THREE.MathUtils.lerp(this.ryBack, this.ryFront, ss(z, this.cz - 0.15, this.cz + 0.3))
@@ -71,7 +72,7 @@ class Blob {
       const ux = p.getX(i), uy = p.getY(i), uz = p.getZ(i)
       const z = this.cz + uz * this.rz
       // 底部稍微壓平，坐得穩
-      const y = this.cy + (uy < 0 ? uy * (0.72 + 0.28 * (1 + uy)) : uy) * this.ry(z)
+      const y = this.cy + (uy < 0 && this.flatBottom ? uy * (0.72 + 0.28 * (1 + uy)) : uy) * this.ry(z)
       p.setXYZ(i, this.cx + ux * this.rx, y, z)
     }
     g.computeVertexNormals()
@@ -81,7 +82,8 @@ class Blob {
 
 interface Dims {
   legH: number
-  blob: Blob
+  blob: Blob // 身體
+  head: Blob // 頭
   faceY: number // 眼睛高度
   tailBase: THREE.Vector3
 }
@@ -91,11 +93,14 @@ function furColor(p: THREE.Vector3, part: Part, look: CatLook, d: Dims, out: THR
   const c1 = new THREE.Color(look.color1)
   const c2 = new THREE.Color(look.color2)
   const b = d.blob
-  const frontZ = b.cz + b.rz
-  // 奶油色分界線：後段較低，往臉部抬高到眼睛下緣
-  const creamLine = THREE.MathUtils.lerp(b.cy - 0.1, d.faceY - 0.05, ss(p.z, b.cz - 0.05, frontZ - 0.08))
+  const h = d.head
+  const onHead = part === 'head'
+  // 奶油色分界線：身體是肚子到胸口，頭是嘴邊（眼睛下緣以下）
+  const creamLine = onHead
+    ? THREE.MathUtils.lerp(h.cy - h.ryFront * 0.75, d.faceY - 0.045, ss(p.z, h.cz + h.rz * 0.2, h.cz + h.rz * 0.75))
+    : THREE.MathUtils.lerp(b.cy - 0.1, b.cy + 0.12, ss(p.z, b.cz, b.cz + b.rz - 0.04))
   const lower = p.y < creamLine
-  const face = part === 'body' && p.z > frontZ - 0.16 && Math.abs(p.x) < 0.3 && p.y > b.cy - 0.12
+  const face = onHead && p.z > h.cz + h.rz * 0.45 && Math.abs(p.x) < h.rx * 0.85
   const paw = part === 'leg'
   const distTail = p.distanceTo(d.tailBase)
 
@@ -113,7 +118,8 @@ function furColor(p: THREE.Vector3, part: Part, look: CatLook, d: Dims, out: THR
       if (part === 'ear') return out.copy(c1)
       if (part === 'tail') return out.copy(Math.sin(distTail * 48) > 0.2 ? c2 : c1)
       if (face && p.y < d.faceY + 0.08) return out.copy(c1)
-      // 粗條紋：從背脊往兩側流下的弧形帶
+      // 粗條紋：從背脊往兩側流下的弧形帶（頭頂是額頭的細紋）
+      if (onHead) return out.copy(Math.cos(p.x * 34) > 0.45 && p.y > d.faceY + 0.1 ? c2 : c1)
       const band = Math.sin((p.z - b.cz) * 19 + Math.abs(p.x) * 2.5 + (p.y - b.cy) * 3.5)
       return out.copy(band > 0.55 && p.y > creamLine + 0.03 ? c2 : c1)
     }
@@ -192,7 +198,7 @@ function tuftGeom(r: number, len: number) {
   return g
 }
 
-/** 建立一隻麻糬造型的 Q 版貓：圓胖身體、小三角耳、豆豆眼、W 嘴、短腿短尾 */
+/** 建立一隻麻糬造型的 Q 版貓：大圓頭＋豆子身體、小三角耳、豆豆眼、W 嘴、短腿短尾 */
 export function buildCat(look: CatLook): CatRig {
   const breed = BREEDS.find((b) => b.id === look.breed) ?? BREEDS[0]
   const geoms: THREE.BufferGeometry[] = []
@@ -205,10 +211,13 @@ export function buildCat(look: CatLook): CatRig {
   const bs = breed.bodyScale
   const hs = breed.headScale
   const legH = 0.05 * breed.legLen
-  const cy = legH + 0.25
-  const blob = new Blob(0, cy, -0.04, 0.41 * bs * hs, 0.47 * bs, 0.29 * bs, 0.335 * bs * hs)
-  const faceY = cy + 0.04
-  const d: Dims = { legH, blob, faceY, tailBase: new THREE.Vector3(0, cy + 0.08, blob.cz - blob.rz + 0.04) }
+  const cy = legH + 0.21
+  // 身體：小一點的豆子；頭：比身體寬的大圓頭，坐在身體前上方，兩者之間有下巴的凹線
+  const blob = new Blob(0, cy, -0.08, 0.3 * bs, 0.39 * bs, 0.19 * bs, 0.21 * bs)
+  const hcy = cy + 0.3
+  const head = new Blob(0, hcy, 0.12, 0.33 * hs, 0.28 * hs, 0.265 * hs, 0.265 * hs, false)
+  const faceY = hcy - 0.015
+  const d: Dims = { legH, blob, head, faceY, tailBase: new THREE.Vector3(0, cy + 0.06, blob.cz - blob.rz + 0.04) }
 
   const col = new THREE.Color()
   /** geom 先在「貓空間」擺好 → 上色 → 平移到 pivot */
@@ -243,20 +252,21 @@ export function buildCat(look: CatLook): CatRig {
     return mesh
   }
 
-  // ---- 身體＋頭：同一團麻糬 ----
+  // ---- 身體 ----
   const bodyPivot = new THREE.Vector3(0, cy, 0)
   const body = part(blob.geometry(), 'body', bodyPivot, root)
 
-  // 「頭」只放五官與耳朵，可以小幅點頭、歪頭
-  const neck = new THREE.Vector3(0, cy, 0.1)
+  // ---- 頭：獨立的一顆，以脖子為軸點頭、歪頭 ----
+  const neck = new THREE.Vector3(0, cy + 0.14, 0.08)
   const headHolder = new THREE.Group()
   headHolder.position.copy(neck).sub(bodyPivot)
   body.add(headHolder)
+  part(head.geometry(), 'head', neck, headHolder, neck)
 
   // 耳朵：小三角，內側粉紅
   const earX = 0.2 * hs
   for (const sx of [-1, 1]) {
-    const top = blob.front(sx * earX, cy + blob.ryFront * 0.74, -0.05)
+    const top = head.front(sx * earX, hcy + head.ryFront * 0.8, -0.07)
     let eg: THREE.BufferGeometry
     if (breed.ear === 'fold') {
       eg = new THREE.ConeGeometry(0.085, 0.085, 3)
@@ -266,28 +276,28 @@ export function buildCat(look: CatLook): CatRig {
       eg.rotateZ(sx * -0.4)
       eg.translate(top.x, top.y + 0.02, top.z + 0.01)
     } else {
-      eg = new THREE.ConeGeometry(0.115, 0.16, 3)
+      eg = new THREE.ConeGeometry(0.14, 0.19, 3)
       eg.rotateY(Math.PI) // 三角錐尖面朝前
       eg.scale(1, 1, 0.85)
       eg.rotateZ(sx * -0.28)
       eg.rotateX(-0.25)
-      eg.translate(top.x, top.y + 0.06, top.z - 0.04)
+      eg.translate(top.x, top.y + 0.07, top.z - 0.03)
     }
     part(eg, 'ear', neck, headHolder, neck)
     if (breed.ear !== 'fold') {
-      const ig = new THREE.ConeGeometry(0.075, 0.11, 3)
+      const ig = new THREE.ConeGeometry(0.09, 0.13, 3)
       ig.rotateY(Math.PI)
       ig.scale(1, 1, 0.3)
       ig.rotateZ(sx * -0.28)
       ig.rotateX(-0.25)
-      solid(ig, '#efb1a4', new THREE.Vector3(top.x - sx * 0.006, top.y + 0.045, top.z + 0.0), headHolder, neck)
+      solid(ig, '#efb1a4', new THREE.Vector3(top.x - sx * 0.006, top.y + 0.055, top.z + 0.012), headHolder, neck)
     }
   }
 
   // 豆豆眼（每隻眼睛一個 group，方便眨眼）
   const eyes: THREE.Object3D[] = []
   for (const sx of [-1, 1]) {
-    const center = blob.front(sx * 0.15 * hs, faceY, -0.012)
+    const center = head.front(sx * 0.13 * hs, faceY, -0.012)
     const eg = new THREE.Group()
     eg.position.copy(center).sub(neck)
     eg.rotation.y = sx * 0.3 // 順著臉的弧度朝外
@@ -304,7 +314,7 @@ export function buildCat(look: CatLook): CatRig {
   for (const sx of [-1, 1]) {
     const arc = new THREE.TorusGeometry(0.02, 0.0062, 6, 14, Math.PI)
     arc.rotateZ(Math.PI) // 開口朝上 = U
-    const at = blob.front(sx * 0.02, faceY - 0.07, -0.003)
+    const at = head.front(sx * 0.02, faceY - 0.065, -0.003)
     arc.translate(at.x, at.y, at.z)
     geoms.push(arc)
     const m = new THREE.Mesh(arc, mouthMat)
@@ -318,15 +328,15 @@ export function buildCat(look: CatLook): CatRig {
       for (let i = 0; i < 3; i++) {
         const g = tuftGeom(0.07, 0.15)
         g.rotateZ(sx * -(1.75 + i * 0.35)) // 尖端朝外、往下
-        const at = blob.front(sx * (0.32 - i * 0.03) * hs, faceY - 0.02 - i * 0.065, -0.06)
+        const at = head.front(sx * (0.29 - i * 0.035) * hs, faceY - 0.03 - i * 0.06, -0.06)
         g.translate(at.x, at.y, at.z)
-        part(g, i === 0 ? 'body' : 'fluff', neck, headHolder, neck)
+        part(g, i === 0 ? 'head' : 'fluff', neck, headHolder, neck)
       }
     }
     // 胸毛：胸前一圈尖端朝下的圓潤毛束
     for (let i = 0; i < 9; i++) {
-      const x = (i / 8 - 0.5) * 0.5 * bs
-      const at = blob.front(x, cy - 0.1 + x * x * 0.8, -0.035)
+      const x = (i / 8 - 0.5) * 0.42 * bs
+      const at = blob.front(x, cy + 0.02 + x * x * 0.8, -0.035)
       const g = tuftGeom(0.062, 0.085)
       g.rotateZ(Math.PI + x * 1.6) // 尖端朝下，兩側往外撇
       g.translate(at.x, at.y, at.z)
@@ -336,18 +346,18 @@ export function buildCat(look: CatLook): CatRig {
 
   // 配件掛點
   const hatAnchor = new THREE.Group()
-  hatAnchor.position.copy(blob.front(0, cy + blob.ryFront * 0.92, 0)).setZ(0.06).sub(neck)
+  hatAnchor.position.set(0, hcy + head.ryFront * 0.92, head.cz - 0.02).sub(neck)
   hatAnchor.scale.setScalar(hs)
   headHolder.add(hatAnchor)
   const faceAnchor = new THREE.Group()
-  faceAnchor.position.copy(blob.front(0, faceY, 0.01)).sub(neck)
+  faceAnchor.position.copy(head.front(0, faceY, 0.01)).sub(neck)
   faceAnchor.scale.setScalar(hs)
   headHolder.add(faceAnchor)
 
   // ---- 腿：四顆短短的圓腳 ----
   const legs: THREE.Object3D[] = []
   const legR = 0.085
-  for (const [lx, lz] of [[-0.2, 0.2], [0.2, 0.2], [-0.21, -0.3], [0.21, -0.3]] as const) {
+  for (const [lx, lz] of [[-0.17, 0.16], [0.17, 0.16], [-0.18, -0.3], [0.18, -0.3]] as const) {
     const hip = new THREE.Vector3(lx, legH + 0.12, lz)
     const lg = new THREE.CapsuleGeometry(legR, legH + 0.08, 6, 12)
     lg.translate(lx, legR + (legH + 0.08) / 2, lz)
@@ -382,8 +392,8 @@ export function buildCat(look: CatLook): CatRig {
   }
 
   const neckAnchor = new THREE.Group()
-  neckAnchor.position.copy(blob.front(0, cy - 0.06, 0)).sub(bodyPivot)
-  neckAnchor.scale.setScalar(bs * 1.15)
+  neckAnchor.position.copy(blob.front(0, cy + 0.06, 0)).sub(bodyPivot)
+  neckAnchor.scale.setScalar(bs)
   body.add(neckAnchor)
 
   // 合併會一起動的零件：五官與耳朵、每隻眼睛、尾巴

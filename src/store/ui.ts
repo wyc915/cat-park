@@ -54,6 +54,7 @@ interface UiState {
   decorPick: { mode: 'new'; type: string } | { mode: 'move'; uid: string } | null
   decorSelected: string | null
   photo: boolean
+  orbit: boolean // 家裡的環繞視角
   weather: Weather
   season: Season
   weatherOverride: Weather | null
@@ -66,6 +67,7 @@ interface UiState {
   setWeatherOverride: (w: Weather | null) => void
   setSeasonOverride: (s: Season | null) => void
   setPhoto: (on: boolean) => void
+  setOrbit: (on: boolean) => void
   goTo: (scene: SceneId, spawn: [number, number, number]) => void
   setModal: (m: Modal) => void
   setNearby: (n: Nearby | null) => void
@@ -92,6 +94,7 @@ export const useUi = create<UiState>()((set, get) => ({
   decorPick: null,
   decorSelected: null,
   photo: false,
+  orbit: false,
   weather: weatherOf(),
   season: seasonOf(),
   weatherOverride: null,
@@ -119,11 +122,12 @@ export const useUi = create<UiState>()((set, get) => ({
     get().refreshWeather()
   },
   setPhoto: (photo) => set({ photo, modal: null }),
+  setOrbit: (orbit) => set({ orbit, modal: null, decor: false }),
   goTo: (scene, spawn) => {
     if (get().fading) return
     set({ fading: true })
     setTimeout(() => {
-      set({ scene, spawn, nearby: null, modal: null, photo: false, decor: false, decorPick: null, decorSelected: null })
+      set({ scene, spawn, nearby: null, modal: null, photo: false, orbit: false, decor: false, decorPick: null, decorSelected: null })
       setTimeout(() => set({ fading: false }), 80)
     }, 320)
   },

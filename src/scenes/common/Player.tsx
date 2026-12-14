@@ -41,7 +41,8 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
   const pos = useRef({ x: spawn[0], z: spawn[1] })
   const yaw = useRef(spawn[2])
   const insideTriggers = useRef(new Set<string>())
-  const { camera, size, gl } = useThree()
+  const { camera, size, gl, scene } = useThree()
+  const ray = useMemo(() => new THREE.Raycaster(), [])
   const camTarget = useRef(new THREE.Vector3())
   const walked = useRef(0)
   const dust = useRef<{ emit: (x: number, z: number) => void }>(null)
@@ -58,6 +59,35 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
     snapCamera()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spawn])
+
+  // 環繞視角：拖曳旋轉，放開後慢慢自己轉
+  const orbit = useRef({ yaw: 0, pitch: 0.32, lift: 0, vel: 0.35, drag: null as { x: number; y: number } | null, on: false })
+  useEffect(() => {
+    const el = gl.domElement
+    const down = (e: PointerEvent) => {
+      if (!useUi.getState().orbit) return
+      orbit.current.drag = { x: e.clientX, y: e.clientY }
+    }
+    const move = (e: PointerEvent) => {
+      const o = orbit.current
+      if (!o.drag) return
+      const dx = e.clientX - o.drag.x
+      const dy = e.clientY - o.drag.y
+      o.drag = { x: e.clientX, y: e.clientY }
+      o.yaw -= dx * 0.01
+      o.vel = -dx * 0.5
+      o.pitch = Math.max(0.05, Math.min(1.1, o.pitch + dy * 0.006))
+    }
+    const up = () => (orbit.current.drag = null)
+    el.addEventListener('pointerdown', down)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    return () => {
+      el.removeEventListener('pointerdown', down)
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+    }
+  }, [gl])
 
   // 滾輪縮放鏡頭
   useEffect(() => {
@@ -91,7 +121,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     const ui = useUi.getState()
-    const blocked = frozen || ui.modal !== null || ui.fading || ui.decor || ui.photo
+    const blocked = frozen || ui.modal !== null || ui.fading || ui.decor || ui.photo || ui.orbit
     let mx = 0
     let mz = 0
     let mag = 0
@@ -246,6 +276,65 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
     playerPos.z = pos.current.z
     const b = best as Interactable | null
     ui.setNearby(b && !ui.decor ? { id: b.id, label: b.label } : null)
+
+    const o = orbit.current
+    if (ui.orbit) {
+      // 環繞視角：鏡頭繞著貓轉（和創角畫面一樣）
+      if (!o.on) {
+        o.on = true
+        o.yaw = yaw.current + 0.5 // 從貓的斜前方開始
+        o.pitch = 0.45
+        o.lift = 0
+        o.vel = 0.35
+      }
+      if (!o.drag) {
+        o.vel += (0.35 - o.vel) * Math.min(1, dt * 1.5)
+        o.yaw += o.vel * dt
+      }
+      const cy = 0.45 * catScale
+      const want = 3.2 * catScale * act.zoom
+      const minR = 1.3 * catScale
+      const sx = Math.sin(o.yaw), sz = Math.cos(o.yaw)
+      /** 這個仰角下鏡頭最遠能放多遠（不出牆、不被家具擋） */
+      const reach = (pitch: number) => {
+        const cp = Math.cos(pitch)
+        let r = want
+        const m = 0.35
+        if (sx > 0.01) r = Math.min(r, (bounds.maxX + m - pos.current.x) / (sx * cp))
+        if (sx < -0.01) r = Math.min(r, (bounds.minX - m - pos.current.x) / (sx * cp))
+        if (sz > 0.01) r = Math.min(r, (bounds.maxZ + 2.5 - pos.current.z) / (sz * cp))
+        if (sz < -0.01) r = Math.min(r, (bounds.minZ - m - pos.current.z) / (sz * cp))
+        ray.set(new THREE.Vector3(pos.current.x, cy, pos.current.z), new THREE.Vector3(sx * cp, Math.sin(pitch), sz * cp))
+        ray.far = r
+        for (const hit of ray.intersectObjects(scene.children, true)) {
+          if (hit.distance < 0.45 * catScale || !hit.object.visible || !(hit.object as THREE.Mesh).isMesh) continue
+          let p2: THREE.Object3D | null = hit.object
+          while (p2 && p2 !== group.current) p2 = p2.parent
+          if (p2) continue
+          return hit.distance - 0.25
+        }
+        return r
+      }
+      // 被擋住就把鏡頭慢慢抬高，越過家具往下看
+      let pitch = o.pitch
+      let r = reach(pitch)
+      while (r < minR && pitch < 1.35) {
+        pitch += 0.12
+        r = reach(pitch)
+      }
+      o.lift += (pitch - o.pitch - o.lift) * Math.min(1, dt * 4)
+      const pe = o.pitch + o.lift
+      r = Math.max(minR, Math.min(r, reach(pe)))
+      desired.current.set(
+        pos.current.x + sx * Math.cos(pe) * r,
+        cy + Math.sin(pe) * r,
+        pos.current.z + sz * Math.cos(pe) * r,
+      )
+      camera.position.lerp(desired.current, Math.min(1, dt * 6))
+      camera.lookAt(pos.current.x, cy, pos.current.z)
+      return
+    }
+    o.on = false
 
     // 攝影機跟隨
     camPos(desired.current)
