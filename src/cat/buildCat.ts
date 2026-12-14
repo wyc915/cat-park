@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeRigid } from './mergeRigid'
 import { BREEDS, WHITE_FUR, type CatLook } from '../data/cat'
 import { toonMat } from '../scenes/common/materials'
 
@@ -266,6 +267,13 @@ export function buildCat(look: CatLook): CatRig {
   neckAnchor.position.set(0, bodyY + 0.1, 0.17 * breed.bodyScale).sub(bodyPivot)
   neckAnchor.scale.setScalar(breed.bodyScale)
   body.add(neckAnchor)
+
+  // 合併會一起動的零件：頭部（含耳朵、嘴、鼻、腮紅）、每隻眼睛、尾巴
+  root.updateMatrixWorld(true)
+  const made = { geoms }
+  mergeRigid(headHolder, furMat, new Set<THREE.Object3D>([...eyes, hatAnchor, faceAnchor]), made)
+  for (const e of eyes) mergeRigid(e, furMat, new Set(), made)
+  mergeRigid(tail, furMat, new Set(), made)
 
   return {
     root,

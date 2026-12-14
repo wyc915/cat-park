@@ -70,7 +70,7 @@ export interface SaveData {
   mailDay: string
   daily: { day: string; tasks: DailyTask[] }
   readBooks: string[]
-  settings: { bgm: number; sfx: number }
+  settings: { bgm: number; sfx: number; quality?: 'auto' | 'high' | 'mid' | 'low' }
 }
 
 interface GameState extends SaveData {
@@ -143,7 +143,7 @@ function initialData(): SaveData {
     mailDay: '',
     daily: { day: '', tasks: [] },
     readBooks: [],
-    settings: { bgm: 0.5, sfx: 0.7 },
+    settings: { bgm: 0.5, sfx: 0.7, quality: 'auto' },
   }
 }
 

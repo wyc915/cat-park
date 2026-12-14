@@ -1,8 +1,9 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { lightingAt, type Lighting } from '../../systems/time'
 import { useUi } from '../../store/ui'
+import { useQuality } from '../../systems/quality'
 
 function radialTexture() {
   const c = document.createElement('canvas')
@@ -40,6 +41,21 @@ export function SceneLighting({ indoor, shadowSize = 22 }: Props) {
   const L = useRef<Lighting | null>(null)
   const fog = useRef(new THREE.Fog('#ffffff', 22, 48))
   const bg = useRef(new THREE.Color())
+  const q = useQuality()
+  const gl = useThree((s) => s.gl)
+
+  // 畫質改變：開關陰影、調整陰影貼圖大小
+  useEffect(() => {
+    gl.shadowMap.enabled = q.shadows
+    const l = sun.current
+    if (!l) return
+    l.castShadow = q.shadows
+    if (l.shadow.mapSize.x !== q.shadowMap) {
+      l.shadow.mapSize.set(q.shadowMap, q.shadowMap)
+      l.shadow.map?.dispose()
+      l.shadow.map = null
+    }
+  }, [q.shadows, q.shadowMap, gl])
 
   useFrame(() => {
     const h = useUi.getState().hour
@@ -93,9 +109,9 @@ export function SceneLighting({ indoor, shadowSize = 22 }: Props) {
       <hemisphereLight ref={amb} intensity={1.2} />
       <directionalLight
         ref={sun}
-        castShadow
+        castShadow={q.shadows}
         intensity={1.5}
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[q.shadowMap, q.shadowMap]}
         shadow-camera-left={-shadowSize / 2}
         shadow-camera-right={shadowSize / 2}
         shadow-camera-top={shadowSize / 2}

@@ -17,6 +17,8 @@ import { Player, playerPos } from './common/Player'
 import { SceneLighting, glowMats } from './common/SceneLighting'
 import { Bench, Bush, Fence, Flowers, Fountain, LampPost, Sign, Tree, tm } from './common/Props'
 import { FurnitureModel } from './home/FurnitureModel'
+import { Merged } from './common/Merged'
+import { useQuality } from '../systems/quality'
 import type { Bounds, Collider, Interactable, Trigger } from './common/types'
 
 const BOUNDS: Bounds = { minX: -28, maxX: 28, minZ: -25, maxZ: 28 }
@@ -154,6 +156,7 @@ export function WorldScene() {
       <mesh rotation-x={-Math.PI / 2} receiveShadow onPointerDown={onGround} material={tm(grass)}>
         <planeGeometry args={[120, 120]} />
       </mesh>
+      <Merged cell={24}>
       {/* 公園草地（顏色深一點） */}
       <mesh rotation-x={-Math.PI / 2} position={[18.5, 0.006, 21]} receiveShadow material={tm(fest?.snow ? '#bcd4b2' : '#94c976')}>
         <planeGeometry args={[19, 15]} />
@@ -190,7 +193,6 @@ export function WorldScene() {
         <Building key={b.id} x={b.x} z={b.z} s={b.style} />
       ))}
       <Fountain x={0} z={0} />
-      <Mailbox />
       {TREES.map(([x, z, s], i) => (
         <Tree key={i} x={x} z={z} s={s} color={fest?.snow ? ['#6fa88a', '#7cb08f', '#89b896'][i % 3] : i % 3 === 0 ? '#6fb86a' : i % 3 === 1 ? '#86c46f' : '#9acb6a'} />
       ))}
@@ -216,6 +218,8 @@ export function WorldScene() {
           <FurnitureModel type="xmasTree" />
         </group>
       )}
+      </Merged>
+      <Mailbox />
       {fest?.snow && <Snow />}
       {fest?.lanterns && LAMPS.map(([x, z], i) => <Lantern key={i} x={x} z={z} />)}
 
@@ -258,7 +262,7 @@ function Lantern({ x, z }: { x: number; z: number }) {
 
 /** 下雪：粒子跟著玩家附近落下 */
 function Snow() {
-  const N = 900
+  const N = useQuality().snow
   const ref = useRef<THREE.Points>(null)
   const geo = useMemo(() => {
     const g = new THREE.BufferGeometry()
@@ -270,7 +274,7 @@ function Snow() {
     }
     g.setAttribute('position', new THREE.BufferAttribute(p, 3))
     return g
-  }, [])
+  }, [N])
   useFrame((s, dt) => {
     const a = geo.attributes.position as THREE.BufferAttribute
     const arr = a.array as Float32Array

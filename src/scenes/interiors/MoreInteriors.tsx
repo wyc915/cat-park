@@ -79,7 +79,7 @@ export function BoutiqueScene() {
         { x: -3.8, z: 1.8, wear: { hat: 'hatCrown', face: 'faceSunglasses' } },
         { x: 2.6, z: -0.4, wear: { hat: 'hatSanta', neck: 'neckBell' } },
       ].map((m, i) => (
-        <group key={i} position={[m.x, 0.25, m.z]} rotation-y={m.x < 0 ? 0.6 : -0.6}>
+        <group key={i} position={[m.x, 0.25, m.z]} rotation-y={m.x < 0 ? 0.6 : -0.6} userData={{ noMerge: true }}>
           <mesh position-y={-0.12} material={tm('#f2c0cf')}>
             <cylinderGeometry args={[0.45, 0.5, 0.25, 20]} />
           </mesh>
@@ -384,11 +384,13 @@ export function MuseumScene() {
         <mesh position-y={1.2} material={glowMats.fountain}>
           <boxGeometry args={[0.8, 1, 3.6]} />
         </mesh>
+        <group userData={{ noMerge: true }}>
         {fish.map((id, i) => (
           <mesh key={id} position={[0, 1.0 + (i % 3) * 0.2, -1.5 + i * 0.45]} rotation-y={Math.PI / 2} material={tm(['#f2b84b', '#e86b5a', '#6bb2e8', '#f7f0e0'][i % 4])} scale={[1, 0.5, 0.3]}>
             <sphereGeometry args={[0.15, 10, 8]} />
           </mesh>
         ))}
+        </group>
       </group>
       {/* 昆蟲標本櫃 */}
       <group position={[4.3, 0, 0.6]}>
@@ -396,11 +398,13 @@ export function MuseumScene() {
         <mesh position-y={0.95} rotation-x={-Math.PI / 2} material={tm('#f7f0e0')}>
           <planeGeometry args={[0.8, 3.6]} />
         </mesh>
+        <group userData={{ noMerge: true }}>
         {bugs.map((id, i) => (
           <mesh key={id} position={[0, 0.97, -1.5 + i * 0.5]} rotation-x={-Math.PI / 2} material={tm(['#f2b84b', '#6bb2e8', '#e86b5a', '#8fd06b', '#c98df0'][i % 5])}>
             <circleGeometry args={[0.13, 4]} />
           </mesh>
         ))}
+        </group>
       </group>
       <Pot x={-4.4} z={3.4} s={0.8} />
     </Interior>

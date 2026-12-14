@@ -7,6 +7,7 @@ import { SceneNpcs } from '../common/Npc'
 import { Player } from '../common/Player'
 import { Room, exitTrigger, roomBounds } from '../common/Room'
 import { SceneLighting } from '../common/SceneLighting'
+import { Merged } from '../common/Merged'
 import type { Collider, Interactable } from '../common/types'
 
 interface Props {
@@ -40,7 +41,7 @@ export function Interior({ scene, buildingId, w = 10, d = 8, wall, floor, trim, 
     <>
       <SceneLighting indoor />
       <Room w={w} d={d} wall={wall} floor={floor} trim={trim} windows={windows} />
-      {children}
+      <Merged>{children}</Merged>
       <SceneNpcs scene={scene} />
       <Player
         colliders={colliders}

@@ -4,6 +4,8 @@ import type { CatLook } from '../data/cat'
 import type { WearSlot } from '../data/items'
 import { buildCat } from './buildCat'
 import { buildAccessory } from './accessories'
+import { useQuality } from '../systems/quality'
+import type * as THREE from 'three'
 
 export type Pose = 'stand' | 'sit' | 'sleep'
 export interface CatMotion {
@@ -22,6 +24,9 @@ export function CatModel({ look, wear, motion, scale = 1 }: Props) {
   const rig = useMemo(() => buildCat(look), [look.breed, look.pattern, look.color1, look.color2, look.eye])
   useEffect(() => () => rig.dispose(), [rig])
 
+  // 中低畫質時貓不投射即時陰影（地上有圓形陰影代替），省下大量繪製
+  const catShadows = useQuality().catShadows
+
   // 配件
   const hat = wear?.hat
   const neck = wear?.neck
@@ -36,8 +41,11 @@ export function CatModel({ look, wear, motion, scale = 1 }: Props) {
       rig.anchors[p.slot].add(a.obj)
       return { ...a, slot: p.slot }
     })
+    rig.root.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.castShadow = catShadows
+    })
     return () => built.forEach((b) => (rig.anchors[b.slot].remove(b.obj), b.dispose()))
-  }, [rig, hat, neck, face])
+  }, [rig, hat, neck, face, catShadows])
 
   const phase = useRef(Math.random() * 10)
   const seed = useRef(Math.random() * 100)

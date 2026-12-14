@@ -1,4 +1,5 @@
-import { Suspense, useEffect, type JSX } from 'react'
+import { Suspense, lazy, useEffect, useState, type ComponentType, type JSX } from 'react'
+import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useGame, requestPersistentStorage } from './store/game'
@@ -9,9 +10,7 @@ import { CreatorScene } from './scenes/CreatorScene'
 import { WorldScene } from './scenes/WorldScene'
 import { CafeScene } from './scenes/interiors/CafeScene'
 import { StoreScene } from './scenes/interiors/StoreScene'
-import {
-  BarScene, BoutiqueScene, FurnitureStoreScene, LibraryScene, MuseumScene, PostScene, RestaurantScene, SalonScene, SupermarketScene, TownhallScene,
-} from './scenes/interiors/MoreInteriors'
+import { useQuality } from './systems/quality'
 import { HomeScene } from './scenes/home/HomeScene'
 import { initAudio, setVolumes } from './systems/audio'
 import { todayKey } from './systems/time'
@@ -21,7 +20,21 @@ import { CreatorPanel } from './ui/CreatorPanel'
 import { Fade, Hud, Toast } from './ui/Hud'
 import { Modals } from './ui/Modals'
 
-const SCENES: Record<Exclude<SceneId, 'creator'>, () => JSX.Element> = {
+// 較少去的室內場景延後載入，第一次開啟更快
+const more = <K extends string>(name: K) =>
+  lazy(() => import('./scenes/interiors/MoreInteriors').then((m) => ({ default: (m as unknown as Record<K, () => JSX.Element>)[name] })))
+const FurnitureStoreScene = more('FurnitureStoreScene')
+const BoutiqueScene = more('BoutiqueScene')
+const RestaurantScene = more('RestaurantScene')
+const BarScene = more('BarScene')
+const SupermarketScene = more('SupermarketScene')
+const PostScene = more('PostScene')
+const LibraryScene = more('LibraryScene')
+const SalonScene = more('SalonScene')
+const TownhallScene = more('TownhallScene')
+const MuseumScene = more('MuseumScene')
+
+const SCENES: Record<Exclude<SceneId, 'creator'>, ComponentType> = {
   world: WorldScene, cafe: CafeScene, store: StoreScene, home: HomeScene, furniture: FurnitureStoreScene, boutique: BoutiqueScene,
   restaurant: RestaurantScene, bar: BarScene, supermarket: SupermarketScene, post: PostScene, library: LibraryScene, salon: SalonScene,
   townhall: TownhallScene, museum: MuseumScene,
@@ -63,6 +76,10 @@ export default function App() {
   const hydrated = useGame((s) => s.hydrated)
   const hasProfile = useGame((s) => !!s.profile)
   const scene = useUi((s) => s.scene)
+  const quality = useQuality()
+  const auto = useGame((s) => (s.settings.quality ?? 'auto') === 'auto')
+  const [dprCap, setDprCap] = useState(quality.dpr[1])
+  useEffect(() => setDprCap(quality.dpr[1]), [quality.dpr])
   useClock()
 
   useEffect(() => {
@@ -87,15 +104,24 @@ export default function App() {
 
   if (!hydrated) return <div className="loading">🐾 讀取中…</div>
 
-  const isMobile = matchMedia('(pointer: coarse)').matches
   return (
     <div className={`app scene-${scene}`}>
       <Canvas
         shadows
-        dpr={[1, isMobile ? 1.5 : 2]}
+        dpr={[quality.dpr[0], dprCap]}
         camera={{ fov: 38, near: 0.1, far: 120, position: [0, 10, 12] }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+        onCreated={({ gl, scene, get }) => {
+          if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __three: get })
+        }}
       >
+        {auto && (
+          // 自動畫質：掉幀時降低解析度，順暢時再慢慢拉回來
+          <PerformanceMonitor
+            onDecline={() => setDprCap((d) => Math.max(quality.dpr[0], +(d - 0.25).toFixed(2)))}
+            onIncline={() => setDprCap((d) => Math.min(quality.dpr[1], +(d + 0.25).toFixed(2)))}
+          />
+        )}
         <Suspense fallback={null}>
           {scene === 'creator' ? <CreatorScene /> : <ActiveScene scene={scene} />}
         </Suspense>

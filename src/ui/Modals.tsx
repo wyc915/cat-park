@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useRef, useState, type ReactNode } from 'react'
 import { CATALOG_ORDER, FURNITURE } from '../data/furniture'
 import { CAT_LABEL, ITEMS, type ItemCat, type WearSlot } from '../data/items'
 import { JOBS, canStartJob } from '../data/jobs'
@@ -9,11 +9,23 @@ import { useUi } from '../store/ui'
 import { setVolumes, sfx } from '../systems/audio'
 import { openNpcDialog } from '../systems/npc'
 import { formatHour } from '../systems/time'
-import { AssemblyJob } from './AssemblyJob'
-import { CashierGame } from './CashierGame'
-import {
-  CatchGame, CookSheet, ExpandSheet, Gacha, LibrarySheet, Mailbox, MuseumSheet, PostSheet, QuestSheet, SalonSheet, TownhallSheet,
-} from './ActivityModals'
+import { QUALITY_LABEL, autoTier } from '../systems/quality'
+// 小遊戲與活動視窗延後載入
+const AssemblyJob = lazy(() => import('./AssemblyJob').then((m) => ({ default: m.AssemblyJob })))
+const CashierGame = lazy(() => import('./CashierGame').then((m) => ({ default: m.CashierGame })))
+type ActMod = typeof import('./ActivityModals')
+const act = <K extends keyof ActMod>(k: K) => lazy(() => import('./ActivityModals').then((m) => ({ default: m[k] as ActMod[K] })))
+const CatchGame = act('CatchGame')
+const CookSheet = act('CookSheet')
+const ExpandSheet = act('ExpandSheet')
+const Gacha = act('Gacha')
+const LibrarySheet = act('LibrarySheet')
+const Mailbox = act('Mailbox')
+const MuseumSheet = act('MuseumSheet')
+const PostSheet = act('PostSheet')
+const QuestSheet = act('QuestSheet')
+const SalonSheet = act('SalonSheet')
+const TownhallSheet = act('TownhallSheet')
 
 export function Sheet({ title, children, onClose, wide }: { title: ReactNode; children: ReactNode; onClose?: () => void; wide?: boolean }) {
   const close = onClose ?? (() => useUi.getState().setModal(null))
@@ -31,6 +43,16 @@ export function Sheet({ title, children, onClose, wide }: { title: ReactNode; ch
 }
 
 export function Modals() {
+  const modal = useUi((s) => s.modal)
+  if (!modal) return null
+  return (
+    <Suspense fallback={<div className="backdrop" />}>
+      <ModalBody />
+    </Suspense>
+  )
+}
+
+function ModalBody() {
   const modal = useUi((s) => s.modal)
   if (!modal) return null
   switch (modal.kind) {
@@ -442,6 +464,18 @@ function Settings() {
         <span>🔔 音效</span>
         <input type="range" min={0} max={1} step={0.05} value={settings.sfx} onChange={(e) => vol('sfx', Number(e.target.value))} onPointerUp={() => sfx('ding')} className="grow" />
       </label>
+
+      <div className="field-label">畫質</div>
+      <div className="chips row">
+        {(['auto', 'high', 'mid', 'low'] as const).map((k) => (
+          <button key={k} className={`chip small ${(settings.quality ?? 'auto') === k ? 'on' : ''}`} onClick={() => useGame.getState().setSettings({ quality: k })}>
+            {QUALITY_LABEL[k]}
+          </button>
+        ))}
+      </div>
+      <p className="muted">
+        {(settings.quality ?? 'auto') === 'auto' ? `目前自動選擇「${QUALITY_LABEL[autoTier()]}」，卡頓時會自動降低解析度。` : '省電模式會關掉陰影、降低解析度，手機比較不會發燙。'}
+      </p>
 
       <div className="field-label">時間預覽（除錯用）</div>
       <label className="row">

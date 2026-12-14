@@ -129,7 +129,7 @@ export function Fountain({ x, z }: { x: number; z: number }) {
       <mesh position-y={1.15} castShadow material={tm('#d9d2c5')}>
         <cylinderGeometry args={[0.55, 0.4, 0.14, 20]} />
       </mesh>
-      <mesh ref={water} position-y={1.25} material={glowMats.fountain}>
+      <mesh ref={water} position-y={1.25} material={glowMats.fountain} userData={{ noMerge: true }}>
         <sphereGeometry args={[0.22, 14, 10]} />
       </mesh>
     </group>

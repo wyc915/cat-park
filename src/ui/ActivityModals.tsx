@@ -209,11 +209,6 @@ function rewardText(r: { money?: number; item?: string; furniture?: string }) {
   if (r.furniture) return `${FURNITURE[r.furniture as FurnitureId].icon}${FURNITURE[r.furniture as FurnitureId].name}`
   return ''
 }
-/** 有可以領的任務獎勵嗎（HUD 顯示紅點） */
-export function useQuestBadge() {
-  return useGame((s) => QUESTS.some((q) => s.quests[q.id] !== 'claimed' && q.check(s)))
-}
-
 // ======================= 料理 =======================
 export function CookSheet() {
   const inv = useGame((s) => s.inventory)
