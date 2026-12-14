@@ -34,9 +34,10 @@ export const glowMats = {
 interface Props {
   indoor?: boolean
   shadowSize?: number
+  far?: boolean // 戶外遠景鏡頭：霧與陰影跟著拉遠
 }
 
-export function SceneLighting({ indoor, shadowSize = 22 }: Props) {
+export function SceneLighting({ indoor, shadowSize = 22, far = false }: Props) {
   const sun = useRef<THREE.DirectionalLight>(null)
   const amb = useRef<THREE.HemisphereLight>(null)
   const { scene, camera } = useThree()
@@ -104,8 +105,9 @@ export function SceneLighting({ indoor, shadowSize = 22 }: Props) {
     scene.background = bg.current.copy(l.sky)
     fog.current.color.copy(l.fog)
     scene.fog = fog.current
-    fog.current.near = 22 - k * 8
-    fog.current.far = 48 - k * 14
+    const fk = far ? 2.6 : 1
+    fog.current.near = (22 - k * 8) * fk
+    fog.current.far = (48 - k * 14) * fk
     if (amb.current) {
       amb.current.color.copy(l.amb)
       amb.current.groundColor.copy(l.amb).multiplyScalar(0.55)
@@ -116,7 +118,7 @@ export function SceneLighting({ indoor, shadowSize = 22 }: Props) {
       sun.current.intensity = l.sunI * 1.1
       // 陰影跟著攝影機看的地方走
       const fx = camera.position.x
-      const fz = camera.position.z - 9
+      const fz = camera.position.z - (far ? 24 : 9)
       sun.current.position.set(fx + l.sunDir[0], l.sunDir[1], fz + l.sunDir[2])
       sun.current.target.position.set(fx, 0, fz)
       sun.current.target.updateMatrixWorld()
@@ -136,7 +138,7 @@ export function SceneLighting({ indoor, shadowSize = 22 }: Props) {
         shadow-camera-top={shadowSize / 2}
         shadow-camera-bottom={-shadowSize / 2}
         shadow-camera-near={0.5}
-        shadow-camera-far={50}
+        shadow-camera-far={far ? 140 : 50}
         shadow-bias={-0.0008}
         shadow-normalBias={0.03}
       />

@@ -6,6 +6,7 @@ import { activeEntry, NPCS, type NpcDef, type SceneKey, type ScheduleEntry } fro
 import { registerInteractables, useUi } from '../../store/ui'
 import { openNpcDialog } from '../../systems/npc'
 import { NameTag } from './Props'
+import { OUT_CAT } from './outdoor'
 import { Emote } from './Emote'
 import { talking } from '../../systems/playerAction'
 import { playerPos } from './Player'
@@ -22,6 +23,7 @@ interface Props {
 
 /** 居民貓：可站定或沿路點散步；玩家靠近時會轉頭看你 */
 export function Npc({ def, pos, yaw = 0, waypoints, y = 0, pose = 'stand' }: Props) {
+  const outdoor = useUi((s) => s.scene === 'world')
   const g = useRef<THREE.Group>(null)
   const motion = useRef<CatMotion>({ speed: 0, pose })
   const wp = useRef(0)
@@ -70,7 +72,7 @@ export function Npc({ def, pos, yaw = 0, waypoints, y = 0, pose = 'stand' }: Pro
   })
 
   return (
-    <group ref={g} position={[pos.x, y, pos.z]}>
+    <group ref={g} position={[pos.x, y, pos.z]} scale={outdoor ? OUT_CAT : 1}>
       <CatModel look={def.look} wear={def.wear} motion={motion} />
       <NameTag text={def.name} y={pose === 'sleep' ? 0.9 : 1.35} />
       <Emote id={def.id} y={pose === 'sleep' ? 1.35 : 1.85} />

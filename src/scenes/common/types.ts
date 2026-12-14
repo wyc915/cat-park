@@ -29,13 +29,13 @@ export interface Trigger {
 export const PLAYER_R = 0.32
 
 /** 把圓形角色推出障礙物 */
-export function resolveCollisions(p: { x: number; z: number }, colliders: Collider[], bounds: Bounds) {
+export function resolveCollisions(p: { x: number; z: number }, colliders: Collider[], bounds: Bounds, R = PLAYER_R) {
   for (const c of colliders) {
     if (c.kind === 'circle') {
       const dx = p.x - c.x
       const dz = p.z - c.z
       const dist = Math.hypot(dx, dz)
-      const min = c.r + PLAYER_R
+      const min = c.r + R
       if (dist < min && dist > 1e-5) {
         p.x = c.x + (dx / dist) * min
         p.z = c.z + (dz / dist) * min
@@ -48,10 +48,10 @@ export function resolveCollisions(p: { x: number; z: number }, colliders: Collid
       const dx = p.x - cx
       const dz = p.z - cz
       const dist = Math.hypot(dx, dz)
-      if (dist < PLAYER_R) {
+      if (dist < R) {
         if (dist > 1e-5) {
-          p.x = cx + (dx / dist) * PLAYER_R
-          p.z = cz + (dz / dist) * PLAYER_R
+          p.x = cx + (dx / dist) * R
+          p.z = cz + (dz / dist) * R
         } else {
           // 在盒子內部：往最近的邊推出去
           const pushes = [
@@ -60,12 +60,12 @@ export function resolveCollisions(p: { x: number; z: number }, colliders: Collid
             { v: p.z - (c.z - hd), ax: 'z', s: -1 },
             { v: c.z + hd - p.z, ax: 'z', s: 1 },
           ].sort((a, b) => a.v - b.v)[0]
-          if (pushes.ax === 'x') p.x = pushes.s < 0 ? c.x - hw - PLAYER_R : c.x + hw + PLAYER_R
-          else p.z = pushes.s < 0 ? c.z - hd - PLAYER_R : c.z + hd + PLAYER_R
+          if (pushes.ax === 'x') p.x = pushes.s < 0 ? c.x - hw - R : c.x + hw + R
+          else p.z = pushes.s < 0 ? c.z - hd - R : c.z + hd + R
         }
       }
     }
   }
-  p.x = Math.max(bounds.minX + PLAYER_R, Math.min(bounds.maxX - PLAYER_R, p.x))
-  p.z = Math.max(bounds.minZ + PLAYER_R, Math.min(bounds.maxZ - PLAYER_R, p.z))
+  p.x = Math.max(bounds.minX + R, Math.min(bounds.maxX - R, p.x))
+  p.z = Math.max(bounds.minZ + R, Math.min(bounds.maxZ - R, p.z))
 }

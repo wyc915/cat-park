@@ -216,7 +216,8 @@ export function footstep(surface: Surface, run: boolean) {
   if (!ctx || vol.sfx <= 0) return
   const t = ctx.currentTime
   const g = run ? 1.25 : 1
-  if (surface === 'grass') noise(t, 0.07, 0.22 * g, 2600 + Math.random() * 800, 0.8)
+  // 草地：很輕、偏低的沙沙聲（原本太吵）
+  if (surface === 'grass') noise(t, 0.05, 0.05 * g, 900 + Math.random() * 300, 0.7)
   else if (surface === 'stone') {
     noise(t, 0.04, 0.2 * g, 1500 + Math.random() * 300, 2)
     tone(900 + Math.random() * 120, t, 0.03, 'sine', 0.03 * g, sfxGain)

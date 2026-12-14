@@ -46,7 +46,12 @@ export function buildingOf(scene: SceneId) {
 }
 
 /** 從室內回到戶外時的出生點（門口外） */
+/** 小鎮上的建築縮小比例（室內大小不變） */
+export const BUILDING_SCALE = 0.62
+export const footW = (b: { style: { w: number } }) => b.style.w * BUILDING_SCALE
+export const footD = (b: { style: { d: number } }) => b.style.d * BUILDING_SCALE
+
 export function doorSpawn(id: string): [number, number, number] {
   const b = BUILDINGS.find((q) => q.id === id)!
-  return [b.x, b.z + b.style.d / 2 + 1.4, 0]
+  return [b.x, b.z + footD(b) / 2 + 1.6, 0]
 }

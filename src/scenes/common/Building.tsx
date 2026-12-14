@@ -33,12 +33,12 @@ function stripeTexture(a: string, b: string) {
   return t
 }
 
-export function Building({ x, z, s }: { x: number; z: number; s: BuildingStyle }) {
+export function Building({ x, z, s, scale = 1 }: { x: number; z: number; s: BuildingStyle; scale?: number }) {
   const awningTex = useMemo(() => (s.awning ? stripeTexture(s.awning[0], s.awning[1]) : null), [s.awning])
   const front = s.d / 2
   const roofR = (s.d + 0.6) / Math.sqrt(3)
   return (
-    <group position={[x, 0, z]}>
+    <group position={[x, 0, z]} scale={scale}>
       {/* 地基 */}
       <RoundedBox args={[s.w + 0.3, 0.25, s.d + 0.3]} radius={0.08} position-y={0.12} receiveShadow material={tm(s.trim)} />
       {/* 牆 */}

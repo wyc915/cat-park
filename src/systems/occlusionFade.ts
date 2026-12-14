@@ -34,7 +34,10 @@ if (uFadeOn > 0.5) {
   // 在玩家前方（靠鏡頭）越多越透明；高度 1.1 以下（地面、貓咪高度）不處理
   float front = smoothstep(1.5, 5.0, tP - t);
   float high = smoothstep(1.0, 1.6, vFadeWorld.y);
-  float a = front * high * 0.72;
+  // 只淡出擋在貓咪視線附近的東西（離鏡頭→玩家連線太遠的不用淡出）
+  float perp = length((vFadeWorld - uFadeCam) - dir * t);
+  float near = 1.0 - smoothstep(2.8, 4.6, perp);
+  float a = front * high * near * 0.75;
   if (a > fadeBayer(gl_FragCoord.xy)) discard;
 }
 `

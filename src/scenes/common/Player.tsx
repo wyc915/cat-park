@@ -8,7 +8,7 @@ import { input, moveVector } from '../../systems/input'
 import { act, standUp } from '../../systems/playerAction'
 import { footstep, type Surface } from '../../systems/audio'
 import { Emote } from './Emote'
-import { resolveCollisions, type Bounds, type Collider, type Interactable, type Trigger } from './types'
+import { PLAYER_R, resolveCollisions, type Bounds, type Collider, type Interactable, type Trigger } from './types'
 
 /** 玩家目前位置（給居民轉頭、蝴蝶逃跑等使用） */
 export const playerPos = { x: 0, z: 0 }
@@ -19,6 +19,8 @@ interface Props {
   interactables: Interactable[]
   triggers?: Trigger[]
   camOffset?: [number, number, number]
+  catScale?: number
+  speed?: number
   camClamp?: Bounds // 攝影機跟隨範圍
   frozen?: boolean
   surface?: (x: number, z: number) => Surface // 腳下的地面（決定腳步聲）
@@ -28,7 +30,7 @@ const SPEED = 3.4
 const RUN = 1.7 // 跑步倍率
 const STRIDE = 0.62 // 每走多遠一聲腳步
 
-export function Player({ colliders, bounds, interactables, triggers = [], camOffset = [0, 12, 12.5], camClamp, frozen, surface }: Props) {
+export function Player({ colliders, bounds, interactables, triggers = [], camOffset = [0, 12, 12.5], camClamp, frozen, surface, catScale = 1, speed = 1 }: Props) {
   const look = useGame((s) => s.profile?.look)
   const wear = useGame((s) => s.profile?.wear)
   const idle = useRef(0)
@@ -131,9 +133,9 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
     const spd = mag * (run ? RUN : 1)
     if (mag > 0 && !sitting) {
       const prev = { ...pos.current }
-      pos.current.x += mx * SPEED * spd * dt
-      pos.current.z += mz * SPEED * spd * dt
-      resolveCollisions(pos.current, colliders, bounds)
+      pos.current.x += mx * SPEED * speed * spd * dt
+      pos.current.z += mz * SPEED * speed * spd * dt
+      resolveCollisions(pos.current, colliders, bounds, PLAYER_R * (1 + (catScale - 1) * 0.6))
       const moved = Math.hypot(pos.current.x - prev.x, pos.current.z - prev.z)
       // 被卡住時取消點擊目標
       if (input.target && moved < SPEED * spd * dt * 0.15) input.target = null
@@ -234,7 +236,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
   if (!look) return null
   return (
     <>
-      <group ref={group}>
+      <group ref={group} scale={catScale}>
         <CatModel look={look} wear={wear} motion={motion} />
         <Emote id="player" y={1.55} />
         <mesh ref={shadow} rotation-x={-Math.PI / 2} position-y={0.01}>

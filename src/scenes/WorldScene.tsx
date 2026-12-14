@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
-import { BUILDINGS, isOpen } from '../data/buildings'
+import { BUILDINGS, isOpen, BUILDING_SCALE, footD, footW } from '../data/buildings'
 import { ITEMS } from '../data/items'
 import { fishSize, nowWhen, rollBug, rollFish, availableNow } from '../data/nature'
 import { useGame } from '../store/game'
@@ -17,6 +17,7 @@ import { act, emote, sitAt } from '../systems/playerAction'
 import { festivalOf } from '../systems/festival'
 import { formatHour, periodOf } from '../systems/time'
 import { Building } from './common/Building'
+import { OUT_CAM, OUT_CAT, OUT_SHADOW, OUT_SPEED } from './common/outdoor'
 import { SceneNpcs } from './common/Npc'
 import { Player, playerPos } from './common/Player'
 import { SceneLighting, glowMats } from './common/SceneLighting'
@@ -45,7 +46,7 @@ const ROADS: [number, number, number, number][] = [
 /** 每棟建築門口到道路的小路 */
 function doorPaths() {
   return BUILDINGS.map((b) => {
-    const front = b.z + b.style.d / 2
+    const front = b.z + footD(b) / 2
     const roadZ = b.z < -12 ? -15.4 : b.z < 0 ? -3.5 : b.z < 15 ? 10.6 : 24
     const z0 = Math.min(front, roadZ)
     const z1 = Math.max(front, roadZ)
@@ -89,7 +90,7 @@ export function WorldScene() {
 
   const colliders = useMemo<Collider[]>(() => {
     const c: Collider[] = []
-    for (const b of BUILDINGS) c.push({ kind: 'box', x: b.x, z: b.z, w: b.style.w + 0.3, d: b.style.d + 0.3 })
+    for (const b of BUILDINGS) c.push({ kind: 'box', x: b.x, z: b.z, w: footW(b) + 0.25, d: footD(b) + 0.25 })
     for (const [x, z, s] of TREES) c.push({ kind: 'circle', x, z, r: 0.45 * s })
     for (const [x, z] of BUSHES) c.push({ kind: 'circle', x, z, r: 0.45 })
     for (const [x, z] of LAMPS) c.push({ kind: 'circle', x, z, r: 0.12 })
@@ -121,7 +122,7 @@ export function WorldScene() {
       BUILDINGS.map((b) => ({
         id: `door-${b.id}`,
         x: b.x,
-        z: b.z + b.style.d / 2 + 0.55,
+        z: b.z + footD(b) / 2 + 0.7,
         w: 1.2,
         d: 0.5,
         onEnter: () => {
@@ -188,7 +189,7 @@ export function WorldScene() {
 
   return (
     <>
-      <SceneLighting shadowSize={30} />
+      <SceneLighting shadowSize={OUT_SHADOW} far />
       {/* 地面 */}
       <mesh rotation-x={-Math.PI / 2} receiveShadow onPointerDown={onGround} material={tm(grass)}>
         <planeGeometry args={[120, 120]} />
@@ -228,7 +229,7 @@ export function WorldScene() {
       ))}
 
       {BUILDINGS.map((b) => (
-        <Building key={b.id} x={b.x} z={b.z} s={b.style} />
+        <Building key={b.id} x={b.x} z={b.z} s={b.style} scale={BUILDING_SCALE} />
       ))}
       <Fountain x={0} z={0} />
       {TREES.map(([x, z, s], i) => (
@@ -280,7 +281,7 @@ export function WorldScene() {
         <BugSpot key={id} id={id} x={x} z={z} />
       ))}
       <SceneNpcs scene="world" />
-      <Player colliders={allColliders} bounds={BOUNDS} interactables={interactables} triggers={triggers} surface={surfaceAt} />
+      <Player catScale={OUT_CAT} speed={OUT_SPEED} camOffset={OUT_CAM} colliders={allColliders} bounds={BOUNDS} interactables={interactables} triggers={triggers} surface={surfaceAt} />
     </>
   )
 }
