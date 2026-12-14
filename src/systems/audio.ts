@@ -22,16 +22,29 @@ export function setVolumes(bgm: number, sfx: number) {
   bgmGain.gain.setTargetAtTime(bgm * 0.22, ctx.currentTime, 0.2)
   sfxGain.gain.setTargetAtTime(sfx * 0.5, ctx.currentTime, 0.05)
   ambGain.gain.setTargetAtTime(sfx * 0.35, ctx.currentTime, 0.2)
-  musicGain?.gain.setTargetAtTime(bgm * 0.55, ctx.currentTime, 0.2)
+  musicGain?.gain.setTargetAtTime(musicMode === 'off' ? 0 : bgm * 0.55, ctx.currentTime, 0.2)
 }
 
 // ---------- 背景音樂：CC0 授權的 Loop Town（Fupi，OpenGameArt） ----------
 let musicGain: GainNode | null = null
+let musicEl: HTMLAudioElement | null = null
+/** 點唱機：normal 原曲、mellow 放慢變低沉（慵懶版）、off 安靜 */
+export type MusicMode = 'normal' | 'mellow' | 'off'
+let musicMode: MusicMode = 'normal'
+export function setMusicMode(m: MusicMode) {
+  musicMode = m
+  if (musicEl) {
+    musicEl.preservesPitch = false
+    musicEl.playbackRate = m === 'mellow' ? 0.8 : 1
+  }
+  setVolumes(vol.bgm, vol.sfx)
+}
 // Safari 不一定能播 ogg，那時改用 mp3
 const MUSIC_URL = `${import.meta.env.BASE_URL}music/loop-town.${typeof Audio !== 'undefined' && new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3'}`
 function startTrack() {
   if (!ctx || !musicGain) return
   const el = new Audio(MUSIC_URL)
+  musicEl = el
   el.loop = true
   el.crossOrigin = 'anonymous'
   // 檔案讀不到（或瀏覽器不支援 ogg）時，改回合成的音樂

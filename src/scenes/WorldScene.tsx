@@ -13,7 +13,7 @@ import { registerInteractables, useUi } from '../store/ui'
 import { newFishKey, useWorld, type PondFish } from '../store/world'
 import { input } from '../systems/input'
 import { ambient, sfx, type Surface } from '../systems/audio'
-import { act, emote, sitAt } from '../systems/playerAction'
+import { act, emote, playAnim, sitAt } from '../systems/playerAction'
 import { festivalOf } from '../systems/festival'
 import { formatHour, periodOf } from '../systems/time'
 import { Building } from './common/Building'
@@ -145,7 +145,22 @@ export function WorldScene() {
   const interactables = useMemo<Interactable[]>(() => {
     const ui = () => useUi.getState()
     const list: Interactable[] = [
-      { id: 'fountain', label: '看看噴水池', pos: { x: 0, z: 1.9 }, r: 1.2, action: () => ui().setModal({ kind: 'message', title: '噴水池', text: '水面閃閃發亮。丟一枚魚乾幣許個願吧……（你許了一個「明天釣到錦鯉」的願望）' }) },
+      { id: 'fountain', label: '丟幣許願', pos: { x: 0, z: 1.9 }, r: 1.2, action: () => {
+        // 面向噴水池伸爪丟一枚魚乾幣，硬幣飛進水裡濺起水花
+        if (!useGame.getState().spend(1)) return ui().showToast('身上一枚魚乾幣都沒有……')
+        const px = playerPos.x
+        const pz = playerPos.z
+        playAnim('paw', px, pz, Math.atan2(-px, -pz), 1.4)
+        wish.t = performance.now()
+        wish.x = px
+        wish.z = pz
+        sfx('coin')
+        setTimeout(() => sfx('splash'), 750)
+        setTimeout(() => {
+          emote('player', '✨')
+          ui().showToast(`你許了願：「${WISHES[Math.floor(Math.random() * WISHES.length)]}」（-🐟1）`)
+        }, 1100)
+      } },
       { id: 'mailbox', label: '看信箱', pos: { x: MAILBOX.x, z: MAILBOX.z + 0.3 }, r: 1.0, action: () => ui().setModal({ kind: 'mailbox' }) },
       ...PONDS.map((p) => ({ id: p.id, label: '🎣 釣魚', pos: { x: p.x, z: p.z + p.r + 0.4 }, r: 1.5, action: () => {
           act.focus = { x: p.x, z: p.z, r: p.r }
@@ -232,6 +247,7 @@ export function WorldScene() {
         <Building key={b.id} x={b.x} z={b.z} s={b.style} scale={BUILDING_SCALE} />
       ))}
       <Fountain x={0} z={0} />
+      <WishCoin />
       {TREES.map(([x, z, s], i) => (
         <Tree key={i} x={x} z={z} s={s} color={look.trees[i % 3]} />
       ))}
@@ -427,6 +443,50 @@ function MoonReflection({ x, z, r }: { x: number; z: number; r: number }) {
       <circleGeometry args={[r * 0.32, 28]} />
       <meshBasicMaterial color="#fff2b8" transparent opacity={0.85} toneMapped={false} />
     </mesh>
+  )
+}
+
+const WISHES = ['明天釣到錦鯉', '抓到一隻金色鍬形蟲', '大家都健健康康', '魚乾幣多多', '下雨天也有好心情', '房子再大一點', '跟鄰居變成好朋友', '今晚有流星']
+/** 最近一次丟幣許願：時間與丟出的位置 */
+const wish = { t: -1e9, x: 0, z: 0 }
+/** 許願硬幣：從貓手上拋物線飛進噴水池，落水後泛起漣漪 */
+function WishCoin() {
+  const coin = useRef<THREE.Mesh>(null)
+  const ring = useRef<THREE.Mesh>(null)
+  useFrame(() => {
+    const age = (performance.now() - wish.t) / 1000
+    const c = coin.current
+    const r = ring.current
+    if (!c || !r) return
+    // 落點：池內、靠近貓這一側
+    const d = Math.hypot(wish.x, wish.z) || 1
+    const tx = (wish.x / d) * 0.7
+    const tz = (wish.z / d) * 0.7
+    const f = (age - 0.3) / 0.45
+    c.visible = f >= 0 && f <= 1
+    if (c.visible) {
+      c.position.set(wish.x + (tx - wish.x) * f, 1.4 + (0.52 - 1.4) * f + Math.sin(f * Math.PI) * 1.2, wish.z + (tz - wish.z) * f)
+      c.rotation.x = age * 18
+    }
+    const life = (age - 0.75) / 1.1
+    r.visible = life >= 0 && life <= 1
+    if (r.visible) {
+      r.position.set(tx, 0.53, tz)
+      const k = 0.15 + life * 0.7
+      r.scale.set(k, k, 1)
+      ;(r.material as THREE.MeshBasicMaterial).opacity = (1 - life) * 0.8
+    }
+  })
+  return (
+    <>
+      <mesh ref={coin} visible={false} material={tm('#f2c33a')} userData={{ noMerge: true }}>
+        <cylinderGeometry args={[0.12, 0.12, 0.03, 14]} />
+      </mesh>
+      <mesh ref={ring} visible={false} rotation-x={-Math.PI / 2} userData={{ noMerge: true }}>
+        <ringGeometry args={[0.8, 1, 28]} />
+        <meshBasicMaterial color="#ffffff" transparent depthWrite={false} />
+      </mesh>
+    </>
   )
 }
 

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { BUG_COLOR, BUG_SIZE, COLLECTIBLE_BUGS, COLLECTIBLE_FISH, FISH_COLOR, fishSize } from '../../data/nature'
@@ -10,8 +10,8 @@ import { ITEMS } from '../../data/items'
 import { FurnitureModel } from '../home/FurnitureModel'
 import { Sign, tm } from '../common/Props'
 import { glowMats } from '../common/SceneLighting'
-import { playAnim } from '../../systems/playerAction'
-import { sfx } from '../../systems/audio'
+import { emote, playAnim } from '../../systems/playerAction'
+import { setMusicMode, sfx, type MusicMode } from '../../systems/audio'
 import type { Collider, Interactable } from '../common/types'
 import { Counter, Mug, Pot, RoundTable, Shelf, Stool } from './Furnishings'
 import { Interior, msgInteract } from './Interior'
@@ -146,10 +146,53 @@ export function RestaurantScene() {
 }
 
 // ---------------- 酒吧 ----------------
+const JUKE: [MusicMode, string][] = [
+  ['normal', '小鎮散步'],
+  ['mellow', '月光下的貓尾巴（慵懶版）'],
+  ['off', ''],
+]
+const juke = { i: 0, at: 0 }
+
+/** 點唱機的燈：播歌時跟著節奏閃，安靜時暗掉 */
+function JukeLight() {
+  const ref = useRef<THREE.Mesh>(null)
+  useFrame(({ clock }) => {
+    const m = ref.current
+    if (!m) return
+    const mode = JUKE[juke.i][0]
+    const beat = mode === 'off' ? 0 : 0.5 + 0.5 * Math.abs(Math.sin(clock.elapsedTime * (mode === 'mellow' ? 2.6 : 3.4)))
+    m.visible = mode !== 'off'
+    m.scale.setScalar(0.85 + beat * 0.2)
+  })
+  return (
+    <mesh ref={ref} position={[0, 1.0, 0.32]} material={glowMats.bulb}>
+      <circleGeometry args={[0.3, 20]} />
+    </mesh>
+  )
+}
+
 export function BarScene() {
+  // 離開酒吧時音樂恢復原曲
+  useEffect(() => () => {
+    juke.i = 0
+    setMusicMode('normal')
+  }, [])
   const inter = useMemo<Interactable[]>(
     () => [
-      msgInteract('bar-juke', '點唱機', -4, -2.8, '點唱機', '播放著慵懶的爵士樂……「月光下的貓尾巴」。'),
+      {
+        id: 'bar-juke', label: '點唱機換歌', pos: { x: -4, z: -2.8 }, r: 1.2,
+        action: () => {
+          // 伸爪按點唱機，輪流切換：慵懶版 → 原曲 → 安靜
+          playAnim('paw', -4, -2.55, Math.PI, 1.0)
+          juke.i = (juke.i + 1) % JUKE.length
+          const [mode, name] = JUKE[juke.i]
+          setMusicMode(mode)
+          juke.at = performance.now()
+          sfx('click')
+          emote('player', mode === 'off' ? '…' : '♪')
+          useUi.getState().showToast(mode === 'off' ? '點唱機停了，酒吧安靜下來。' : `點唱機換歌：「${name}」`)
+        },
+      },
       {
         id: 'bar-dart', label: '射飛鏢', pos: { x: 4.3, z: -1 }, r: 1.2,
         action: () => {
@@ -189,9 +232,10 @@ export function BarScene() {
       {/* 點唱機 */}
       <group position={[-4, 0, -3.4]}>
         <RoundedBox args={[0.9, 1.4, 0.6]} radius={0.2} position-y={0.7} material={tm('#c9563c')} />
-        <mesh position={[0, 1.0, 0.31]} material={glowMats.bulb}>
+        <mesh position={[0, 1.0, 0.31]} material={tm('#5a3a30')}>
           <circleGeometry args={[0.3, 20]} />
         </mesh>
+        <JukeLight />
       </group>
       {/* 飛鏢靶 */}
       <mesh position={[4.88, 1.6, -1]} rotation-y={-Math.PI / 2} material={tm('#e86b5a')}>
