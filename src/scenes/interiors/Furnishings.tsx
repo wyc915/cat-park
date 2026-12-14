@@ -42,8 +42,9 @@ export function Mug({ x, y, z, color = '#ffffff' }: { x: number; y: number; z: n
       <mesh position-y={0.07} castShadow material={tm(color)}>
         <cylinderGeometry args={[0.07, 0.06, 0.14, 12]} />
       </mesh>
-      <mesh position-y={0.135} material={tm('#6b4232')}>
-        <cylinderGeometry args={[0.062, 0.062, 0.01, 12]} />
+      {/* 咖啡表面要比杯口高一點，兩個面重疊在同一高度會互相搶著畫而閃爍 */}
+      <mesh position-y={0.144} material={tm('#6b4232')}>
+        <cylinderGeometry args={[0.062, 0.062, 0.008, 12]} />
       </mesh>
     </group>
   )
