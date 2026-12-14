@@ -1,4 +1,4 @@
-export type ShopId = 'store' | 'cafe' | 'supermarket' | 'restaurant' | 'bar' | 'boutique' | 'post'
+export type ShopId = 'store' | 'cafe' | 'supermarket' | 'restaurant' | 'bar' | 'boutique' | 'post' | 'florist' | 'bakery'
 
 export interface ShopDef {
   title: string
@@ -15,6 +15,8 @@ export const SHOPS: Record<ShopId, ShopDef> = {
   bar: { title: '🍸 月光酒吧', items: ['catnipSoda', 'milkCocktail'] },
   boutique: { title: '👗 妮妮服飾', rotate: 6, items: ['hatStraw', 'hatBeanie', 'hatBow', 'hatBeret', 'hatSanta', 'hatCrown', 'neckBell', 'neckBandana', 'neckBowtie', 'faceGlasses', 'faceSunglasses'] },
   post: { title: '📮 郵局', items: ['letter'] },
+  florist: { title: '💐 小葵花店', items: ['bouquetMini', 'bouquetSun', 'bouquetRose', 'seedTulip', 'seedCosmos', 'seedRose', 'seedPansy'], },
+  bakery: { title: '🥐 麥麥麵包坊', items: ['breadCroissant', 'breadToast', 'breadPaw', 'breadBaguette', 'breadMelon'] },
 }
 
 import { dailyPick, dailySale, inSeason } from '../systems/daily'

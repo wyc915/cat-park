@@ -68,6 +68,26 @@ export function buildAccessory(id: string): { obj: THREE.Object3D; dispose: () =
       }
       add(new THREE.SphereGeometry(0.1, 10, 8), '#ffffff', [0, 0.21, 0])
       break
+    case 'hatBaker':
+      // 米色頭巾＋後面打結
+      add(new THREE.SphereGeometry(0.21, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#f3e2c0', [0, -0.03, 0], [0, 0, 0], [1, 0.6, 1])
+      add(new THREE.TorusGeometry(0.205, 0.025, 8, 28), '#d9934a', [0, -0.03, 0], [Math.PI / 2, 0, 0])
+      add(new THREE.SphereGeometry(0.045, 10, 8), '#f3e2c0', [-0.04, 0.0, -0.21])
+      add(new THREE.SphereGeometry(0.045, 10, 8), '#f3e2c0', [0.04, 0.0, -0.21])
+      break
+    case 'neckFlorist': {
+      // 一圈小花
+      const cs = ['#f29aa8', '#ffd27a', '#ffffff', '#c9a4e8']
+      add(new THREE.TorusGeometry(0.17, 0.018, 8, 28), '#7fbf68', [0, 0, -0.08], [Math.PI / 2 - 0.25, 0, 0])
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2
+        // 與頸圈同樣傾斜（繞 x 軸轉 π/2-0.25）
+        const t = Math.PI / 2 - 0.25
+        const sy = Math.cos(a) * 0.17
+        add(new THREE.SphereGeometry(0.038, 10, 8), cs[i % cs.length], [Math.sin(a) * 0.17, sy * Math.cos(t), sy * Math.sin(t) - 0.08])
+      }
+      break
+    }
     case 'neckApron':
       add(new THREE.TorusGeometry(0.17, 0.02, 8, 28), '#3f9a6a', [0, 0, -0.08], [Math.PI / 2 - 0.25, 0, 0])
       add(new THREE.BoxGeometry(0.2, 0.22, 0.03), '#3f9a6a', [0, -0.12, 0.08], [0.25, 0, 0])

@@ -37,12 +37,14 @@ const LibraryScene = more('LibraryScene')
 const SalonScene = more('SalonScene')
 const TownhallScene = more('TownhallScene')
 const MuseumScene = more('MuseumScene')
+const FloristScene = more('FloristScene')
+const BakeryScene = more('BakeryScene')
 const VisitScene = lazy(() => import('./scenes/interiors/VisitScene').then((m) => ({ default: m.VisitScene })))
 
 const SCENES: Record<Exclude<SceneId, 'creator'>, ComponentType> = {
   world: WorldScene, cafe: CafeScene, store: StoreScene, home: HomeScene, furniture: FurnitureStoreScene, boutique: BoutiqueScene,
   restaurant: RestaurantScene, bar: BarScene, supermarket: SupermarketScene, post: PostScene, library: LibraryScene, salon: SalonScene,
-  townhall: TownhallScene, museum: MuseumScene, visit: VisitScene,
+  townhall: TownhallScene, museum: MuseumScene, visit: VisitScene, florist: FloristScene, bakery: BakeryScene,
 }
 
 import { birthdayNpcs } from './systems/residents'

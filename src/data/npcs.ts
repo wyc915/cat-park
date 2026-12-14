@@ -7,7 +7,7 @@ import type { Pose } from '../cat/CatModel'
 export type Personality = 'gentle' | 'lazy' | 'peppy' | 'cool' | 'smart'
 export type SceneKey =
   | 'world' | 'cafe' | 'store' | 'home' | 'furniture' | 'boutique' | 'restaurant' | 'bar' | 'supermarket'
-  | 'post' | 'library' | 'salon' | 'townhall' | 'museum' | 'visit'
+  | 'post' | 'library' | 'salon' | 'townhall' | 'museum' | 'visit' | 'florist' | 'bakery'
 
 export interface ScheduleEntry {
   from: number
@@ -57,6 +57,34 @@ export interface NpcDef {
 const L = (breed: CatLook['breed'], pattern: CatLook['pattern'], color1: string, color2: string, eye: string): CatLook => ({ breed, pattern, color1, color2, eye })
 
 export const NPCS: Record<string, NpcDef> = {
+  hana: {
+    id: 'hana', name: '小葵', title: '花店店長', personality: 'gentle',
+    look: L('fold', 'calico', '#f0b25a', '#6b5444', '#6cbf5a'), wear: { hat: 'hatStraw' },
+    likes: ['flowerRose', 'flowerTulip', 'petal', 'clover'],
+    hello: '歡迎光臨～我是小葵。每一朵花都是今天早上剛到的，挑一束喜歡的吧。',
+    schedule: [
+      { from: 8, to: 18, scene: 'florist', x: 0, z: -2.6, y: 0.5 },
+      { from: 18, to: 20, scene: 'world', x: 11, z: 21, waypoints: [[11, 21], [18.5, 26.5], [20.6, 21]], note: '去看看公園的花開了沒' },
+    ],
+    actions: [
+      { kind: 'shop', shop: 'florist', label: '💐 買花' },
+      { kind: 'job', job: 'florist', label: '💼 打工：花藝師' },
+    ],
+  },
+  mugi: {
+    id: 'mugi', name: '麥麥', title: '麵包師傅', personality: 'peppy',
+    look: L('munchkin', 'tabby', '#e8c48a', '#c98f4a', '#58a6e0'),
+    likes: ['milk', 'egg', 'flour', 'apple'],
+    hello: '剛出爐的麵包～好香對不對！我是麵包師傅麥麥，每天四點就起床揉麵團喔！',
+    schedule: [
+      { from: 6, to: 15, scene: 'bakery', x: 0, z: -2.6, y: 0.5 },
+      { from: 15, to: 17, scene: 'world', x: 0, z: 4.4, yaw: Math.PI, pose: 'sit', note: '收工了，在廣場長椅休息' },
+    ],
+    actions: [
+      { kind: 'shop', shop: 'bakery', label: '🥐 買麵包' },
+      { kind: 'job', job: 'baker', label: '💼 打工：麵包師傅' },
+    ],
+  },
   miaoji: {
     id: 'miaoji', name: '喵吉', title: '旅行商人', personality: 'cool',
     look: L('longhair', 'tabby', '#b07a4a', '#e8d2b0', '#5ab0a0'), wear: { hat: 'hatBeret', neck: 'neckBandana' },

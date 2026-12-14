@@ -7,7 +7,7 @@ import { todayKey } from './time'
 /** 居民生日 [月, 日] */
 export const BIRTHDAYS: Record<string, [number, number]> = {
   coco: [3, 21], afei: [8, 8], xiaoxue: [1, 15], mumu: [10, 3], nini: [5, 20], yoruko: [11, 30], daifuku: [9, 12],
-  mimi: [4, 4], feifei: [6, 18], amo: [2, 9], jianjian: [7, 27], laoye: [12, 14], boshi: [12, 2], panghu: [2, 22], doudou: [6, 1],
+  mimi: [4, 4], feifei: [6, 18], amo: [2, 9], jianjian: [7, 27], laoye: [12, 14], boshi: [12, 2], panghu: [2, 22], doudou: [6, 1], hana: [4, 18], mugi: [9, 23],
 }
 export function isBirthday(id: string, d = new Date()) {
   const b = BIRTHDAYS[id]

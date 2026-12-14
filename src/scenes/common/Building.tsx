@@ -36,7 +36,7 @@ export interface BuildingStyle {
   extras?: Extra[]
 }
 
-export type Extra = 'terrace' | 'mailbox' | 'crates' | 'lanterns' | 'pole' | 'turret' | 'columns' | 'upper' | 'planks' | 'ac' | 'noren'
+export type Extra = 'terrace' | 'mailbox' | 'crates' | 'lanterns' | 'pole' | 'turret' | 'columns' | 'upper' | 'planks' | 'ac' | 'noren' | 'flowerstand' | 'breads'
 
 // ── 軟陶材質（依顏色快取） ──
 const clayCache = new Map<string, THREE.MeshStandardMaterial>()
@@ -562,6 +562,48 @@ export function buildBuilding(s: BuildingStyle) {
     k.c(sphere(0.14), '#f3c98a', [x, h + 2.0, z])
     k.c(arch(0.5, 0.75, 0.04, 0.01), s.trim, [x + 0.2, h - 1.15, z + 0.74], [0, 0.3, 0])
     k.add(arch(0.36, 0.6, 0.02, 0.01), glowMats.window, [x + 0.21, h - 1.08, z + 0.79], [0, 0.3, 0])
+  }
+  if (ex.has('flowerstand')) {
+    // 門口兩側的三層花架，擺滿小盆花；牆上掛兩個吊籃
+    const pots = ['#f29aa8', '#ffd27a', '#f6a98a', '#c9a4e8', '#ffffff', '#f29aa8']
+    for (const sx of [-1, 1]) {
+      const x = sx * (s.w / 2 - 0.95)
+      const z = front + 0.5
+      for (let t = 0; t < 3; t++) {
+        const y = 0.3 + t * 0.32
+        const zz = z + 0.3 - t * 0.25
+        k.c(rbox(1.5, 0.08, 0.34, 0.03), '#f6ead2', [x, y, zz])
+        for (let i = 0; i < 3; i++) {
+          const px = x - 0.45 + i * 0.45
+          k.c(cyl(0.13, 0.1, 0.2, 12), '#e0956c', [px, y + 0.14, zz])
+          k.c(sphere(0.15, 12, 8), '#7fbf68', [px, y + 0.3, zz])
+          k.c(sphere(0.09, 10, 8), pots[(i + t * 2 + (sx > 0 ? 1 : 0)) % pots.length], [px + 0.04, y + 0.4, zz + 0.05])
+        }
+      }
+      for (const lx of [-0.25, 0.25]) k.c(rbox(0.05, 1.2, 0.05, 0.02), '#f6ead2', [x + lx * 2.6, 0.6, z + 0.05])
+      // 吊籃
+      const hx = sx * (s.w / 2 - 0.45)
+      k.c(cyl(0.01, 0.01, 0.4, 4), INK, [hx, s.h - 0.3, front + 0.35])
+      k.c(new THREE.SphereGeometry(0.26, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), '#c99a74', [hx, s.h - 0.5, front + 0.35])
+      k.c(sphere(0.26, 14, 10), '#7fbf68', [hx, s.h - 0.48, front + 0.35], [0, 0, 0], [1, 0.6, 1])
+      for (let i = 0; i < 4; i++) k.c(sphere(0.08, 10, 8), pots[(i + (sx > 0 ? 2 : 0)) % pots.length], [hx + Math.cos(i * 1.6) * 0.18, s.h - 0.38, front + 0.35 + Math.sin(i * 1.6) * 0.18])
+    }
+  }
+  if (ex.has('breads')) {
+    // 門邊的麵包展示架：木架上擺可頌、長棍、圓麵包；屋頂一支冒煙的磚煙囪
+    const x = s.w / 2 - 0.9
+    const z = front + 0.55
+    k.c(rbox(1.3, 0.9, 0.5, 0.06), WOOD, [x, 0.45, z])
+    k.c(rbox(1.4, 0.06, 0.6, 0.03), '#f6ead2', [x, 0.92, z])
+    const crust = '#d9934a'
+    k.c(cyl(0.09, 0.09, 0.9, 12), crust, [x, 1.04, z - 0.1], [0, 0, Math.PI / 2 - 0.1])
+    for (let i = 0; i < 3; i++) k.c(sphere(0.15, 14, 10), i === 1 ? '#c27a3a' : crust, [x - 0.4 + i * 0.4, 1.05, z + 0.12], [0, 0, 0], [1.2, 0.8, 1])
+    for (let i = -2; i <= 2; i++) k.c(sphere(0.07 - Math.abs(i) * 0.008, 10, 8), crust, [x - 0.1 + i * 0.07, 1.04 - Math.abs(i) * 0.02, z + 0.26], [0, 0, i * 0.3], [1, 1.2, 0.9])
+    // 門另一邊立一塊黑板（畫著麵包，不寫字）
+    const bx = -s.w / 2 + 0.9
+    k.c(rbox(0.75, 1.0, 0.08, 0.05), '#8a6448', [bx, 0.7, front + 0.6], [-0.2, 0, 0])
+    k.c(rbox(0.6, 0.8, 0.04, 0.03), '#5b6b62', [bx, 0.72, front + 0.65], [-0.2, 0, 0])
+    k.c(sphere(0.14, 12, 8), crust, [bx, 0.76, front + 0.68], [-0.2, 0, 0], [1.3, 0.8, 0.3])
   }
   if (ex.has('planks')) {
     // 門邊堆著木板與一張小椅子
