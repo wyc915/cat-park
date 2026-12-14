@@ -90,6 +90,10 @@ export function HomeScene() {
             )
           },
         })
+      } else if (p.type === 'workbench') {
+        list.push({ id: `f-${p.uid}`, label: '🔨 手作', pos: c, r, action: () => useUi.getState().setModal({ kind: 'craft' }) })
+      } else if (p.type === 'logStool') {
+        list.push({ id: `f-${p.uid}`, label: '坐下', pos: c, r, action: () => (seat(0.46, 'sit'), sfx('place')) })
       } else if (p.type === 'stove') {
         list.push({ id: `f-${p.uid}`, label: '做料理', pos: c, r, action: () => useUi.getState().setModal({ kind: 'cook' }) })
       } else if (FUN[p.type]) {

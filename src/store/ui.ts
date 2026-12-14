@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import type { SceneKey } from '../data/npcs'
 import type { ShopId } from '../data/shops'
 import type { Interactable } from '../scenes/common/types'
+import { seasonOf, weatherOf, type Season, type Weather } from '../systems/weather'
 
 export type SceneId = 'creator' | SceneKey
 export type Modal =
@@ -18,6 +19,7 @@ export type Modal =
   | { kind: 'gacha' }
   | { kind: 'quests' }
   | { kind: 'cook' }
+  | { kind: 'craft' }
   | { kind: 'expand' }
   | { kind: 'salon' }
   | { kind: 'museum'; view?: boolean }
@@ -46,6 +48,13 @@ interface UiState {
   decorPick: { mode: 'new'; type: string } | { mode: 'move'; uid: string } | null
   decorSelected: string | null
   photo: boolean
+  weather: Weather
+  season: Season
+  weatherOverride: Weather | null
+  seasonOverride: Season | null
+  refreshWeather: () => void
+  setWeatherOverride: (w: Weather | null) => void
+  setSeasonOverride: (s: Season | null) => void
   setPhoto: (on: boolean) => void
   goTo: (scene: SceneId, spawn: [number, number, number]) => void
   setModal: (m: Modal) => void
@@ -73,6 +82,24 @@ export const useUi = create<UiState>()((set, get) => ({
   decorPick: null,
   decorSelected: null,
   photo: false,
+  weather: weatherOf(),
+  season: seasonOf(),
+  weatherOverride: null,
+  seasonOverride: null,
+  refreshWeather: () => {
+    const s = get()
+    const weather = s.weatherOverride ?? weatherOf(new Date(), Math.floor(s.hour))
+    const season = s.seasonOverride ?? seasonOf()
+    if (weather !== s.weather || season !== s.season) set({ weather, season })
+  },
+  setWeatherOverride: (weatherOverride) => {
+    set({ weatherOverride })
+    get().refreshWeather()
+  },
+  setSeasonOverride: (seasonOverride) => {
+    set({ seasonOverride })
+    get().refreshWeather()
+  },
   setPhoto: (photo) => set({ photo, modal: null }),
   goTo: (scene, spawn) => {
     if (get().fading) return

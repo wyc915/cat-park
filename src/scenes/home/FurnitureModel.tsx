@@ -6,6 +6,161 @@ import { glowMats } from '../common/SceneLighting'
 /** 程式化家具模型。原點在佔地中心，正面朝 +z */
 export function FurnitureModel({ type }: { type: FurnitureId }) {
   switch (type) {
+    case 'logStool':
+      return (
+        <group>
+          <mesh position-y={0.22} castShadow material={tm('#a8774e')}>
+            <cylinderGeometry args={[0.26, 0.28, 0.44, 14]} />
+          </mesh>
+          <mesh position-y={0.445} material={tm('#e0c08e')}>
+            <cylinderGeometry args={[0.24, 0.24, 0.02, 14]} />
+          </mesh>
+        </group>
+      )
+    case 'workbench':
+      return (
+        <group>
+          <RoundedBox args={[1.7, 0.12, 0.75]} radius={0.04} position-y={0.62} castShadow receiveShadow material={tm('#c9935e')} />
+          {[[-0.72, -0.28], [0.72, -0.28], [-0.72, 0.28], [0.72, 0.28]].map(([x, z]) => (
+            <mesh key={`${x}${z}`} position={[x, 0.3, z]} castShadow material={tm('#8a6448')}>
+              <boxGeometry args={[0.1, 0.6, 0.1]} />
+            </mesh>
+          ))}
+          <mesh position={[-0.4, 0.74, 0]} rotation-y={0.4} castShadow material={tm('#7a7f88')}>
+            <boxGeometry args={[0.3, 0.08, 0.1]} />
+          </mesh>
+          <mesh position={[-0.25, 0.71, 0.05]} rotation-y={0.4} material={tm('#8a5a3c')}>
+            <boxGeometry args={[0.3, 0.04, 0.05]} />
+          </mesh>
+          <mesh position={[0.45, 0.74, -0.1]} castShadow material={tm('#e0c08e')}>
+            <boxGeometry args={[0.45, 0.12, 0.3]} />
+          </mesh>
+        </group>
+      )
+    case 'fruitBasket':
+      return (
+        <group>
+          <mesh position-y={0.18} castShadow material={tm('#c9935e')}>
+            <cylinderGeometry args={[0.32, 0.24, 0.36, 14]} />
+          </mesh>
+          {[[0.1, '#e0453f'], [-0.1, '#f29a2e'], [0, '#f6a7a0']].map(([x, c], i) => (
+            <mesh key={i} position={[x as number, 0.4, i === 2 ? 0.1 : -0.04]} castShadow material={tm(c as string)}>
+              <sphereGeometry args={[0.12, 10, 8]} />
+            </mesh>
+          ))}
+        </group>
+      )
+    case 'clayPot':
+      return (
+        <group>
+          <mesh position-y={0.26} castShadow material={tm('#c27a52')}>
+            <sphereGeometry args={[0.3, 14, 10]} />
+          </mesh>
+          <mesh position-y={0.5} material={tm('#a8613e')}>
+            <cylinderGeometry args={[0.16, 0.2, 0.12, 14]} />
+          </mesh>
+          {[0, 1.2, 2.4, 3.6, 4.8].map((a) => (
+            <mesh key={a} position={[Math.cos(a) * 0.08, 0.72, Math.sin(a) * 0.08]} rotation={[Math.sin(a) * 0.4, 0, Math.cos(a) * 0.4]} material={tm('#6fb86a')}>
+              <coneGeometry args={[0.05, 0.4, 6]} />
+            </mesh>
+          ))}
+        </group>
+      )
+    case 'sakuraLamp':
+      return (
+        <group>
+          <mesh position-y={0.4} material={tm('#8a6448')}>
+            <cylinderGeometry args={[0.04, 0.06, 0.8, 8]} />
+          </mesh>
+          <mesh position-y={0.95} castShadow material={glowMats.bulb}>
+            <sphereGeometry args={[0.28, 14, 10]} />
+          </mesh>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <mesh key={i} position={[Math.cos(i * 1.26) * 0.26, 1.0 + (i % 2) * 0.1, Math.sin(i * 1.26) * 0.26]} material={tm('#f4b8c8')}>
+              <sphereGeometry args={[0.1, 8, 6]} />
+            </mesh>
+          ))}
+        </group>
+      )
+    case 'stoneLantern':
+      return (
+        <group>
+          <mesh position-y={0.1} castShadow material={tm('#a7a29a')}>
+            <cylinderGeometry args={[0.28, 0.32, 0.2, 8]} />
+          </mesh>
+          <mesh position-y={0.4} material={tm('#a7a29a')}>
+            <cylinderGeometry args={[0.1, 0.12, 0.4, 8]} />
+          </mesh>
+          <mesh position-y={0.72} castShadow material={glowMats.window}>
+            <boxGeometry args={[0.34, 0.26, 0.34]} />
+          </mesh>
+          <mesh position-y={0.96} castShadow material={tm('#958f86')}>
+            <coneGeometry args={[0.36, 0.25, 4]} />
+          </mesh>
+        </group>
+      )
+    case 'pineTree':
+      return (
+        <group>
+          <mesh position-y={0.15} material={tm('#c27a52')}>
+            <cylinderGeometry args={[0.2, 0.16, 0.3, 12]} />
+          </mesh>
+          {[0, 1, 2].map((i) => (
+            <mesh key={i} position-y={0.45 + i * 0.25} castShadow material={tm('#4f8a5a')}>
+              <coneGeometry args={[0.32 - i * 0.08, 0.36, 10]} />
+            </mesh>
+          ))}
+          {[0, 2.1, 4.2].map((a) => (
+            <mesh key={a} position={[Math.cos(a) * 0.2, 0.5, Math.sin(a) * 0.2]} material={tm('#8a5a3c')}>
+              <sphereGeometry args={[0.06, 8, 6]} />
+            </mesh>
+          ))}
+        </group>
+      )
+    case 'ironLamp':
+      return (
+        <group>
+          <mesh position-y={0.03} material={tm('#3a3a40')}>
+            <cylinderGeometry args={[0.2, 0.22, 0.06, 12]} />
+          </mesh>
+          <mesh position-y={0.7} material={tm('#3a3a40')}>
+            <cylinderGeometry args={[0.025, 0.025, 1.3, 8]} />
+          </mesh>
+          <mesh position-y={1.4} castShadow material={glowMats.bulb}>
+            <octahedronGeometry args={[0.18, 0]} />
+          </mesh>
+        </group>
+      )
+    case 'wreath':
+      return (
+        <group position-y={0.02}>
+          <mesh rotation-x={-Math.PI / 2} material={tm('#6f9a52')}>
+            <torusGeometry args={[0.3, 0.09, 8, 18]} />
+          </mesh>
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <mesh key={i} position={[Math.cos(i * 0.785) * 0.3, 0.08, Math.sin(i * 0.785) * 0.3]} material={tm('#8a5a3c')}>
+              <sphereGeometry args={[0.06, 8, 6]} />
+            </mesh>
+          ))}
+        </group>
+      )
+    case 'cloverFrame':
+      return (
+        <group>
+          <RoundedBox args={[0.55, 0.65, 0.08]} radius={0.03} position={[0, 0.42, -0.2]} rotation-x={-0.15} castShadow material={tm('#c9935e')} />
+          <mesh position={[0, 0.43, -0.15]} rotation-x={-0.15} material={tm('#fff8ea')}>
+            <planeGeometry args={[0.42, 0.52]} />
+          </mesh>
+          {[0, 1, 2, 3].map((i) => (
+            <mesh key={i} position={[Math.cos(i * 1.57) * 0.06, 0.45 + Math.sin(i * 1.57) * 0.06, -0.14]} rotation-x={-0.15} material={tm('#5fae58')}>
+              <circleGeometry args={[0.06, 10]} />
+            </mesh>
+          ))}
+          <mesh position={[0, 0.1, -0.12]} material={tm('#8a6448')}>
+            <boxGeometry args={[0.3, 0.2, 0.2]} />
+          </mesh>
+        </group>
+      )
     case 'bed':
       return (
         <group>

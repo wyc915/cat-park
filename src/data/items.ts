@@ -1,4 +1,4 @@
-export type ItemCat = 'food' | 'fish' | 'bug' | 'tool' | 'ingredient' | 'dish' | 'wear' | 'letter'
+export type ItemCat = 'food' | 'fish' | 'bug' | 'tool' | 'ingredient' | 'dish' | 'wear' | 'letter' | 'material'
 export type WearSlot = 'hat' | 'neck' | 'face'
 
 export interface ItemDef {
@@ -34,6 +34,21 @@ const list: ItemDef[] = [
   { id: 'fishKoi', name: '錦鯉', icon: '🎏', cat: 'fish', price: 0, sell: 320, desc: '據說會帶來好運的稀有魚' },
   { id: 'fishGlow', name: '夜光魚', icon: '✨', cat: 'fish', price: 0, sell: 260, desc: '只在晚上出現，會發出淡淡藍光' },
   { id: 'fishSunrise', name: '朝霞魚', icon: '🌅', cat: 'fish', price: 0, sell: 220, desc: '只在清晨出現，鱗片是粉橘色的' },
+  { id: 'fishCarp', name: '鯉魚', icon: '🐟', cat: 'fish', price: 0, sell: 110, desc: '池塘裡的大塊頭' },
+  { id: 'fishBass', name: '鱸魚', icon: '🐟', cat: 'fish', price: 0, sell: 150, desc: '嘴巴很大，力氣也很大' },
+  { id: 'fishGoldfish', name: '金魚', icon: '🐠', cat: 'fish', price: 0, sell: 300, desc: '不知道是誰放生的，紅通通的好可愛' },
+  { id: 'fishTadpole', name: '蝌蚪', icon: '⚫', cat: 'fish', price: 0, sell: 20, desc: '春天池塘裡一群一群的' },
+  { id: 'fishFrog', name: '青蛙', icon: '🐸', cat: 'fish', price: 0, sell: 90, desc: '呱呱！蝌蚪長大了' },
+  { id: 'fishLoach', name: '泥鰍', icon: '🐟', cat: 'fish', price: 0, sell: 70, desc: '滑溜溜，抓不太住' },
+  { id: 'fishCatfish', name: '鯰魚', icon: '🐟', cat: 'fish', price: 0, sell: 220, desc: '長長的鬍鬚，傍晚才出來' },
+  { id: 'fishShrimp', name: '溪蝦', icon: '🦐', cat: 'fish', price: 0, sell: 110, desc: '夏天晚上會在水邊出現' },
+  { id: 'fishCrab', name: '毛蟹', icon: '🦀', cat: 'fish', price: 0, sell: 180, desc: '秋天最肥美' },
+  { id: 'fishSweetfish', name: '香魚', icon: '🐟', cat: 'fish', price: 0, sell: 240, desc: '身上有淡淡的西瓜香' },
+  { id: 'fishSnakehead', name: '雷魚', icon: '🐟', cat: 'fish', price: 0, sell: 300, desc: '夏天的大魚，咬鉤很兇' },
+  { id: 'fishSakura', name: '櫻花鉤吻鮭', icon: '🌸', cat: 'fish', price: 0, sell: 520, desc: '只在櫻花季出現的珍貴魚' },
+  { id: 'fishIce', name: '冰魚', icon: '🧊', cat: 'fish', price: 0, sell: 260, desc: '冬天才游出來，身體透明的' },
+  { id: 'fishTurtle', name: '烏龜', icon: '🐢', cat: 'fish', price: 0, sell: 350, desc: '下雨天會浮上來透氣' },
+  { id: 'fishRainbow', name: '雨虹魚', icon: '🌈', cat: 'fish', price: 0, sell: 450, desc: '只在雨天出現，鱗片像彩虹' },
   { id: 'boot', name: '舊靴子', icon: '👢', cat: 'fish', price: 0, sell: 5, desc: '……這不是魚' },
   // 蟲
   { id: 'bugWhite', name: '紋白蝶', icon: '🦋', cat: 'bug', price: 0, sell: 40, desc: '白天在花叢間飛舞' },
@@ -42,6 +57,32 @@ const list: ItemDef[] = [
   { id: 'bugLadybug', name: '瓢蟲', icon: '🐞', cat: 'bug', price: 0, sell: 60, desc: '紅底黑點，很幸運的蟲' },
   { id: 'bugFirefly', name: '螢火蟲', icon: '✨', cat: 'bug', price: 0, sell: 200, desc: '只在晚上的公園出現' },
   { id: 'bugMoth', name: '月蛾', icon: '🦋', cat: 'bug', price: 0, sell: 180, desc: '淡綠色的大蛾，晚上才看得到' },
+  { id: 'bugDamselfly', name: '豆娘', icon: '🪰', cat: 'bug', price: 0, sell: 90, desc: '比蜻蜓纖細，停下時翅膀合起來' },
+  { id: 'bugCicada', name: '蟬', icon: '🪲', cat: 'bug', price: 0, sell: 70, desc: '夏天的聲音' },
+  { id: 'bugDragonfly', name: '紅蜻蜓', icon: '🪰', cat: 'bug', price: 0, sell: 120, desc: '秋天的傍晚成群飛舞' },
+  { id: 'bugGrasshopper', name: '蚱蜢', icon: '🦗', cat: 'bug', price: 0, sell: 60, desc: '一跳就不見了' },
+  { id: 'bugMantis', name: '螳螂', icon: '🦗', cat: 'bug', price: 0, sell: 160, desc: '舉著兩把小鐮刀' },
+  { id: 'bugCricket', name: '蟋蟀', icon: '🦗', cat: 'bug', price: 0, sell: 90, desc: '秋天晚上唧唧叫' },
+  { id: 'bugBeetle', name: '獨角仙', icon: '🪲', cat: 'bug', price: 0, sell: 350, desc: '夏夜樹上的大力士' },
+  { id: 'bugStag', name: '鍬形蟲', icon: '🪲', cat: 'bug', price: 0, sell: 420, desc: '大顎很帥氣' },
+  { id: 'bugJewel', name: '彩虹吉丁蟲', icon: '🪲', cat: 'bug', price: 0, sell: 600, desc: '閃著金屬光澤的稀有甲蟲' },
+  { id: 'bugAnt', name: '螞蟻', icon: '🐜', cat: 'bug', price: 0, sell: 15, desc: '排成一列在搬東西' },
+  { id: 'bugPillbug', name: '西瓜蟲', icon: '🐛', cat: 'bug', price: 0, sell: 40, desc: '一碰就捲成一顆球' },
+  { id: 'bugSnail', name: '蝸牛', icon: '🐌', cat: 'bug', price: 0, sell: 120, desc: '下雨天才慢慢爬出來' },
+  { id: 'bugSnowfly', name: '雪蟲', icon: '❄️', cat: 'bug', price: 0, sell: 260, desc: '白白蓬蓬的，像會飛的雪' },
+  { id: 'bugWinterMoth', name: '冬尺蛾', icon: '🦋', cat: 'bug', price: 0, sell: 230, desc: '只在寒冷的冬夜飛' },
+  // 採集素材
+  { id: 'branch', name: '樹枝', icon: '🪵', cat: 'material', price: 0, sell: 5, desc: '搖樹會掉下來，手作的基本素材' },
+  { id: 'stone', name: '石頭', icon: '🪨', cat: 'material', price: 0, sell: 10, desc: '敲大石頭得到的' },
+  { id: 'clay', name: '黏土', icon: '🟤', cat: 'material', price: 0, sell: 15, desc: '可以捏成陶器' },
+  { id: 'iron', name: '鐵礦', icon: '⛓️', cat: 'material', price: 0, sell: 60, desc: '偶爾從石頭裡敲出來' },
+  { id: 'clover', name: '四葉草', icon: '🍀', cat: 'material', price: 0, sell: 250, desc: '找到會有好運！' },
+  { id: 'acorn', name: '橡實', icon: '🌰', cat: 'material', price: 0, sell: 20, desc: '秋天從樹上掉下來' },
+  { id: 'pinecone', name: '松果', icon: '🌲', cat: 'material', price: 0, sell: 20, desc: '冬天的樹下撿得到' },
+  { id: 'petal', name: '櫻花瓣', icon: '🌸', cat: 'material', price: 0, sell: 25, desc: '春天隨風飄落' },
+  { id: 'apple', name: '蘋果', icon: '🍎', cat: 'food', price: 0, sell: 40, energy: 12, desc: '小鎮果樹結的，脆脆甜甜' },
+  { id: 'orange', name: '橘子', icon: '🍊', cat: 'food', price: 0, sell: 40, energy: 12, desc: '酸酸甜甜，冬天最好吃' },
+  { id: 'peach', name: '桃子', icon: '🍑', cat: 'food', price: 0, sell: 40, energy: 12, desc: '軟軟的，香氣很濃' },
   // 食材（超市）
   { id: 'rice', name: '白米', icon: '🍚', cat: 'ingredient', price: 30, desc: '料理的基本' },
   { id: 'egg', name: '雞蛋', icon: '🥚', cat: 'ingredient', price: 20, desc: '新鮮雞蛋' },
@@ -80,5 +121,5 @@ const list: ItemDef[] = [
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(list.map((i) => [i.id, i]))
 
 export const CAT_LABEL: Record<ItemCat, string> = {
-  food: '食物', fish: '魚', bug: '昆蟲', tool: '工具', ingredient: '食材', dish: '料理', wear: '穿戴', letter: '信件',
+  food: '食物', fish: '魚', bug: '昆蟲', tool: '工具', ingredient: '食材', dish: '料理', wear: '穿戴', letter: '信件', material: '素材',
 }

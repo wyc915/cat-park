@@ -1,5 +1,6 @@
 import type { SaveData, DailyTask } from '../store/game'
 import { NPCS } from './npcs'
+import { MAIL_RECIPES } from './crafting'
 import { ITEMS } from './items'
 
 // ---------------- 新手任務 ----------------
@@ -49,6 +50,7 @@ export interface Book {
   icon: string
   text: string
   unlocks?: string
+  recipe?: string // 讀了學會的手作配方
 }
 export const BOOKS: Book[] = [
   { id: 'bookHealthy', title: '健康貓的一週菜單', icon: '📗', text: '「雞肉加上新鮮蔬菜，就是最營養的一餐。」\n\n學會了：雞肉沙拉', unlocks: 'dishSalad' },
@@ -56,6 +58,8 @@ export const BOOKS: Book[] = [
   { id: 'bookJapanese', title: '深夜食堂的秘密', icon: '📘', text: '「熱騰騰的白飯放上鮭魚，倒入熱茶……深夜最需要的味道。」\n\n學會了：鮭魚茶泡飯', unlocks: 'dishSalmonRice' },
   { id: 'bookHistory', title: '貓貓小鎮的歷史', icon: '📙', text: '很久很久以前，一隻迷路的三花貓在噴水池旁睡著了。醒來時，身邊多了好多貓……這就是小鎮的開始。' },
   { id: 'bookStars', title: '星座與貓', icon: '📓', text: '冬天的夜空，可以看到「大貓座」。據說對著它許願，隔天會釣到錦鯉。' },
+  { id: 'bookStone', title: '石頭與光', icon: '📔', text: '「把石頭疊起來，中間留一個小窗，放進一盞燈——夜晚的路就不怕黑了。」\n\n學會了手作配方：石燈籠', recipe: 'stoneLantern' },
+  { id: 'bookWinter', title: '冬天的小手作', icon: '📕', text: '「冬天的樹下有好多松果。把它們一顆一顆黏起來，就是一棵不會掉葉子的小樹。」\n\n學會了手作配方：松果小樹', recipe: 'pineTree' },
   { id: 'bookBugs', title: '昆蟲圖鑑', icon: '📒', text: '螢火蟲只在晚上出現，紋白蝶喜歡白天的花叢，月蛾則在黃昏後才會飛出來。' },
 ]
 
@@ -108,6 +112,9 @@ export function makeDailyMail(s: SaveData) {
       const npc = NPCS[id]
       const lines = MAIL_LINES[npc.personality]
       const gift = f >= 20 ? npc.likes[Math.floor(Math.random() * npc.likes.length)] : undefined
+      const known = s.recipes ?? []
+      const rcp = f >= 12 && Math.random() < 0.35 ? MAIL_RECIPES.find((r) => !known.includes(r)) : undefined
+      if (rcp) return { from: id, title: `來自${npc.name}的信`, text: `${lines[Math.floor(Math.random() * lines.length)]}\n\n對了，我抄了一份手作配方給你，試試看吧！`, recipe: rcp }
       return { from: id, title: `來自${npc.name}的信`, text: lines[Math.floor(Math.random() * lines.length)], gift: gift && ITEMS[gift] ? gift : undefined }
     })
 }

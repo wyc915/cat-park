@@ -7,6 +7,7 @@ import { PERIOD_LABEL, formatHour, periodOf } from '../systems/time'
 import { Joystick } from './Joystick'
 import { DecorPanel } from './DecorPanel'
 import { PhotoMode } from './PhotoMode'
+import { SEASON_LABEL, WEATHER_LABEL } from '../systems/weather'
 
 const sceneName = (scene: SceneId) => (scene === 'world' ? '貓貓小鎮' : scene === 'creator' ? '' : buildingOf(scene)?.name ?? '')
 
@@ -34,6 +35,8 @@ export function Hud() {
   const questBadge = useQuestBadge()
   const unread = useGame((s) => s.mail.some((m) => !m.read))
   const period = PERIOD_LABEL[periodOf(hour)]
+  const weather = useUi((s) => s.weather)
+  const season = useUi((s) => s.season)
   const photo = useUi((s) => s.photo)
   if (photo) return <PhotoMode />
 
@@ -44,6 +47,9 @@ export function Hud() {
           <div className="status-name">{profile?.name}</div>
           <div className="status-row">
             <span title="時間">{period.icon} {period.name} {formatHour(hour)}{override !== null && <em className="tag">預覽</em>}</span>
+          </div>
+          <div className="status-row muted-row">
+            <span title="季節與天氣">{SEASON_LABEL[season].icon} {SEASON_LABEL[season].name}・{WEATHER_LABEL[weather].icon} {WEATHER_LABEL[weather].name}</span>
           </div>
           <div className="status-row">
             <span className="money">🐟 {money.toLocaleString()}</span>

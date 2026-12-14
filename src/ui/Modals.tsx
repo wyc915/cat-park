@@ -8,9 +8,11 @@ import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { setVolumes, sfx, voice } from '../systems/audio'
 import { openNpcDialog, voicePitch } from '../systems/npc'
+import { teachRecipe } from '../systems/crafting'
 import { emote, talking } from '../systems/playerAction'
 import { formatHour } from '../systems/time'
 import { QUALITY_LABEL, autoTier } from '../systems/quality'
+import { SEASON_LABEL, WEATHER_LABEL, type Season, type Weather } from '../systems/weather'
 // 小遊戲與活動視窗延後載入
 const AssemblyJob = lazy(() => import('./AssemblyJob').then((m) => ({ default: m.AssemblyJob })))
 const CashierGame = lazy(() => import('./CashierGame').then((m) => ({ default: m.CashierGame })))
@@ -18,6 +20,7 @@ type ActMod = typeof import('./ActivityModals')
 const act = <K extends keyof ActMod>(k: K) => lazy(() => import('./ActivityModals').then((m) => ({ default: m[k] as ActMod[K] })))
 const CatchGame = act('CatchGame')
 const CookSheet = act('CookSheet')
+const CraftSheet = act('CraftSheet')
 const ExpandSheet = act('ExpandSheet')
 const Gacha = act('Gacha')
 const LibrarySheet = act('LibrarySheet')
@@ -90,6 +93,8 @@ function ModalBody() {
       return <QuestSheet />
     case 'cook':
       return <CookSheet />
+    case 'craft':
+      return <CraftSheet />
     case 'expand':
       return <ExpandSheet />
     case 'salon':
@@ -130,6 +135,8 @@ function runAction(npcId: string, a: NpcAction) {
       return ui.setModal({ kind: 'post' })
     case 'townhall':
       return ui.setModal({ kind: 'townhall' })
+    case 'recipe':
+      return teachRecipe()
   }
   void npcId
 }
@@ -458,6 +465,8 @@ const JOB_NAME: Record<string, string> = { barista: '咖啡師', cashier: '收�
 
 function Settings() {
   const override = useUi((s) => s.hourOverride)
+  const weatherO = useUi((s) => s.weatherOverride)
+  const seasonO = useUi((s) => s.seasonOverride)
   const jobs = useGame((s) => s.jobs)
   const settings = useGame((s) => s.settings)
   const [code, setCode] = useState('')
@@ -520,6 +529,20 @@ function Settings() {
           <span>{formatHour(override)}</span>
         </div>
       )}
+
+      <div className="field-label">天氣與季節預覽（除錯用）</div>
+      <div className="chips row">
+        <button className={`chip small ${weatherO === null ? 'on' : ''}`} onClick={() => useUi.getState().setWeatherOverride(null)}>跟現實</button>
+        {(Object.keys(WEATHER_LABEL) as Weather[]).map((w) => (
+          <button key={w} className={`chip small ${weatherO === w ? 'on' : ''}`} onClick={() => useUi.getState().setWeatherOverride(w)}>{WEATHER_LABEL[w].icon} {WEATHER_LABEL[w].name}</button>
+        ))}
+      </div>
+      <div className="chips row" style={{ marginTop: 6 }}>
+        <button className={`chip small ${seasonO === null ? 'on' : ''}`} onClick={() => useUi.getState().setSeasonOverride(null)}>跟現實</button>
+        {(Object.keys(SEASON_LABEL) as Season[]).map((k) => (
+          <button key={k} className={`chip small ${seasonO === k ? 'on' : ''}`} onClick={() => useUi.getState().setSeasonOverride(k)}>{SEASON_LABEL[k].icon} {SEASON_LABEL[k].name}</button>
+        ))}
+      </div>
 
       <div className="field-label">打工紀錄</div>
       {Object.keys(jobs).length === 0 ? (

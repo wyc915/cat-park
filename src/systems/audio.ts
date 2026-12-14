@@ -92,7 +92,7 @@ function noise(t: number, dur: number, gain: number, freq: number, q = 1, dest?:
   src.start(t)
 }
 
-export type Sfx = 'click' | 'coin' | 'buy' | 'splash' | 'bite' | 'catch' | 'fail' | 'meow' | 'door' | 'pour' | 'ding' | 'sparkle' | 'scan' | 'place'
+export type Sfx = 'click' | 'coin' | 'buy' | 'splash' | 'bite' | 'catch' | 'fail' | 'meow' | 'door' | 'pour' | 'ding' | 'sparkle' | 'scan' | 'place' | 'rustle' | 'knock' | 'pick' | 'thud' | 'craft'
 
 export function sfx(name: Sfx) {
   if (!ctx || vol.sfx <= 0) return
@@ -112,6 +112,27 @@ export function sfx(name: Sfx) {
     case 'catch': [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.08, 0.25, 'triangle', 0.3, d)); break
     case 'fail': tone(392, t, 0.18, 'triangle', 0.3, d, 262); break
     case 'door': tone(220, t, 0.12, 'sine', 0.4, d); tone(330, t + 0.1, 0.15, 'sine', 0.3, d); break
+    case 'rustle':
+      for (let i = 0; i < 4; i++) noise(t + i * 0.07, 0.12, 0.5, 3000 + Math.random() * 1500, 0.7)
+      break
+    case 'knock':
+      tone(160, t, 0.1, 'sine', 0.6, d, 90)
+      noise(t, 0.05, 0.4, 1200, 2)
+      break
+    case 'pick':
+      tone(784, t, 0.07, 'triangle', 0.3, d)
+      tone(1175, t + 0.06, 0.12, 'triangle', 0.25, d)
+      break
+    case 'thud':
+      tone(220, t, 0.08, 'sine', 0.35, d, 140)
+      break
+    case 'craft':
+      for (let i = 0; i < 3; i++) {
+        tone(260, t + i * 0.16, 0.08, 'sine', 0.5, d, 150)
+        noise(t + i * 0.16, 0.05, 0.4, 1500, 2)
+      }
+      ;[784, 988, 1319].forEach((f, i) => tone(f, t + 0.55 + i * 0.08, 0.25, 'triangle', 0.28, d))
+      break
     case 'meow': {
       const base = 600 + Math.random() * 200
       tone(base, t, 0.35, 'sawtooth', 0.08, d, base * 1.4)
@@ -197,8 +218,9 @@ export function footstep(surface: Surface, run: boolean) {
 
 // ---------- 環境音 ----------
 /** 由場景設定：是否在戶外、離噴水池多遠 */
-export const ambient = { outdoor: false, fountain: 99 }
+export const ambient = { outdoor: false, fountain: 99, weather: 'sunny' as string }
 let waterGain: GainNode | null = null
+let rainGain: GainNode | null = null
 
 function startAmbient() {
   if (!ctx) return
@@ -220,12 +242,23 @@ function startAmbient() {
   f.connect(waterGain)
   waterGain.connect(ambGain)
   src.start()
+  // 雨聲：同一段噪音走低通，室內小聲一點
+  const rf = ctx.createBiquadFilter()
+  rf.type = 'lowpass'
+  rf.frequency.value = 1100
+  rainGain = ctx.createGain()
+  rainGain.gain.value = 0
+  src.connect(rf)
+  rf.connect(rainGain)
+  rainGain.connect(ambGain)
 
   setInterval(() => {
-    if (!ctx || !waterGain) return
+    if (!ctx || !waterGain || !rainGain) return
     const t = ctx.currentTime
     const w = ambient.outdoor ? Math.max(0, 1 - ambient.fountain / 9) ** 2 * 0.5 : 0
     waterGain.gain.setTargetAtTime(w, t, 0.3)
+    rainGain.gain.setTargetAtTime(ambient.weather === 'rain' ? (ambient.outdoor ? 0.7 : 0.25) : 0, t, 0.8)
+    if (ambient.weather === 'rain') return // 下雨天沒有鳥叫蟲鳴
     if (!ambient.outdoor || document.hidden) return
     const p = periodOf(getHour())
     if ((p === 'dawn' || p === 'day') && Math.random() < (p === 'dawn' ? 0.12 : 0.07)) chirp(t)

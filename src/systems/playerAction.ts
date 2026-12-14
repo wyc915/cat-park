@@ -28,6 +28,7 @@ export const act = {
   zoom: 1,
   splashes: [] as { x: number; z: number; t: number; big: boolean }[],
   bobber: { x: 0, z: 0 },
+  hook: null as number | null, // 正在靠近浮標的魚（池塘魚影的 key）
 }
 
 export function sitAt(seat: Seat) {

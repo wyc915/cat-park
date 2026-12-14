@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BREEDS, EYE_COLORS, FUR_COLORS, PATTERNS, type CatLook } from '../data/cat'
 import { FURNITURE, GACHA_POOL, HOME_LEVELS, type FurnitureId } from '../data/furniture'
 import { ITEMS } from '../data/items'
-import { COLLECTIBLE_BUGS, COLLECTIBLE_FISH, rollFish } from '../data/nature'
+import { COLLECTIBLE_BUGS, COLLECTIBLE_FISH, availableNow, nowWhen, whenText } from '../data/nature'
 import { NPCS } from '../data/npcs'
 import { BOOKS, COOK_RECIPES, QUESTS } from '../data/progress'
 import { useGame } from '../store/game'
@@ -14,6 +14,8 @@ import { festivalOf } from '../systems/festival'
 import { todayKey } from '../systems/time'
 import { shiftForExpand } from '../scenes/home/homeGrid'
 import { Swatches } from './CreatorPanel'
+import { RECIPES } from '../data/crafting'
+import { craft, learn, recipeIcon, recipeName } from '../systems/crafting'
 import { Sheet } from './Modals'
 
 const close = () => useUi.getState().setModal(null)
@@ -55,7 +57,10 @@ export function CatchGame({ mode, bug, spot }: { mode: 'fish' | 'bug'; bug?: str
   useEffect(() => {
     if (!hasTool) return
     setTool(tool)
-    return () => setTool(null)
+    return () => {
+      setTool(null)
+      act.hook = null
+    }
   }, [hasTool, tool])
 
   if (!hasTool)
@@ -69,7 +74,15 @@ export function CatchGame({ mode, bug, spot }: { mode: 'fish' | 'bug'; bug?: str
   const start = () => {
     if (!useGame.getState().useEnergy(cost)) return setMsg(`體力不夠（需要 ⚡${cost}）`)
     if (mode === 'fish') {
-      const id = rollFish(useUi.getState().hour)
+      // 從池塘裡的魚影挑一條來咬鉤
+      const fish = useWorld.getState().pondFish[spot] ?? []
+      if (!fish.length) {
+        useGame.getState().restoreEnergy(cost)
+        return setMsg('池塘裡暫時看不到魚影，等一下再來吧。')
+      }
+      const f = fish[Math.floor(Math.random() * fish.length)]
+      act.hook = f.key
+      const id = f.id
       setTarget(id)
       setPhase('wait')
       setAct('cast')
@@ -91,12 +104,17 @@ export function CatchGame({ mode, bug, spot }: { mode: 'fish' | 'bug'; bug?: str
     setAct(mode === 'fish' ? 'reel' : 'swing')
     if (phase === 'wait') {
       clearTimeout(waitTimer.current)
+      act.hook = null
       emote('player', '💦')
       setMsg('太早拉竿，魚被嚇跑了……')
       sfx('fail')
       return setPhase('lose')
     }
     const m = marker.current
+    if (mode === 'fish' && act.hook !== null) {
+      useWorld.getState().takeFish(spot, act.hook)
+      act.hook = null
+    }
     if (m >= zone.from && m <= zone.to) {
       useGame.getState().addItem(target)
       useGame.getState().bump(mode === 'fish' ? 'fished' : 'bugs')
@@ -356,6 +374,9 @@ export function SalonSheet() {
 export function MuseumSheet() {
   const museum = useGame((s) => s.museum)
   const inv = useGame((s) => s.inventory)
+  const hour = useUi((s) => s.hour)
+  const weather = useUi((s) => s.weather)
+  const when = nowWhen(hour, weather)
   const donate = (id: string) => {
     if (!useGame.getState().donate(id)) return
     useGame.getState().addMoney(50)
@@ -376,6 +397,8 @@ export function MuseumSheet() {
               <span>{has || can ? ITEMS[id].name : '？？？'}</span>
               {can && <button className="btn primary small" onClick={() => donate(id)}>捐贈</button>}
               {has && <small className="muted">已展示</small>}
+              <small className="when">{whenText(id)}</small>
+              {availableNow(id, when) && <small className="now">現在出沒</small>}
             </div>
           )
         })}
@@ -385,7 +408,7 @@ export function MuseumSheet() {
   const total = COLLECTIBLE_FISH.length + COLLECTIBLE_BUGS.length
   return (
     <Sheet title="🏛️ 小鎮博物館" wide>
-      <p className="muted">博士：「每一種生物都值得被記錄！」 收藏 {museum.length}/{total}{museum.length >= total ? '・🎉 全部收集完成！' : ''}</p>
+      <p className="muted">博士：「每一種生物都值得被記錄！」季節、時段和天氣不同，出現的生物也不一樣。收藏 {museum.length}/{total}{museum.length >= total ? '・🎉 全部收集完成！' : ''}</p>
       {section('🐟 魚類', COLLECTIBLE_FISH)}
       {section('🦋 昆蟲', COLLECTIBLE_BUGS)}
     </Sheet>
@@ -413,7 +436,7 @@ export function LibrarySheet() {
             <span className="item-icon">{b.icon}</span>
             <div className="grow">
               <b>{b.title}</b>
-              <small>{read.includes(b.id) ? '已讀' : b.unlocks ? '食譜書・讀了可以學會新料理' : '讀物'}</small>
+              <small>{read.includes(b.id) ? '已讀' : b.unlocks ? '食譜書・讀了可以學會新料理' : b.recipe ? '手作書・讀了可以學會配方' : '讀物'}</small>
             </div>
             <button
               className="btn small"
@@ -422,6 +445,7 @@ export function LibrarySheet() {
                   useGame.getState().markBook(b.id)
                   useGame.getState().bump('read')
                   if (b.unlocks) toast(`學會了新料理：${ITEMS[b.unlocks].name}`)
+                  if (b.recipe) learn(b.recipe)
                 }
                 sfx('click')
                 setOpen(b.id)
@@ -498,6 +522,15 @@ export function Mailbox() {
               toast(`收下了 ${ITEMS[m.gift!].icon}${ITEMS[m.gift!].name}`)
             }}
           >收下附件 {ITEMS[m.gift].icon}</button>
+        )}
+        {m.recipe && (
+          <button
+            className="btn primary"
+            onClick={() => {
+              learn(m.recipe!)
+              useGame.getState().takeMailGift(m.id)
+            }}
+          >收下配方 📜</button>
         )}
         <button className="btn" onClick={() => setOpen(null)}>返回</button>
       </Sheet>
@@ -586,6 +619,52 @@ export function TownhallSheet() {
         })}
       </div>
       <p className="muted">委託每天早上更新。</p>
+    </Sheet>
+  )
+}
+
+// ======================= 手作台 =======================
+export function CraftSheet() {
+  const known = useGame((s) => s.recipes)
+  const inv = useGame((s) => s.inventory)
+  const list = [...RECIPES].sort((a, b) => Number(!known.includes(a.id)) - Number(!known.includes(b.id)))
+  return (
+    <Sheet title="🔨 貓爪工坊（手作台）" wide>
+      <p className="muted">搖樹、敲石頭、撿地上的東西收集素材，就能做出家具和工具。做好的家具會放進家裡的收納。</p>
+      <div className="list">
+        {list.map((r) => {
+          const has = known.includes(r.id)
+          const ok = has && Object.entries(r.needs).every(([id, n]) => (inv[id] ?? 0) >= n)
+          return (
+            <div key={r.id} className={`list-row ${has ? '' : 'faded'}`}>
+              <span className="item-icon">{has ? recipeIcon(r) : '📜'}</span>
+              <div className="grow">
+                <b>{has ? recipeName(r) : '？？？'}</b>
+                {has ? (
+                  <small className="needs">
+                    {Object.entries(r.needs).map(([id, n]) => (
+                      <span key={id} className={(inv[id] ?? 0) >= n ? 'ok' : 'lack'}>
+                        {ITEMS[id].icon}{ITEMS[id].name} {inv[id] ?? 0}/{n}
+                      </span>
+                    ))}
+                  </small>
+                ) : (
+                  <small>取得方式：{r.hint}</small>
+                )}
+              </div>
+              {has && (
+                <button
+                  className="btn primary small"
+                  disabled={!ok}
+                  onClick={() => {
+                    if (craft(r)) toast(`做好了 ${recipeIcon(r)} ${recipeName(r)}！${r.result.kind === 'furniture' ? '（已放進收納）' : ''}`)
+                  }}
+                >做</button>
+              )}
+            </div>
+          )
+        })}
+      </div>
     </Sheet>
   )
 }

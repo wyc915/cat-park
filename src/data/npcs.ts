@@ -27,6 +27,7 @@ export type NpcAction =
   | { kind: 'job'; job: string; label: string }
   | { kind: 'sell'; label: string }
   | { kind: 'furniture'; label: string }
+  | { kind: 'recipe'; label: string }
   | { kind: 'salon'; label: string }
   | { kind: 'museum'; label: string }
   | { kind: 'library'; label: string }
@@ -99,6 +100,7 @@ export const NPCS: Record<string, NpcDef> = {
     ],
     actions: [
       { kind: 'furniture', label: '🛋️ 看家具' },
+      { kind: 'recipe', label: '🔨 請教手作' },
       { kind: 'expand', label: '🏠 房屋擴建' },
     ],
   },

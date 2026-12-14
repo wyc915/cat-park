@@ -13,7 +13,7 @@ import { StoreScene } from './scenes/interiors/StoreScene'
 import { useQuality } from './systems/quality'
 import { setThreeGetter } from './systems/capture'
 import { HomeScene } from './scenes/home/HomeScene'
-import { initAudio, setVolumes } from './systems/audio'
+import { ambient, initAudio, setVolumes } from './systems/audio'
 import { todayKey } from './systems/time'
 import { makeDailyMail, makeDailyTasks } from './data/progress'
 import type { SceneId } from './store/ui'
@@ -60,6 +60,8 @@ function useClock() {
     const tick = () => {
       const ui = useUi.getState()
       ui.setHour(ui.hourOverride ?? realHour())
+      useUi.getState().refreshWeather()
+      ambient.weather = useUi.getState().weather
       useGame.getState().tickEnergy()
       refreshDay()
     }

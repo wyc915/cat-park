@@ -30,6 +30,7 @@ export interface Mail {
   title: string
   text: string
   gift?: string
+  recipe?: string // 附上的手作配方
   read: boolean
   day: string
 }
@@ -70,6 +71,8 @@ export interface SaveData {
   mailDay: string
   daily: { day: string; tasks: DailyTask[] }
   readBooks: string[]
+  gather: { day: string; used: string[] } // 今天已採集過的點（每天重置）
+  recipes: string[] // 學會的手作配方
   settings: { bgm: number; sfx: number; quality?: 'auto' | 'high' | 'mid' | 'low' }
 }
 
@@ -109,6 +112,9 @@ interface GameState extends SaveData {
   setMailDay: (d: string) => void
   setDaily: (d: SaveData['daily']) => void
   markBook: (id: string) => void
+  gatherOnce: (id: string) => boolean
+  gathered: (id: string) => boolean
+  learnRecipe: (id: string) => boolean
   setSettings: (s: Partial<SaveData['settings']>) => void
   exportSave: () => string
   importSave: (code: string) => boolean
@@ -143,6 +149,8 @@ function initialData(): SaveData {
     mailDay: '',
     daily: { day: '', tasks: [] },
     readBooks: [],
+    gather: { day: '', used: [] },
+    recipes: ['logStool', 'craftRod', 'craftNet'],
     settings: { bgm: 0.5, sfx: 0.7, quality: 'auto' },
   }
 }
@@ -312,12 +320,29 @@ export const useGame = create<GameState>()(
       readMail: (id) => set((s) => ({ mail: s.mail.map((m) => (m.id === id ? { ...m, read: true } : m)) })),
       takeMailGift: (id) => {
         const m = get().mail.find((q) => q.id === id)
-        if (!m?.gift) return
-        get().addItem(m.gift)
-        set((s) => ({ mail: s.mail.map((q) => (q.id === id ? { ...q, gift: undefined } : q)) }))
+        if (!m?.gift && !m?.recipe) return
+        if (m.gift) get().addItem(m.gift)
+        set((s) => ({ mail: s.mail.map((q) => (q.id === id ? { ...q, gift: undefined, recipe: undefined } : q)) }))
       },
       setMailDay: (mailDay) => set({ mailDay }),
       setDaily: (daily) => set({ daily }),
+      gathered: (id) => {
+        const g = get().gather
+        return g.day === todayKey() && g.used.includes(id)
+      },
+      gatherOnce: (id) => {
+        const today = todayKey()
+        const g = get().gather
+        const used = g.day === today ? g.used : []
+        if (used.includes(id)) return false
+        set({ gather: { day: today, used: [...used, id] } })
+        return true
+      },
+      learnRecipe: (id) => {
+        if (get().recipes.includes(id)) return false
+        set((s) => ({ recipes: [...s.recipes, id] }))
+        return true
+      },
       markBook: (id) => set((s) => (s.readBooks.includes(id) ? {} : { readBooks: [...s.readBooks, id] })),
       setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
 

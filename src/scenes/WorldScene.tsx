@@ -3,10 +3,10 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { BUILDINGS, isOpen } from '../data/buildings'
 import { ITEMS } from '../data/items'
-import { rollBug } from '../data/nature'
+import { fishSize, nowWhen, rollBug, rollFish, availableNow } from '../data/nature'
 import { useGame } from '../store/game'
 import { registerInteractables, useUi } from '../store/ui'
-import { useWorld } from '../store/world'
+import { newFishKey, useWorld, type PondFish } from '../store/world'
 import { input } from '../systems/input'
 import { ambient, sfx, type Surface } from '../systems/audio'
 import { act, emote, sitAt } from '../systems/playerAction'
@@ -19,6 +19,8 @@ import { SceneLighting, glowMats } from './common/SceneLighting'
 import { Bench, Bush, Fence, Flowers, Fountain, LampPost, Sign, Tree, tm } from './common/Props'
 import { FurnitureModel } from './home/FurnitureModel'
 import { Merged } from './common/Merged'
+import { Gathering, ROCKS, gatherInteractables } from './common/Gathering'
+import { SEASON_LOOK } from '../systems/seasonLook'
 import { useQuality } from '../systems/quality'
 import { fadeUniforms } from '../systems/occlusionFade'
 import type { Bounds, Collider, Interactable, Trigger } from './common/types'
@@ -69,6 +71,8 @@ const BUG_SPOTS: [string, number, number][] = [
   ['p1', 12.5, 16.5], ['p2', 17, 22.5], ['p3', 23.5, 17], ['p4', 16, 24.5], ['p5', 25, 25], ['t1', -10, -5.4], ['t2', 10, -5.4], ['t3', -6, 22],
 ]
 const MAILBOX = { x: -4.7, z: 8.9 }
+/** 公用手作台（我的家和圖書館中間） */
+const WORKBENCH = { x: -12.8, z: 8.0 }
 const XMAS = { x: -6.5, z: 1.5 }
 
 const sunCooldown = { t: 0 }
@@ -85,6 +89,8 @@ export function WorldScene() {
     for (const [x, z] of LAMPS) c.push({ kind: 'circle', x, z, r: 0.12 })
     for (const [x, z, r] of BENCHES) c.push({ kind: 'box', x, z, w: Math.abs(Math.cos(r)) * 1.4 + Math.abs(Math.sin(r)) * 0.5, d: Math.abs(Math.sin(r)) * 1.4 + Math.abs(Math.cos(r)) * 0.5 })
     for (const p of PONDS) c.push({ kind: 'circle', x: p.x, z: p.z, r: p.r * 0.95 })
+    c.push({ kind: 'box', x: WORKBENCH.x, z: WORKBENCH.z, w: 1.8, d: 0.85 })
+    for (const [x, z] of ROCKS) c.push({ kind: 'circle', x, z, r: 0.6 })
     c.push({ kind: 'circle', x: 0, z: 0, r: 1.6 })
     c.push({ kind: 'circle', x: MAILBOX.x, z: MAILBOX.z, r: 0.25 })
     if (fest?.tree) c.push({ kind: 'circle', x: XMAS.x, z: XMAS.z, r: 0.9 })
@@ -145,6 +151,8 @@ export function WorldScene() {
         },
       })),
     ]
+    list.push(...gatherInteractables(TREES))
+    list.push({ id: 'workbench', label: '🔨 使用手作台', pos: { x: WORKBENCH.x, z: WORKBENCH.z + 0.9 }, r: 1.2, action: () => ui().setModal({ kind: 'craft' }) })
     if (fest?.tree) list.push({ id: 'xmas', label: '看聖誕樹', pos: { x: XMAS.x, z: XMAS.z + 1.1 }, r: 1.2, action: () => ui().setModal({ kind: 'message', title: fest.name, text: fest.desc }) })
     return list
   }, [fest])
@@ -155,7 +163,9 @@ export function WorldScene() {
     input.target = { x: e.point.x, z: e.point.z }
   }
   const paths = useMemo(doorPaths, [])
-  const grass = fest?.snow ? '#c9dcc0' : '#a6d482'
+  const season = useUi((s) => s.season)
+  const look = SEASON_LOOK[season]
+  const grass = look.grass
 
   return (
     <>
@@ -165,9 +175,9 @@ export function WorldScene() {
         <planeGeometry args={[120, 120]} />
       </mesh>
       <OcclusionFade />
-      <Merged cell={24} fade>
+      <Merged key={season} cell={24} fade>
       {/* 公園草地（顏色深一點） */}
-      <mesh rotation-x={-Math.PI / 2} position={[18.5, 0.006, 21]} receiveShadow material={tm(fest?.snow ? '#bcd4b2' : '#94c976')}>
+      <mesh rotation-x={-Math.PI / 2} position={[18.5, 0.006, 21]} receiveShadow material={tm(look.park)}>
         <planeGeometry args={[19, 15]} />
       </mesh>
       <Sign text="小鎮公園" bg="#5a8a4a" fg="#fff6e0" position={[10.5, 1.2, 13.4]} width={1.6} />
@@ -192,7 +202,7 @@ export function WorldScene() {
             <circleGeometry args={[p.r, 32]} />
             <meshToonMaterial color="#7cc4e4" />
           </mesh>
-          <mesh rotation-x={-Math.PI / 2} position={[p.r * 0.4, 0.03, -p.r * 0.3]} material={tm('#7fbf6a')}>
+          <mesh rotation-x={-Math.PI / 2} position={[p.r * 0.4, 0.034, -p.r * 0.3]} material={tm('#7fbf6a')}>
             <circleGeometry args={[0.3, 12]} />
           </mesh>
         </group>
@@ -203,10 +213,10 @@ export function WorldScene() {
       ))}
       <Fountain x={0} z={0} />
       {TREES.map(([x, z, s], i) => (
-        <Tree key={i} x={x} z={z} s={s} color={fest?.snow ? ['#6fa88a', '#7cb08f', '#89b896'][i % 3] : i % 3 === 0 ? '#6fb86a' : i % 3 === 1 ? '#86c46f' : '#9acb6a'} />
+        <Tree key={i} x={x} z={z} s={s} color={look.trees[i % 3]} />
       ))}
       {BUSHES.map(([x, z], i) => (
-        <Bush key={i} x={x} z={z} />
+        <Bush key={i} x={x} z={z} color={look.bush} />
       ))}
       {LAMPS.map(([x, z], i) => (
         <LampPost key={i} x={x} z={z} />
@@ -214,14 +224,18 @@ export function WorldScene() {
       {BENCHES.map(([x, z, r], i) => (
         <Bench key={i} x={x} z={z} rot={r} />
       ))}
-      {FLOWERS.map(([x, z, n], i) => (
-        <Flowers key={i} x={x} z={z} n={n} seed={i + 1} />
-      ))}
+      {look.flowers &&
+        FLOWERS.map(([x, z, n], i) => (
+          <Flowers key={i} x={x} z={z} n={n} seed={i + 1} />
+        ))}
       <Fence from={[BOUNDS.minX, BOUNDS.minZ]} to={[BOUNDS.maxX, BOUNDS.minZ]} />
       <Fence from={[BOUNDS.minX, BOUNDS.minZ]} to={[BOUNDS.minX, BOUNDS.maxZ]} />
       <Fence from={[BOUNDS.maxX, BOUNDS.minZ]} to={[BOUNDS.maxX, BOUNDS.maxZ]} />
       <Fence from={[BOUNDS.minX, BOUNDS.maxZ]} to={[BOUNDS.maxX, BOUNDS.maxZ]} />
 
+      <group position={[WORKBENCH.x, 0, WORKBENCH.z]}>
+        <FurnitureModel type="workbench" />
+      </group>
       {fest?.tree && (
         <group position={[XMAS.x, 0, XMAS.z]} scale={2.2}>
           <FurnitureModel type="xmasTree" />
@@ -229,9 +243,13 @@ export function WorldScene() {
       )}
       </Merged>
       <Mailbox />
-      {fest?.snow && <Snow />}
+      <Gathering trees={TREES} />
+      <WeatherFx />
       {fest?.lanterns && LAMPS.map(([x, z], i) => <Lantern key={i} x={x} z={z} />)}
 
+      {PONDS.map((p) => (
+        <FishShadows key={p.id} p={p} />
+      ))}
       {BUG_SPOTS.map(([id, x, z]) => (
         <BugSpot key={id} id={id} x={x} z={z} />
       ))}
@@ -278,6 +296,50 @@ function Lantern({ x, z }: { x: number; z: number }) {
 }
 
 /** 下雪：粒子跟著玩家附近落下 */
+/** 依天氣顯示下雪或下雨 */
+function WeatherFx() {
+  const w = useUi((s) => s.weather)
+  useEffect(() => {
+    ambient.weather = w
+  }, [w])
+  return w === 'snow' ? <Snow /> : w === 'rain' ? <Rain /> : null
+}
+
+function Rain() {
+  const N = Math.round(useQuality().snow * 0.7)
+  const ref = useRef<THREE.LineSegments>(null)
+  const geo = useMemo(() => {
+    const g = new THREE.BufferGeometry()
+    const p = new Float32Array(N * 6)
+    for (let i = 0; i < N; i++) {
+      const x = (Math.random() - 0.5) * 40
+      const y = Math.random() * 14
+      const z = (Math.random() - 0.5) * 40
+      p.set([x, y, z, x - 0.04, y + 0.45, z - 0.03], i * 6)
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3))
+    return g
+  }, [N])
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.05)
+    const arr = (geo.attributes.position as THREE.BufferAttribute).array as Float32Array
+    for (let i = 0; i < N; i++) {
+      const o = i * 6
+      let y = arr[o + 1] - dt * 15
+      if (y < 0) y += 14
+      arr[o + 1] = y
+      arr[o + 4] = y + 0.45
+    }
+    geo.attributes.position.needsUpdate = true
+    if (ref.current) ref.current.position.set(playerPos.x, 0, playerPos.z)
+  })
+  return (
+    <lineSegments ref={ref} geometry={geo} frustumCulled={false}>
+      <lineBasicMaterial color="#d6e4ee" transparent opacity={0.55} depthWrite={false} />
+    </lineSegments>
+  )
+}
+
 function Snow() {
   const N = useQuality().snow
   const ref = useRef<THREE.Points>(null)
@@ -311,13 +373,110 @@ function Snow() {
   )
 }
 
+type Pond = (typeof PONDS)[number]
+const NO_FISH: PondFish[] = []
+/** 池塘裡的魚影：大小暗示是什麼魚；釣魚時被選中的那條會游向浮標 */
+function FishShadows({ p }: { p: Pond }) {
+  const list = useWorld((s) => s.pondFish[p.id]) ?? NO_FISH
+  useEffect(() => {
+    const stock = () => {
+      const ui = useUi.getState()
+      const when = nowWhen(ui.hour, ui.weather)
+      const cur = (useWorld.getState().pondFish[p.id] ?? []).filter((f) => f.key === act.hook || availableNow(f.id, when))
+      if (cur.length < 3) cur.push({ key: newFishKey(), id: rollFish(when) })
+      useWorld.getState().setPond(p.id, cur)
+    }
+    for (let i = (useWorld.getState().pondFish[p.id] ?? []).length; i < 3; i++) stock()
+    const t = setInterval(stock, 20_000)
+    return () => clearInterval(t)
+  }, [p])
+  return (
+    <>
+      {list.map((f) => (
+        <FishShadow key={f.key} f={f} p={p} />
+      ))}
+    </>
+  )
+}
+
+const shadowMat = new THREE.MeshBasicMaterial({ color: '#1f4656', transparent: true, opacity: 0.42, depthWrite: false })
+function FishShadow({ f, p }: { f: PondFish; p: Pond }) {
+  const g = useRef<THREE.Group>(null)
+  const r = 0.1 + fishSize(f.id) * 0.065
+  const st = useRef({ x: p.x + (Math.random() - 0.5) * p.r, z: p.z + (Math.random() - 0.5) * p.r * 0.6, tx: p.x, tz: p.z, yaw: 0, wait: 0 })
+  const inside = (x: number, z: number) => ((x - p.x) / (p.r * p.sx)) ** 2 + ((z - p.z) / p.r) ** 2 < 0.55
+  useFrame((s, rawDt) => {
+    const dt = Math.min(rawDt, 0.05)
+    const o = st.current
+    const hooked = act.hook === f.key && act.tool === 'rod' && (act.phase === 'wait' || act.phase === 'bite')
+    let speed = 0.35
+    if (hooked) {
+      // 停在浮標前一點點
+      o.tx = act.bobber.x
+      o.tz = act.bobber.z + r * 1.2
+      speed = act.phase === 'bite' ? 0 : 0.7
+    } else {
+      o.wait -= dt
+      if (o.wait < 0 || Math.hypot(o.tx - o.x, o.tz - o.z) < 0.1) {
+        for (let i = 0; i < 8; i++) {
+          const tx = p.x + (Math.random() - 0.5) * 2 * p.r * p.sx
+          const tz = p.z + (Math.random() - 0.5) * 2 * p.r
+          if (inside(tx, tz)) {
+            o.tx = tx
+            o.tz = tz
+            break
+          }
+        }
+        o.wait = 2 + Math.random() * 4
+      }
+    }
+    const dx = o.tx - o.x
+    const dz = o.tz - o.z
+    const d = Math.hypot(dx, dz)
+    if (d > 0.02 && speed > 0) {
+      const v = Math.min(d, speed * dt)
+      o.x += (dx / d) * v
+      o.z += (dz / d) * v
+      const yaw = Math.atan2(dx, dz)
+      let diff = Math.atan2(Math.sin(yaw - o.yaw), Math.cos(yaw - o.yaw))
+      o.yaw += diff * Math.min(1, dt * 4)
+    }
+    if (g.current) {
+      const wob = Math.sin(s.clock.elapsedTime * 6 + f.key) * 0.12
+      g.current.position.set(o.x, 0.03, o.z)
+      g.current.rotation.y = o.yaw + wob * (hooked && act.phase === 'bite' ? 3 : 1)
+    }
+  })
+  return (
+    <group ref={g}>
+      <mesh rotation-x={-Math.PI / 2} scale={[r * 0.55, r, 1]} material={shadowMat}>
+        <circleGeometry args={[1, 14]} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position-z={-r * 1.05} scale={[r * 0.35, r * 0.3, 1]} material={shadowMat}>
+        <circleGeometry args={[1, 3]} />
+      </mesh>
+    </group>
+  )
+}
+
+/** 在地上爬的蟲（不飛） */
+const CRAWLERS = new Set(['bugAnt', 'bugPillbug', 'bugSnail', 'bugBeetle', 'bugStag', 'bugMantis', 'bugGrasshopper', 'bugCricket', 'bugCicada', 'bugLadybug'])
+const BUG_COLOR: Record<string, string> = {
+  bugWhite: '#fbfbf2', bugSwallow: '#f2c33a', bugBee: '#f2b84b', bugLadybug: '#d6383f', bugFirefly: '#ffe98a', bugMoth: '#bfe3b0',
+  bugDamselfly: '#7fc8e8', bugDragonfly: '#e8603c', bugCicada: '#8a7a5a', bugGrasshopper: '#8cc05a', bugMantis: '#7ab84a', bugCricket: '#5a4630',
+  bugBeetle: '#5a3a24', bugStag: '#3a2a20', bugJewel: '#3fc0a0', bugAnt: '#2e2a2b', bugPillbug: '#6f7178', bugSnail: '#d9a86a', bugSnowfly: '#ffffff', bugWinterMoth: '#d8d2c0',
+}
+const BUG_SIZE: Record<string, number> = { bugSwallow: 1.4, bugMoth: 1.4, bugLadybug: 0.6, bugFirefly: 0.6, bugAnt: 0.5, bugPillbug: 0.7, bugBeetle: 1.2, bugStag: 1.2, bugSnowfly: 0.6, bugDamselfly: 0.8 }
+
 /** 一個蟲的出沒點：依時段出現不同的蟲，被抓走或嚇跑後幾分鐘才會再出現 */
 function BugSpot({ id, x, z }: { id: string; x: number; z: number }) {
   const period = useUi((s) => periodOf(s.hour))
+  const weather = useUi((s) => s.weather)
   const goneUntil = useWorld((s) => s.gone[id] ?? 0)
   const now = Date.now()
   const hidden = goneUntil > now
-  const bug = useMemo(() => rollBug({ dawn: 6, day: 12, dusk: 17.5, night: 22 }[period]), [period, hidden]) // eslint-disable-line react-hooks/exhaustive-deps
+  const bug = useMemo(() => rollBug(nowWhen({ dawn: 6, day: 12, dusk: 17.5, night: 22 }[period], weather)), [period, hidden, weather]) // eslint-disable-line react-hooks/exhaustive-deps
+  const crawl = CRAWLERS.has(bug)
   const g = useRef<THREE.Group>(null)
   const wingL = useRef<THREE.Group>(null)
   const wingR = useRef<THREE.Group>(null)
@@ -360,19 +519,20 @@ function BugSpot({ id, x, z }: { id: string; x: number; z: number }) {
     const d = Math.hypot(dx, dz)
     if (d < 0.9) flee.current = Math.min(1, flee.current + dt * 2)
     else flee.current = Math.max(0, flee.current - dt * 0.5)
-    pos.current.x = x + Math.sin(t * 0.7) * 1.2 + (d > 0 ? (dx / d) * flee.current : 0)
-    pos.current.z = z + Math.cos(t * 0.5) * 0.9 + (d > 0 ? (dz / d) * flee.current : 0)
-    g.current.position.set(pos.current.x, 0.9 + Math.sin(t * 2.3) * 0.25, pos.current.z)
+    const k = crawl ? 0.25 : 1
+    pos.current.x = x + Math.sin(t * 0.7 * k) * 1.2 * k + (d > 0 ? (dx / d) * flee.current * k : 0)
+    pos.current.z = z + Math.cos(t * 0.5 * k) * 0.9 * k + (d > 0 ? (dz / d) * flee.current * k : 0)
+    g.current.position.set(pos.current.x, crawl ? 0.06 : 0.9 + Math.sin(t * 2.3) * 0.25, pos.current.z)
     g.current.rotation.y = Math.atan2(Math.cos(t * 0.7) * 0.84, -Math.sin(t * 0.5) * 0.45)
-    const flap = Math.sin(t * 18) * 0.9
+    const flap = crawl ? 0.15 : Math.sin(t * 18) * 0.9
     if (wingL.current) wingL.current.rotation.z = flap
     if (wingR.current) wingR.current.rotation.z = -flap
   })
 
   if (hidden) return null
   const glow = bug === 'bugFirefly'
-  const color = { bugWhite: '#fbfbf2', bugSwallow: '#f2c33a', bugBee: '#f2b84b', bugLadybug: '#d6383f', bugFirefly: '#ffe98a', bugMoth: '#bfe3b0' }[bug] ?? '#fff'
-  const size = bug === 'bugSwallow' || bug === 'bugMoth' ? 1.4 : bug === 'bugLadybug' || bug === 'bugFirefly' ? 0.6 : 1
+  const color = BUG_COLOR[bug] ?? '#fff'
+  const size = BUG_SIZE[bug] ?? 1
   return (
     <group ref={g} scale={size}>
       <mesh material={glow ? glowMats.bulb : tm('#3a3a3a')}>

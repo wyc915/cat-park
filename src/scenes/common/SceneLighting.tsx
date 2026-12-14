@@ -5,6 +5,8 @@ import { lightingAt, type Lighting } from '../../systems/time'
 import { useUi } from '../../store/ui'
 import { useQuality } from '../../systems/quality'
 
+const hsl = { h: 0, s: 0, l: 0 }
+
 function radialTexture() {
   const c = document.createElement('canvas')
   c.width = c.height = 128
@@ -57,10 +59,25 @@ export function SceneLighting({ indoor, shadowSize = 22 }: Props) {
     }
   }, [q.shadows, q.shadowMap, gl])
 
-  useFrame(() => {
-    const h = useUi.getState().hour
+  const wk = useRef(0) // 天氣陰暗程度 0~1（平滑過渡）
+  const grey = useRef(new THREE.Color())
+  useFrame((_, dt) => {
+    const ui = useUi.getState()
+    const h = ui.hour
     L.current = lightingAt(h, L.current ?? undefined)
     const l = L.current
+    const target = { sunny: 0, cloudy: 0.4, rain: 0.75, snow: 0.5 }[ui.weather]
+    wk.current += (target - wk.current) * Math.min(1, dt * 0.8)
+    const k = wk.current
+    if (k > 0.001) {
+      // 陰天：天空、霧變灰，陽光變弱
+      grey.current.copy(l.sky).getHSL(hsl)
+      grey.current.setHSL(hsl.h, hsl.s * 0.2, hsl.l * (ui.weather === 'snow' ? 1.02 : 0.82))
+      l.sky.lerp(grey.current, k)
+      l.fog.lerp(grey.current, k)
+      l.sunI *= 1 - 0.7 * k
+      l.ambI *= 1 + 0.12 * k
+    }
     glowMats.window.emissiveIntensity = l.lamps * 1.1
     glowMats.bulb.emissiveIntensity = 0.2 + l.lamps * 1.6
     glowMats.fountain.emissiveIntensity = l.lamps * 0.8
@@ -87,6 +104,8 @@ export function SceneLighting({ indoor, shadowSize = 22 }: Props) {
     scene.background = bg.current.copy(l.sky)
     fog.current.color.copy(l.fog)
     scene.fog = fog.current
+    fog.current.near = 22 - k * 8
+    fog.current.far = 48 - k * 14
     if (amb.current) {
       amb.current.color.copy(l.amb)
       amb.current.groundColor.copy(l.amb).multiplyScalar(0.55)

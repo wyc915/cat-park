@@ -1,0 +1,341 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
+import * as THREE from 'three'
+import { ITEMS } from '../../data/items'
+import { useGame } from '../../store/game'
+import { registerInteractables, useUi } from '../../store/ui'
+import { useWorld, type Drop } from '../../store/world'
+import { sfx } from '../../systems/audio'
+import { emote } from '../../systems/playerAction'
+import { SEASON_LOOK } from '../../systems/seasonLook'
+import { todayKey } from '../../systems/time'
+import type { Season } from '../../systems/weather'
+import { playerPos } from './Player'
+import { tm } from './Props'
+import type { Interactable } from './types'
+
+/** 大石頭：每天每顆可以敲 3 次 */
+export const ROCKS: [number, number][] = [[-25, -18], [24, -16], [-3.6, 14.6], [-10.5, 14.8], [23.8, 13]]
+/** 每天會自然出現東西的草地 */
+const GROUND_SPOTS: [number, number][] = [
+  [14, 15], [20, 17.5], [23, 24], [16.5, 23.5], [-21, 23], [-12, 25], [8, 1], [-9, 1], [16, 0], [-16, 0], [22, 2], [-22, 2],
+  [-10, -12], [10, -12], [-22, -14], [22, -13], [-4, 15], [6, 15],
+]
+const FRUITS = ['apple', 'orange', 'peach'] as const
+const FRUIT_COLOR: Record<(typeof FRUITS)[number], string> = { apple: '#e0453f', orange: '#f29a2e', peach: '#f6a7a0' }
+export const isFruitTree = (i: number) => i % 4 === 2
+const fruitOf = (i: number) => FRUITS[i % 3]
+const MONEY = '__money'
+
+type TreeDef = [number, number, number]
+
+// ---------- 小工具 ----------
+function hash(s: string) {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
+  return ((h >>> 0) % 10000) / 10000
+}
+function pickWeighted<T extends string>(list: [T, number][], r: number) {
+  const total = list.reduce((a, [, w]) => a + w, 0)
+  let x = r * total
+  for (const [id, w] of list) {
+    x -= w
+    if (x <= 0) return id
+  }
+  return list[0][0]
+}
+const toast = (t: string) => useUi.getState().showToast(t)
+const around = (x: number, z: number, r0: number, r1: number) => {
+  const a = Math.random() * Math.PI * 2
+  const r = r0 + Math.random() * (r1 - r0)
+  return { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r }
+}
+
+// ---------- 特效狀態 ----------
+const leafBursts: { x: number; y: number; z: number; t: number }[] = []
+const rockHit = { i: -1, t: 0 }
+
+// ---------- 動作 ----------
+function seasonalTreeDrop(season: Season): [string, number][] {
+  const base: [string, number][] = [['branch', 50], ['', 30], [MONEY, 4]]
+  if (season === 'autumn') base.push(['acorn', 30])
+  if (season === 'winter') base.push(['pinecone', 25])
+  if (season === 'spring') base.push(['petal', 25])
+  return base
+}
+
+function shakeTree(i: number, [x, z, s]: TreeDef) {
+  leafBursts.push({ x, y: 1.6 * s, z, t: performance.now() })
+  if (leafBursts.length > 4) leafBursts.shift()
+  sfx('rustle')
+  const g = useGame.getState()
+  if (!g.gatherOnce(`tree-${i}`)) return toast('沙沙沙……樹上已經沒有東西了')
+  const add = useWorld.getState().addDrop
+  if (isFruitTree(i)) {
+    const f = fruitOf(i)
+    for (let k = 0; k < 3; k++) add({ item: f, ...around(x, z, 0.8, 1.4), fromY: 1.5 * s, t: performance.now() + k * 120 })
+    setTimeout(() => sfx('thud'), 450)
+    return
+  }
+  const season = useUi.getState().season
+  const n = Math.random() < 0.3 ? 2 : 1
+  let got = false
+  for (let k = 0; k < n; k++) {
+    const id = pickWeighted(seasonalTreeDrop(season), Math.random())
+    if (!id) continue
+    got = true
+    add({ item: id, ...around(x, z, 0.8, 1.4), fromY: 1.5 * s, t: performance.now() + k * 150 })
+  }
+  if (got) setTimeout(() => sfx('thud'), 450)
+  else toast('沙沙沙……什麼都沒掉下來')
+}
+
+function hitRock(i: number, x: number, z: number) {
+  rockHit.i = i
+  rockHit.t = performance.now()
+  sfx('knock')
+  const g = useGame.getState()
+  const n = [0, 1, 2].find((k) => !g.gathered(`rock-${i}-${k}`))
+  if (n === undefined) return toast('叩叩……今天敲不出東西了')
+  g.gatherOnce(`rock-${i}-${n}`)
+  const id = pickWeighted([['stone', 55], ['clay', 28], ['iron', 14], [MONEY, 3]], Math.random())
+  // 掉在石頭靠玩家這一側
+  const dx = playerPos.x - x
+  const dz = playerPos.z - z
+  const d = Math.hypot(dx, dz) || 1
+  const side = Math.atan2(dz, dx) + (Math.random() - 0.5) * 1.6
+  useWorld.getState().addDrop({ item: id, x: x + Math.cos(side) * 1.0, z: z + Math.sin(side) * 1.0, fromY: 0.6 })
+  void d
+}
+
+export function gatherInteractables(trees: TreeDef[]): Interactable[] {
+  return [
+    ...trees.map(
+      (t, i): Interactable => ({ id: `tree-${i}`, label: isFruitTree(i) ? `搖樹（${ITEMS[fruitOf(i)].name}）` : '搖樹', pos: { x: t[0], z: t[1] }, r: 0.45 * t[2] + 0.8, action: () => shakeTree(i, t) }),
+    ),
+    ...ROCKS.map(([x, z], i): Interactable => ({ id: `rock-${i}`, label: '敲石頭', pos: { x, z }, r: 1.35, action: () => hitRock(i, x, z) })),
+  ]
+}
+
+// ---------- 畫面 ----------
+export function Gathering({ trees }: { trees: TreeDef[] }) {
+  return (
+    <>
+      <FruitTrees trees={trees} />
+      <Rocks />
+      <Drops />
+      <LeafBursts />
+      <DailyGround />
+    </>
+  )
+}
+
+/** 果樹上的果實（今天搖過就不見） */
+function FruitTrees({ trees }: { trees: TreeDef[] }) {
+  const gather = useGame((s) => s.gather)
+  const list = useMemo(() => trees.map((t, i) => ({ t, i })).filter(({ i }) => isFruitTree(i)), [trees])
+  const mesh = useRef<THREE.InstancedMesh>(null)
+  const count = list.length * 3
+  useEffect(() => {
+    const m = mesh.current
+    if (!m) return
+    const m4 = new THREE.Matrix4()
+    const c = new THREE.Color()
+    const today = todayKey()
+    list.forEach(({ t: [x, z, s], i }, k) => {
+      const gone = gather.day === today && gather.used.includes(`tree-${i}`)
+      const spots = [[0.55, 1.45, 0.45], [-0.5, 1.25, 0.35], [0.1, 1.85, 0.6]]
+      spots.forEach(([ox, oy, oz], j) => {
+        const sc = gone ? 0 : 0.13 * s
+        m4.makeScale(sc, sc, sc).setPosition(x + ox * s, oy * s, z + oz * s)
+        m.setMatrixAt(k * 3 + j, m4)
+        m.setColorAt(k * 3 + j, c.set(FRUIT_COLOR[fruitOf(i)]))
+      })
+    })
+    m.instanceMatrix.needsUpdate = true
+    if (m.instanceColor) m.instanceColor.needsUpdate = true
+  }, [list, gather])
+  return (
+    <instancedMesh ref={mesh} args={[undefined, undefined, count]} castShadow>
+      <sphereGeometry args={[1, 10, 8]} />
+      <meshToonMaterial color="#ffffff" />
+    </instancedMesh>
+  )
+}
+
+function Rocks() {
+  const refs = useRef<(THREE.Group | null)[]>([])
+  useFrame(() => {
+    refs.current.forEach((g, i) => {
+      if (!g) return
+      const t = (performance.now() - rockHit.t) / 1000
+      g.position.x = ROCKS[i][0] + (rockHit.i === i && t < 0.3 ? Math.sin(t * 60) * 0.05 * (1 - t / 0.3) : 0)
+    })
+  })
+  return (
+    <>
+      {ROCKS.map(([x, z], i) => (
+        <group key={i} ref={(g) => void (refs.current[i] = g)} position={[x, 0, z]} rotation-y={i * 1.3}>
+          <mesh position-y={0.32} scale={[0.75, 0.55, 0.65]} castShadow receiveShadow material={tm('#a7a29a')}>
+            <dodecahedronGeometry args={[0.7, 0]} />
+          </mesh>
+          <mesh position={[0.35, 0.18, 0.25]} scale={0.3} castShadow material={tm('#958f86')}>
+            <dodecahedronGeometry args={[0.7, 0]} />
+          </mesh>
+        </group>
+      ))}
+    </>
+  )
+}
+
+// ---------- 地上的物品 ----------
+const texCache = new Map<string, THREE.CanvasTexture>()
+function iconTexture(icon: string) {
+  let t = texCache.get(icon)
+  if (t) return t
+  const c = document.createElement('canvas')
+  c.width = c.height = 96
+  const g = c.getContext('2d')!
+  g.font = '72px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText(icon, 48, 54)
+  t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  texCache.set(icon, t)
+  return t
+}
+const iconOf = (item: string) => (item === MONEY ? '💰' : ITEMS[item]?.icon ?? '❔')
+const nameOf = (item: string) => (item === MONEY ? '魚乾幣袋' : ITEMS[item]?.name ?? item)
+
+function Drops() {
+  const drops = useWorld((s) => s.drops)
+  useEffect(() => {
+    const list = drops.map(
+      (d): Interactable => ({
+        id: `drop-${d.key}`,
+        label: `撿起${nameOf(d.item)}`,
+        pos: { x: d.x, z: d.z },
+        r: 0.8,
+        action: () => pickUp(d),
+      }),
+    )
+    return registerInteractables(list, true)
+  }, [drops])
+  return (
+    <>
+      {drops.map((d) => (
+        <DropItem key={d.key} d={d} />
+      ))}
+    </>
+  )
+}
+
+function pickUp(d: Drop) {
+  const g = useGame.getState()
+  if (d.item === MONEY) {
+    const n = 80 + Math.floor(Math.random() * 5) * 20
+    g.addMoney(n)
+    toast(`撿到魚乾幣袋！🐟 +${n}`)
+    sfx('coin')
+  } else {
+    g.addItem(d.item)
+    g.bump('gathered')
+    toast(`撿到 ${ITEMS[d.item].icon} ${ITEMS[d.item].name}`)
+    sfx('pick')
+    if (d.item === 'clover') emote('player', '🍀')
+  }
+  if (d.gid) g.gatherOnce(d.gid)
+  useWorld.getState().removeDrop(d.key)
+}
+
+function DropItem({ d }: { d: Drop }) {
+  const sp = useRef<THREE.Sprite>(null)
+  const tex = useMemo(() => iconTexture(iconOf(d.item)), [d.item])
+  useFrame((s) => {
+    if (!sp.current) return
+    const t = (performance.now() - d.t) / 1000
+    let y = 0.24
+    if (t < 0) y = -10
+    else if (t < 0.45) y = d.fromY + (0.24 - d.fromY) * (t / 0.45) ** 2
+    else if (t < 0.7) y = 0.24 + Math.sin(((t - 0.45) / 0.25) * Math.PI) * 0.15
+    else y = 0.24 + Math.sin(s.clock.elapsedTime * 2 + d.key) * 0.02
+    sp.current.position.set(d.x, y, d.z)
+  })
+  return (
+    <>
+      <sprite ref={sp} position={[d.x, -10, d.z]} scale={[0.42, 0.42, 1]}>
+        <spriteMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
+      </sprite>
+      <mesh rotation-x={-Math.PI / 2} position={[d.x, 0.02, d.z]}>
+        <circleGeometry args={[0.16, 12]} />
+        <meshBasicMaterial color="#000" transparent opacity={0.13} depthWrite={false} />
+      </mesh>
+    </>
+  )
+}
+
+/** 每天在草地上隨機出現幾樣東西（用日期當種子，撿過就不再出現） */
+function DailyGround() {
+  const hour = useUi((s) => s.hour)
+  const season = useUi((s) => s.season)
+  const day = todayKey()
+  useEffect(() => {
+    const w = useWorld.getState()
+    const g = useGame.getState()
+    const table: [string, number][] = [['branch', 40], ['stone', 22], ['clover', 4]]
+    if (season === 'autumn') table.push(['acorn', 30])
+    if (season === 'winter') table.push(['pinecone', 25])
+    if (season === 'spring') table.push(['petal', 30])
+    const idx = GROUND_SPOTS.map((_, i) => i).sort((a, b) => hash(`${day}-${a}`) - hash(`${day}-${b}`)).slice(0, 6)
+    for (const i of idx) {
+      const gid = `ground-${i}`
+      if (g.gathered(gid) || w.drops.some((d) => d.gid === gid)) continue
+      const [x, z] = GROUND_SPOTS[i]
+      w.addDrop({ item: pickWeighted(table, hash(`${day}-item-${i}`)), x, z, fromY: 0.24, gid, t: performance.now() - 5000 })
+    }
+    // 換日：清掉昨天的地上物品
+    useWorld.setState((s) => ({ drops: s.drops.filter((d) => !d.gid || idx.some((i) => d.gid === `ground-${i}`)) }))
+  }, [day, season])
+  void hour
+  return null
+}
+
+/** 搖樹時飄落的葉子 */
+const LEAF_N = 36
+function LeafBursts() {
+  const mesh = useRef<THREE.InstancedMesh>(null)
+  const season = useUi((s) => s.season)
+  const seeds = useMemo(() => Array.from({ length: LEAF_N }, () => ({ a: Math.random() * Math.PI * 2, r: Math.random() * 0.9, sp: 0.6 + Math.random() * 0.6, ph: Math.random() * 6 })), [])
+  const m4 = useMemo(() => new THREE.Matrix4(), [])
+  const q = useMemo(() => new THREE.Quaternion(), [])
+  const e = useMemo(() => new THREE.Euler(), [])
+  const v = useMemo(() => new THREE.Vector3(), [])
+  const sc = useMemo(() => new THREE.Vector3(), [])
+  useFrame(() => {
+    const m = mesh.current
+    if (!m) return
+    const now = performance.now()
+    for (let i = 0; i < LEAF_N; i++) {
+      const b = leafBursts[i % 4]
+      const s = seeds[i]
+      const t = b ? (now - b.t) / 1000 : 99
+      if (!b || t > 1.6) {
+        m.setMatrixAt(i, m4.makeScale(0, 0, 0))
+        continue
+      }
+      v.set(b.x + Math.cos(s.a) * s.r + Math.sin(t * 3 + s.ph) * 0.2, Math.max(0.05, b.y - t * s.sp * 1.2), b.z + Math.sin(s.a) * s.r)
+      e.set(t * 4 + s.ph, t * 3, s.ph)
+      q.setFromEuler(e)
+      sc.setScalar(0.09 * (1 - t / 1.6))
+      m.setMatrixAt(i, m4.compose(v, q, sc))
+    }
+    m.instanceMatrix.needsUpdate = true
+  })
+  return (
+    <instancedMesh ref={mesh} args={[undefined, undefined, LEAF_N]} frustumCulled={false}>
+      <circleGeometry args={[1, 5]} />
+      <meshBasicMaterial color={SEASON_LOOK[season].leaf} side={THREE.DoubleSide} />
+    </instancedMesh>
+  )
+}

@@ -1,6 +1,7 @@
 export type FurnitureId =
   | 'bed' | 'box' | 'rug' | 'tower' | 'sofa' | 'table' | 'chair' | 'plant' | 'lamp' | 'shelf' | 'scratcher' | 'yarn'
   | 'stove' | 'luckycat' | 'fishpillow' | 'catlamp' | 'xmasTree' | 'aquarium'
+  | 'logStool' | 'workbench' | 'fruitBasket' | 'clayPot' | 'sakuraLamp' | 'stoneLantern' | 'pineTree' | 'ironLamp' | 'wreath' | 'cloverFrame'
 
 export interface FurnitureDef {
   id: FurnitureId
@@ -31,6 +32,17 @@ export const FURNITURE: Record<FurnitureId, FurnitureDef> = {
   fishpillow: { id: 'fishpillow', name: '小魚抱枕', icon: '🐟', price: 0, w: 1, d: 1, solid: false },
   catlamp: { id: 'catlamp', name: '貓咪夜燈', icon: '🌙', price: 0, w: 1, d: 1, solid: true },
   xmasTree: { id: 'xmasTree', name: '聖誕樹', icon: '🎄', price: 0, w: 1, d: 1, solid: true },
+  // 手作家具（不在商店販售）
+  logStool: { id: 'logStool', name: '木頭凳', icon: '🪵', price: 0, w: 1, d: 1, solid: true },
+  workbench: { id: 'workbench', name: '手作台', icon: '🔨', price: 0, w: 2, d: 1, solid: true },
+  fruitBasket: { id: 'fruitBasket', name: '水果籃', icon: '🧺', price: 0, w: 1, d: 1, solid: true },
+  clayPot: { id: 'clayPot', name: '陶土盆栽', icon: '🏺', price: 0, w: 1, d: 1, solid: true },
+  sakuraLamp: { id: 'sakuraLamp', name: '櫻花燈', icon: '🌸', price: 0, w: 1, d: 1, solid: true },
+  stoneLantern: { id: 'stoneLantern', name: '石燈籠', icon: '🏮', price: 0, w: 1, d: 1, solid: true },
+  pineTree: { id: 'pineTree', name: '松果小樹', icon: '🌲', price: 0, w: 1, d: 1, solid: true },
+  ironLamp: { id: 'ironLamp', name: '鐵藝立燈', icon: '🕯️', price: 0, w: 1, d: 1, solid: true },
+  wreath: { id: 'wreath', name: '橡實花圈', icon: '🌰', price: 0, w: 1, d: 1, solid: false },
+  cloverFrame: { id: 'cloverFrame', name: '幸運草相框', icon: '🍀', price: 0, w: 1, d: 1, solid: true },
 }
 
 export const CATALOG_ORDER: FurnitureId[] = ['box', 'yarn', 'scratcher', 'plant', 'chair', 'rug', 'lamp', 'table', 'shelf', 'bed', 'sofa', 'tower', 'aquarium', 'stove']
