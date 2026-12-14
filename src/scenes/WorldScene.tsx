@@ -623,7 +623,7 @@ function BugSpot({ id, x, z }: { id: string; x: number; z: number }) {
       id: `bug-${id}`,
       label: `🥅 抓${ITEMS[bug].name}`,
       pos: pos.current,
-      r: 1.3,
+      r: 2.2,
       action: () => {
         if ((useGame.getState().inventory.net ?? 0) <= 0) {
           // 沒有網子：蟲被嚇跑
@@ -644,12 +644,12 @@ function BugSpot({ id, x, z }: { id: string; x: number; z: number }) {
     const dx = pos.current.x - playerPos.x
     const dz = pos.current.z - playerPos.z
     const d = Math.hypot(dx, dz)
-    if (d < 0.9) flee.current = Math.min(1, flee.current + dt * 2)
+    if (d < 1.8) flee.current = Math.min(1, flee.current + dt * 2)
     else flee.current = Math.max(0, flee.current - dt * 0.5)
     const k = crawl ? 0.25 : 1
-    pos.current.x = x + Math.sin(t * 0.7 * k) * 1.2 * k + (d > 0 ? (dx / d) * flee.current * k : 0)
-    pos.current.z = z + Math.cos(t * 0.5 * k) * 0.9 * k + (d > 0 ? (dz / d) * flee.current * k : 0)
-    g.current.position.set(pos.current.x, crawl ? 0.06 : 0.9 + Math.sin(t * 2.3) * 0.25, pos.current.z)
+    pos.current.x = x + Math.sin(t * 0.7 * k) * 1.9 * k + (d > 0 ? (dx / d) * flee.current * k : 0)
+    pos.current.z = z + Math.cos(t * 0.5 * k) * 1.4 * k + (d > 0 ? (dz / d) * flee.current * k : 0)
+    g.current.position.set(pos.current.x, crawl ? 0.1 : 1.7 + Math.sin(t * 2.3) * 0.4, pos.current.z)
     g.current.rotation.y = Math.atan2(Math.cos(t * 0.7) * 0.84, -Math.sin(t * 0.5) * 0.45)
     const flap = crawl ? 0.15 : Math.sin(t * 18) * 0.9
     if (wingL.current) wingL.current.rotation.z = flap
@@ -661,7 +661,7 @@ function BugSpot({ id, x, z }: { id: string; x: number; z: number }) {
   const color = BUG_COLOR[bug] ?? '#fff'
   const size = BUG_SIZE[bug] ?? 1
   return (
-    <group ref={g} scale={size}>
+    <group ref={g} scale={Math.max(size, 0.8) * OUT_CAT * 1.8}>
       <mesh material={glow ? glowMats.bulb : tm('#3a3a3a')}>
         <capsuleGeometry args={[0.025, 0.1, 4, 6]} />
       </mesh>

@@ -219,8 +219,9 @@ export function footstep(surface: Surface, run: boolean) {
   // 草地：很輕、偏低的沙沙聲（原本太吵）
   if (surface === 'grass') noise(t, 0.05, 0.05 * g, 900 + Math.random() * 300, 0.7)
   else if (surface === 'stone') {
-    noise(t, 0.04, 0.2 * g, 1500 + Math.random() * 300, 2)
-    tone(900 + Math.random() * 120, t, 0.03, 'sine', 0.03 * g, sfxGain)
+    // 石板路：輕輕的肉球踩地聲（原本太吵）
+    noise(t, 0.035, 0.06 * g, 700 + Math.random() * 200, 1.2)
+    tone(140 + Math.random() * 20, t, 0.04, 'sine', 0.03 * g, sfxGain)
   } else {
     noise(t, 0.05, 0.22 * g, 700 + Math.random() * 150, 3)
     tone(170 + Math.random() * 30, t, 0.06, 'sine', 0.12 * g, sfxGain)

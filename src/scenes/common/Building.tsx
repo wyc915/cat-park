@@ -80,8 +80,15 @@ export function Building({ x, z, s, scale = 1 }: { x: number; z: number; s: Buil
           <meshToonMaterial map={awningTex} side={THREE.DoubleSide} />
         </mesh>
       )}
-      {/* 招牌 */}
-      <Sign text={s.sign} bg={s.signBg} fg={s.signFg} position={[0, s.h - 0.15, front + 0.1]} width={Math.min(2.4, s.w - 2.8)} />
+      {/* 招牌：貼在前面的屋簷斜面上，從遠景鏡頭也看得清楚 */}
+      <Sign
+        text={s.sign}
+        bg={s.signBg}
+        fg={s.signFg}
+        position={[0, s.h + 0.2 + roofR * 0.5 - 0.05 + roofR * 0.22 + 0.5 * 0.1, (front + 0.3) * 0.5 + 0.866 * 0.1 + 0.05]}
+        rotation={[-Math.PI / 6, 0, 0]}
+        width={Math.min(s.w * 0.8, 4.6)}
+      />
     </group>
   )
 }
