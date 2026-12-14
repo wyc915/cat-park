@@ -72,8 +72,8 @@ const list: ItemDef[] = [
   { id: 'bugSnowfly', name: '雪蟲', icon: '❄️', cat: 'bug', price: 0, sell: 260, desc: '白白蓬蓬的，像會飛的雪' },
   { id: 'bugWinterMoth', name: '冬尺蛾', icon: '🦋', cat: 'bug', price: 0, sell: 230, desc: '只在寒冷的冬夜飛' },
   // 採集素材
-  { id: 'branch', name: '樹枝', icon: '🪵', cat: 'material', price: 0, sell: 5, desc: '搖樹會掉下來，手作的基本素材' },
-  { id: 'stone', name: '石頭', icon: '🪨', cat: 'material', price: 0, sell: 10, desc: '敲大石頭得到的' },
+  { id: 'branch', name: '樹枝', icon: '🌿', cat: 'material', price: 0, sell: 5, desc: '搖樹會掉下來，手作的基本素材' },
+  { id: 'stone', name: '石頭', icon: '🌑', cat: 'material', price: 0, sell: 10, desc: '敲大石頭得到的' },
   { id: 'clay', name: '黏土', icon: '🟤', cat: 'material', price: 0, sell: 15, desc: '可以捏成陶器' },
   { id: 'iron', name: '鐵礦', icon: '⛓️', cat: 'material', price: 0, sell: 60, desc: '偶爾從石頭裡敲出來' },
   { id: 'clover', name: '四葉草', icon: '🍀', cat: 'material', price: 0, sell: 250, desc: '找到會有好運！' },

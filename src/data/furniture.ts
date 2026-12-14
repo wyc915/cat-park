@@ -33,7 +33,7 @@ export const FURNITURE: Record<FurnitureId, FurnitureDef> = {
   catlamp: { id: 'catlamp', name: '貓咪夜燈', icon: '🌙', price: 0, w: 1, d: 1, solid: true },
   xmasTree: { id: 'xmasTree', name: '聖誕樹', icon: '🎄', price: 0, w: 1, d: 1, solid: true },
   // 手作家具（不在商店販售）
-  logStool: { id: 'logStool', name: '木頭凳', icon: '🪵', price: 0, w: 1, d: 1, solid: true },
+  logStool: { id: 'logStool', name: '木頭凳', icon: '🌳', price: 0, w: 1, d: 1, solid: true },
   workbench: { id: 'workbench', name: '手作台', icon: '🔨', price: 0, w: 2, d: 1, solid: true },
   fruitBasket: { id: 'fruitBasket', name: '水果籃', icon: '🧺', price: 0, w: 1, d: 1, solid: true },
   clayPot: { id: 'clayPot', name: '陶土盆栽', icon: '🏺', price: 0, w: 1, d: 1, solid: true },

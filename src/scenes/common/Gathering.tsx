@@ -104,7 +104,7 @@ function hitRock(i: number, x: number, z: number) {
   const dz = playerPos.z - z
   const d = Math.hypot(dx, dz) || 1
   const side = Math.atan2(dz, dx) + (Math.random() - 0.5) * 1.6
-  useWorld.getState().addDrop({ item: id, x: x + Math.cos(side) * 1.0, z: z + Math.sin(side) * 1.0, fromY: 0.6 })
+  useWorld.getState().addDrop({ item: id, x: x + Math.cos(side) * 1.7, z: z + Math.sin(side) * 1.7, fromY: 1.2 })
   void d
 }
 
@@ -197,16 +197,42 @@ function iconTexture(icon: string) {
   const c = document.createElement('canvas')
   c.width = c.height = 96
   const g = c.getContext('2d')!
-  g.font = '72px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.fillText(icon, 48, 54)
+  if (!drawIcon(g, icon)) {
+    g.font = '72px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(icon, 48, 54)
+  }
   t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
   texCache.set(icon, t)
   return t
 }
-const iconOf = (item: string) => (item === MONEY ? '💰' : ITEMS[item]?.icon ?? '❔')
+/** 舊版 Windows 沒有的表情符號（樹枝、石頭）改用畫的 */
+function drawIcon(g: CanvasRenderingContext2D, icon: string) {
+  g.lineCap = 'round'
+  if (icon === 'branch') {
+    g.strokeStyle = '#7a5236'
+    g.lineWidth = 12
+    g.beginPath(); g.moveTo(16, 74); g.lineTo(80, 24); g.stroke()
+    g.lineWidth = 8
+    g.beginPath(); g.moveTo(46, 51); g.lineTo(40, 22); g.stroke()
+    g.fillStyle = '#7fb05a'
+    g.beginPath(); g.ellipse(38, 20, 10, 6, -0.6, 0, Math.PI * 2); g.fill()
+    g.beginPath(); g.ellipse(82, 22, 10, 6, 0.5, 0, Math.PI * 2); g.fill()
+    return true
+  }
+  if (icon === 'stone') {
+    g.fillStyle = '#8f8a82'
+    g.beginPath(); g.ellipse(48, 58, 34, 24, 0, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#b4afa6'
+    g.beginPath(); g.ellipse(40, 50, 16, 9, -0.3, 0, Math.PI * 2); g.fill()
+    return true
+  }
+  return false
+}
+const DRAWN = new Set(['branch', 'stone'])
+const iconOf = (item: string) => DRAWN.has(item) ? item : (item === MONEY ? '💰' : ITEMS[item]?.icon ?? '❔')
 const nameOf = (item: string) => (item === MONEY ? '魚乾幣袋' : ITEMS[item]?.name ?? item)
 
 function Drops() {
@@ -217,7 +243,7 @@ function Drops() {
         id: `drop-${d.key}`,
         label: `撿起${nameOf(d.item)}`,
         pos: { x: d.x, z: d.z },
-        r: 0.8,
+        r: 1.4,
         action: () => pickUp(d),
       }),
     )
@@ -250,22 +276,26 @@ function pickUp(d: Drop) {
   useWorld.getState().removeDrop(d.key)
 }
 
+/** 掉落物在戶外的大小（配合放大的貓） */
+const DROP_SIZE = 1.0
+const REST = DROP_SIZE * 0.55
+
 function DropItem({ d }: { d: Drop }) {
   const sp = useRef<THREE.Sprite>(null)
   const tex = useMemo(() => iconTexture(iconOf(d.item)), [d.item])
   useFrame((s) => {
     if (!sp.current) return
     const t = (performance.now() - d.t) / 1000
-    let y = 0.24
+    let y = REST
     if (t < 0) y = -10
-    else if (t < 0.45) y = d.fromY + (0.24 - d.fromY) * (t / 0.45) ** 2
-    else if (t < 0.7) y = 0.24 + Math.sin(((t - 0.45) / 0.25) * Math.PI) * 0.15
-    else y = 0.24 + Math.sin(s.clock.elapsedTime * 2 + d.key) * 0.02
+    else if (t < 0.45) y = d.fromY + (REST - d.fromY) * (t / 0.45) ** 2
+    else if (t < 0.7) y = REST + Math.sin(((t - 0.45) / 0.25) * Math.PI) * 0.3
+    else y = REST + Math.sin(s.clock.elapsedTime * 2 + d.key) * 0.04
     sp.current.position.set(d.x, y, d.z)
   })
   return (
     <>
-      <sprite ref={sp} position={[d.x, -10, d.z]} scale={[0.42, 0.42, 1]}>
+      <sprite ref={sp} position={[d.x, -10, d.z]} scale={[DROP_SIZE, DROP_SIZE, 1]}>
         <spriteMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
       </sprite>
       <mesh rotation-x={-Math.PI / 2} position={[d.x, 0.02, d.z]}>
