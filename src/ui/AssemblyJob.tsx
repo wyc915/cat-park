@@ -30,7 +30,11 @@ const JOB_TITLE_LV = ['見習生', '新手店員', '熟練店員', '店裡的王
 export function AssemblyJob({ job }: { job: AssemblyJobDef }) {
   const shifts = useGame((s) => s.jobs[job.id]?.shifts ?? 0)
   const pool = useMemo(() => job.recipes.filter((r) => shifts >= r.unlock), [shifts, job])
-  const nextUnlock = job.recipes.find((r) => shifts < r.unlock)
+  // 下一批解鎖的食譜（同一個次數可能解鎖好幾道）
+  const nextAt = Math.min(...job.recipes.filter((r) => shifts < r.unlock).map((r) => r.unlock))
+  const nextUnlock = job.recipes.filter((r) => r.unlock === nextAt)
+  // 容器最多放到這份工作最長的食譜為止
+  const maxSteps = Math.max(...job.recipes.map((r) => r.steps.length))
   const [phase, setPhase] = useState<'intro' | 'play' | 'result'>('intro')
   const [time, setTime] = useState(job.shift)
   const [order, setOrder] = useState<Order | null>(null)
@@ -45,7 +49,9 @@ export function AssemblyJob({ job }: { job: AssemblyJobDef }) {
   const servedRef = useRef(0)
 
   const newOrder = () => {
-    const recipe = pool[Math.floor(Math.random() * pool.length)]
+    // 不要連續兩位客人點一樣的
+    const rest = pool.filter((r) => r.id !== order?.recipe.id)
+    const recipe = rest[Math.floor(Math.random() * rest.length)]
     const reg = pickRegular(job.id, jobLevel(shifts))
     setOrder({ recipe, who: reg?.name ?? job.customers[Math.floor(Math.random() * job.customers.length)], left: job.patience, regular: reg?.line })
     setCup([])
@@ -129,7 +135,7 @@ export function AssemblyJob({ job }: { job: AssemblyJobDef }) {
             <p className="prose" dangerouslySetInnerHTML={{ __html: job.intro }} />
             <p className="muted">
               一班 {job.shift} 秒・每份 🐟{job.basePay} + 最多 🐟{job.maxTip} 小費・已上班 {shifts} 次
-              {nextUnlock ? `（上班 ${nextUnlock.unlock} 次解鎖${nextUnlock.name}）` : ''}
+              {nextUnlock.length ? `（上班 ${nextAt} 次解鎖${nextUnlock.map((r) => r.name).join('、')}）` : ''}
             </p>
             <RecipeList job={job} pool={pool} />
             <button className="btn primary big" onClick={() => { setPhase('play'); newOrder() }}>開始上班！</button>
@@ -165,7 +171,7 @@ export function AssemblyJob({ job }: { job: AssemblyJobDef }) {
                   <button
                     key={k}
                     className="btn ing"
-                    disabled={cup.length >= 4}
+                    disabled={cup.length >= maxSteps}
                     onClick={() => {
                       setCup((c) => [...c, k])
                       sfx('pour')

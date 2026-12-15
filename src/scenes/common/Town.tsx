@@ -3,6 +3,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
+import { SportsField } from './SportsField'
 import {
   AVENUES, BRIDGES, BRIDGE_HALF, BUS_STOP, CANAL, CAR_LOOP, CROSSWALKS, FOUNTAIN, PATHS, PLAYGROUND, PLAZA, ROAD_HALF, STREETS, WALK_W,
 } from '../../data/townMap'
@@ -96,6 +97,7 @@ export function TownGround() {
       ))}
       <BusStop />
       <Playground />
+      <SportsField />
     </group>
   )
 }

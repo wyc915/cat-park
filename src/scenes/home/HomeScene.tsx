@@ -5,8 +5,9 @@ import { FURNITURE, homeSize, type FurnitureId } from '../../data/furniture'
 import { useGame, newUid } from '../../store/game'
 import { useUi, registerInteractables } from '../../store/ui'
 import { input } from '../../systems/input'
-import { sfx } from '../../systems/audio'
+import { sfx, starNote } from '../../systems/audio'
 import { emote, furnFx, playAnim, sitAt, useLamps } from '../../systems/playerAction'
+import { formatHour, realHour } from '../../systems/time'
 import { Player } from '../common/Player'
 import { Room, exitTrigger, roomBounds } from '../common/Room'
 import { SceneLighting } from '../common/SceneLighting'
@@ -26,6 +27,26 @@ const ACTS: Partial<Record<FurnitureId, string>> = {
   fishpillow: '抱小魚抱枕',
   luckycat: '摸摸招財貓',
   catlamp: '開關夜燈',
+  kotatsu: '鑽進暖桌',
+  beanbag: '窩進懶骨頭',
+  hammock: '躺吊床',
+  tent: '鑽進帳篷',
+  tunnel: '鑽進隧道',
+  bathtub: '泡澡',
+  piano: '彈鋼琴',
+  tv: '開關電視',
+  fireplace: '生火／熄火',
+  fridge: '翻冰箱',
+  gramophone: '放音樂',
+  clock: '看時間',
+  desk: '寫點東西',
+  dresser: '照鏡子',
+  globe: '轉地球儀',
+  easel: '畫畫',
+  vase: '聞花香',
+  cactus: '碰碰仙人掌',
+  rugPaw: '踩踩貓掌',
+  rugStripe: '在地毯上打滾',
 }
 
 export function HomeScene() {
@@ -133,6 +154,50 @@ export function HomeScene() {
             sfx('sparkle')
             toast('招財貓招了招手，好像會有好事發生！')
           },
+          kotatsu: () => (seat(0.08, 'sit', 0.72), emote('player', '♥'), toast('腳伸進暖桌裡……今天就到這裡吧，出不去了。')),
+          beanbag: () => (seat(0.4, 'sit', 0.06), sfx('rustle'), emote('player', '♪'), toast('噗咻——整隻貓陷進懶骨頭裡了。')),
+          hammock: () => (seat(0.44, 'sleep', 0), emote('player', 'z'), toast('搖呀搖……吹來一點點海風的味道。')),
+          tent: () => (seat(0.22, 'sleep', 0.1), sfx('rustle'), emote('player', '♥'), toast('這裡是你的祕密基地，閒貓勿進。')),
+          tunnel: () => {
+            // 隧道是橫的：趴在右邊的洞口，露出頭來
+            sitAt({ x: c.x + fz * 0.5, z: c.z - fx * 0.5, y: 0.06, yaw: yaw + Math.PI / 2, pose: 'sleep', back: { x: fx2, z: fz2 } })
+            sfx('rustle')
+            emote('player', '!')
+            toast('咻——鑽進隧道，從洞口偷看外面。')
+          },
+          bathtub: () => (seat(0.3, 'sit', 0), sfx('splash'), emote('player', '♪'), toast('泡泡浴！小鴨先借你一下。')),
+          piano: () => {
+            playAnim('paw', fx2, fz2, faceIt, 2.4)
+            ;[0, 2, 4, 2, 5, 4, 2, 0].forEach((n, i) => setTimeout(() => starNote(n), 250 + i * 260))
+            emote('player', '♪')
+            toast('用肉墊彈了一小段，意外地好聽！')
+          },
+          tv: () => {
+            const off = useLamps.getState().toggle(p.uid)
+            sfx('click')
+            toast(off ? '電視關掉了。' : '正在播《貓咪看世界》，今天介紹紙箱。')
+          },
+          fireplace: () => {
+            const off = useLamps.getState().toggle(p.uid)
+            sfx('rustle')
+            toast(off ? '把火熄掉了。' : '劈啪劈啪……火光暖暖的。')
+          },
+          fridge: () => (playAnim('paw', fx2, fz2, faceIt, 1.2), sfx('door'), toast('打開冰箱吹一下冷氣，然後忘了自己要拿什麼。')),
+          gramophone: () => {
+            playAnim('paw', fx2, fz2, faceIt, 1)
+            ;[4, 3, 2, 4, 5, 4, 3, 1, 2, 0].forEach((n, i) => setTimeout(() => starNote(n), 300 + i * 320))
+            emote('player', '♪')
+            toast('放上一張老唱片，房間變得慢慢的。')
+          },
+          clock: () => (sfx('ding'), toast(`噹——現在是 ${formatHour(realHour())}。`)),
+          desk: () => (playAnim('paw', fx2, fz2, faceIt, 1.6), sfx('rustle'), toast('今天的日記：天氣很好，睡了三次午覺。')),
+          dresser: () => (sitAt({ x: fx2, z: fz2, y: 0, yaw: faceIt, pose: 'sit', back: { x: fx2, z: fz2 } }), emote('player', '♥'), toast('鏡子裡的貓今天也很可愛。')),
+          globe: () => (playAnim('paw', fx2, fz2, faceIt, 1.2), sfx('rustle'), toast('轉呀轉……停在一片大海上。下次去那裡釣魚！')),
+          easel: () => (playAnim('paw', fx2, fz2, faceIt, 2), sfx('rustle'), emote('player', '♪'), toast('補上幾筆。旁邊那個掌印是簽名。')),
+          vase: () => (emote('player', '♥'), toast('香香的，是春天的味道。')),
+          cactus: () => (playAnim('paw', fx2, fz2, faceIt, 0.9), sfx('thud'), emote('player', '!'), toast('好痛！……下次還是會想碰。')),
+          rugPaw: () => (playAnim('roll', c.x, c.z, yaw, 2.6), toast('用小貓掌踩踩大貓掌。'), emote('player', '♥')),
+          rugStripe: () => (playAnim('roll', c.x, c.z, yaw, 2.6), toast('從藍色滾到黃色，再滾回來！'), emote('player', '♪')),
           catlamp: () => {
             playAnim('paw', fx2, fz2, faceIt, 1.0)
             const off = useLamps.getState().toggle(p.uid)

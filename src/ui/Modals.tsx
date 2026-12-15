@@ -1,10 +1,10 @@
 import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CATALOG_ORDER, FURNITURE } from '../data/furniture'
+import { CATALOG_ORDER, FURNITURE, STORE_ALWAYS, STORE_PER_DAY, STORE_WEEKLY } from '../data/furniture'
 import { CAT_LABEL, ITEMS, type ItemCat, type WearSlot } from '../data/items'
 import { JOBS, JOB_NAME, canStartJob } from '../data/jobs'
 import { NPCS, friendshipHearts, type NpcAction } from '../data/npcs'
-import { SHOPS, shopToday, type ShopId } from '../data/shops'
-import { SALE_RATE, dailyPick, dailySale } from '../systems/daily'
+import { SHOPS, shopToday, shopWeekday, type ShopId } from '../data/shops'
+import { SALE_RATE, WEEKDAYS, dailySale, weeklyPick } from '../systems/daily'
 import { hotPicks, marketRate } from '../systems/market'
 import { PriceTag } from './PriceTag'
 import { useGame } from '../store/game'
@@ -350,7 +350,7 @@ function Shop({ shopId }: { shopId: ShopId }) {
         {shop.buys?.includes('fish') && <button className="btn small" onClick={() => useUi.getState().setModal({ kind: 'market' })}>📈 行情</button>}
         {shop.buys && <button className="btn small" onClick={() => useUi.getState().setModal({ kind: 'sell' })}>💰 賣東西</button>}
       </div>
-      {shop.rotate && <p className="muted">商品每天換一批，季節限定的只在當季上架。</p>}
+      <WeekPlan of={(d) => shopWeekday(shopId, d).map((id) => ITEMS[id])} />
       <div className="list">
         {today.items.map((id) => {
           const it = ITEMS[id]
@@ -360,7 +360,7 @@ function Shop({ shopId }: { shopId: ShopId }) {
             <div key={id} className="list-row">
               <span className="item-icon">{it.icon}</span>
               <div className="grow">
-                <b>{it.name}{id === today.sale && <em className="tag sale">今日特價</em>}</b>
+                <b>{it.name}{today.today.includes(id) && <em className="tag day">今日限定</em>}{id === today.sale && <em className="tag sale">今日特價</em>}</b>
                 <small>{it.desc}{it.energy ? `・體力 +${it.energy}` : ''}</small>
               </div>
               {owned || worn ? (
@@ -375,6 +375,30 @@ function Shop({ shopId }: { shopId: ShopId }) {
         })}
       </div>
     </Sheet>
+  )
+}
+
+/** 一週商品表：每個星期幾賣什麼，平常收起來 */
+function WeekPlan({ of }: { of: (weekday: number) => { id: string; name: string; icon: string }[] }) {
+  const [open, setOpen] = useState(false)
+  const today = new Date().getDay()
+  return (
+    <div className="week">
+      <div className="row">
+        <p className="muted grow">今天星期{WEEKDAYS[today]}，商品每天不一樣。</p>
+        <button className="btn small" aria-expanded={open} onClick={() => setOpen(!open)}>📅 {open ? '收起' : '本週商品表'}</button>
+      </div>
+      {open && (
+        <div className="week-days">
+          {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+            <div key={d} className={`week-day ${d === today ? 'on' : ''}`}>
+              <b>{d === today ? '今天' : `週${WEEKDAYS[d]}`}</b>
+              <span>{of(d).map((x) => <i key={x.id}>{x.icon} {x.name}</i>)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -518,8 +542,9 @@ function Catalog({ store }: { store?: boolean }) {
     <Sheet title={store ? '🛋️ 木木家具' : '📖 家具型錄'} wide>
       <p className="muted">
         持有 🐟 {money.toLocaleString()}・買的家具會送到收納，回家按 🛠️ 佈置來擺放。
-        {store ? '店裡的商品每天換一批，型錄可以買到全部。' : '型錄郵購要多收 10% 運費，去家具店買比較划算。'}
+        {store ? '想早點買到別天的家具，可以用家裡的型錄郵購。' : '型錄郵購要多收 10% 運費，去家具店買比較划算。'}
       </p>
+      {store && <WeekPlan of={(d) => catalogWeekday(d).map((id) => FURNITURE[id])} />}
       <div className="item-grid catalog">
         {(store ? catalogToday() : CATALOG_ORDER).map((id) => {
           const f = FURNITURE[id]
@@ -548,7 +573,8 @@ function Catalog({ store }: { store?: boolean }) {
   )
 }
 
-const catalogToday = () => dailyPick(CATALOG_ORDER, 8, 'furniture')
+const catalogWeekday = (d: number) => weeklyPick(STORE_WEEKLY, STORE_PER_DAY, 'furniture', d)
+const catalogToday = () => [...catalogWeekday(new Date().getDay()), ...STORE_ALWAYS]
 const catalogSale = () => dailySale('furniture', catalogToday())
 
 function Settings() {

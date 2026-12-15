@@ -21,7 +21,7 @@ export const STAGE_NAME = ['剛種下', '發芽了', '長出花苞', '開花了�
 export const stageOf = (s: Extract<YardSlot, { kind: 'flower' }>) => Math.min(BLOOM, s.water)
 
 /** 適合擺在戶外的家具（一格大小） */
-export const outdoorOk = (id: string) => !['rug', 'bed', 'sofa', 'shelf', 'stove', 'workbench', 'aquarium'].includes(id)
+export const outdoorOk = (id: string) => !['rug', 'bed', 'sofa', 'shelf', 'stove', 'workbench', 'aquarium', 'rugPaw', 'rugStripe', 'kotatsu', 'bathtub', 'piano', 'tv', 'fireplace', 'fridge', 'desk', 'dresser', 'tent', 'hammock', 'tunnel'].includes(id)
 
 export function plant(i: number, seed: string) {
   const g = useGame.getState()

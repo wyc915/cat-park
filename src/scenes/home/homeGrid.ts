@@ -15,7 +15,7 @@ export function centerOf(type: FurnitureId, x: number, z: number, rot: number, S
   return { x: x + fp.w / 2 - S / 2, z: z + fp.d / 2 - S / 2 }
 }
 
-const layer = (t: FurnitureId) => (t === 'rug' ? 'floor' : 'object')
+const layer = (t: FurnitureId) => (t.startsWith('rug') ? 'floor' : 'object')
 
 /** 檢查能不能放：不超出房間、同一層不重疊、不擋住門口 */
 export function canPlace(type: FurnitureId, x: number, z: number, rot: number, placed: Placed[], ignoreUid?: string, S = gridSize()) {

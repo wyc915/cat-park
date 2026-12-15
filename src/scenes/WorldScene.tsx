@@ -29,12 +29,14 @@ import { BuoyLine, IslandGround, IslandProps, LOUNGER_S, LOUNGER_Y } from './com
 import { GATE, LOUNGERS, PALMS, PLAY_BOUNDS, REEF, SEA_SPOTS, SEA_STANDS, SEA_STAND_Z, groundY, shoreDist } from '../data/island'
 import {
   AVENUES, BENCHES, BOUNDS, BRIDGES, BRIDGE_HALF, BUG_SPOTS, BUS_STOP, BUSHES, CANAL, FLOWERS, FOUNTAIN, LAMPS, MAILBOX, MERCHANT, NPC_SPOTS,
-  PATHS, PLAYGROUND, PLAZA, PONDS, ROAD_HALF, STREETS, TREES, WALK_W, WORKBENCH, XMAS, fishSpot,
+  PATHS, PLAYGROUND, PLAZA, PODIUM, PONDS, ROAD_HALF, STREETS, TRACK, TRACK_START, TREES, WALK_W, WORKBENCH, XMAS, fishSpot,
 } from '../data/townMap'
 import { FurnitureModel } from './home/FurnitureModel'
 import { Merged } from './common/Merged'
 import { Yard } from './common/Yard'
 import { BUG_COLOR, BUG_SIZE } from '../data/nature'
+import { TrackRunner } from './common/SportsField'
+import { LAPS, startRun } from '../systems/track'
 import { Gathering, ROCKS, gatherInteractables } from './common/Gathering'
 import { SEASON_LOOK } from '../systems/seasonLook'
 import { useQuality } from '../systems/quality'
@@ -73,6 +75,9 @@ export function WorldScene() {
     c.push({ kind: 'box', x: PLAYGROUND.x - 1.4, z: PLAYGROUND.z + 0.2, w: 1.4, d: 3.2 })
     c.push({ kind: 'box', x: PLAYGROUND.x + 1.5, z: PLAYGROUND.z + 0.2, w: 2.4, d: 1.2 })
     c.push({ kind: 'box', x: PLAYGROUND.x + 0.6, z: PLAYGROUND.z + 2.2, w: 1.9, d: 1.2 })
+    // 操場的頒獎台與起跑線旗子
+    c.push({ kind: 'box', x: PODIUM.x, z: PODIUM.z, w: 3.4, d: 1.1 })
+    c.push({ kind: 'circle', x: TRACK.x, z: TRACK.z - TRACK.inner + 0.45, r: 0.12 })
     c.push({ kind: 'box', x: WORKBENCH.x, z: WORKBENCH.z, w: 1.8, d: 0.85 })
     for (const [x, z] of ROCKS) c.push({ kind: 'circle', x, z, r: 0.6 })
     c.push({ kind: 'circle', x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r })
@@ -219,6 +224,16 @@ export function WorldScene() {
       }))),
     ]
     list.push(...gatherInteractables(TREES))
+    list.push(
+      { id: 'track', label: `🏃 計時跑 ${LAPS} 圈`, pos: TRACK_START, r: 1.3, action: () => startRun(playerPos.x, playerPos.z) },
+      { id: 'podium', label: '站上頒獎台', pos: { x: PODIUM.x, z: PODIUM.z + 1.2 }, r: 1.2, action: () => {
+        sitAt({ x: PODIUM.x, z: PODIUM.z, y: 0.62, yaw: 0, pose: 'sit', back: { x: PODIUM.x, z: PODIUM.z + 1.3 } })
+        sfx('sparkle')
+        emote('player', '🏅')
+        const best = useGame.getState().stats.trackBest
+        ui().showToast(best ? `第一名！你的最佳紀錄是 ${(best / 100).toFixed(2)} 秒。` : '站上第一名的位置！先去起跑線跑一次，留個紀錄吧。')
+      } },
+    )
     list.push({ id: 'workbench', label: '🔨 使用手作台', pos: { x: WORKBENCH.x, z: WORKBENCH.z + 0.9 }, r: 1.2, action: () => ui().setModal({ kind: 'craft' }) })
     if (fest?.tree) list.push({ id: 'xmas', label: '看聖誕樹', pos: { x: XMAS.x, z: XMAS.z + 1.1 }, r: 1.2, action: () => ui().setModal({ kind: 'message', title: fest.name, text: fest.desc }) })
     return list
@@ -289,6 +304,7 @@ export function WorldScene() {
       <Mailbox />
       <Traffic />
       <Gathering trees={TREES} />
+      <TrackRunner />
       <group userData={{ noMerge: true }}>
         <Yard />
       </group>

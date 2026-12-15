@@ -6,6 +6,7 @@ import { furnFx, useLamps } from '../../systems/playerAction'
 import type { FurnitureId } from '../../data/furniture'
 import { tm } from '../common/Props'
 import { glowMats } from '../common/SceneLighting'
+import { MoreFurniture } from './MoreFurniture'
 
 /** 程式化家具模型。原點在佔地中心，正面朝 +z */
 export function FurnitureModel({ type, uid }: { type: FurnitureId; uid?: string }) {
@@ -401,6 +402,8 @@ export function FurnitureModel({ type, uid }: { type: FurnitureId; uid?: string 
       )
     case 'yarn':
       return <Yarn uid={uid} />
+    default:
+      return <MoreFurniture type={type} uid={uid} />
   }
 }
 

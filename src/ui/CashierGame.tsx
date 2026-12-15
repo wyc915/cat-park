@@ -9,6 +9,10 @@ const GOODS = [
   { icon: '🍙', name: '飯糰', price: 25 }, { icon: '🥛', name: '牛奶', price: 30 }, { icon: '🍪', name: '餅乾', price: 15 },
   { icon: '🥫', name: '罐罐', price: 45 }, { icon: '🍮', name: '布丁', price: 35 }, { icon: '🧃', name: '果汁', price: 20 },
   { icon: '🍞', name: '吐司', price: 40 }, { icon: '🍬', name: '糖果', price: 5 }, { icon: '🧻', name: '衛生紙', price: 55 },
+  // 尾數不是 5 的倍數，找零才用得到 1 元硬幣
+  { icon: '🥚', name: '茶葉蛋', price: 12 }, { icon: '🍫', name: '巧克力', price: 28 }, { icon: '🥪', name: '三明治', price: 49 },
+  { icon: '🍜', name: '杯麵', price: 38 }, { icon: '🍌', name: '香蕉', price: 16 }, { icon: '🧃', name: '豆漿', price: 22 },
+  { icon: '🍱', name: '便當', price: 89 }, { icon: '🥤', name: '汽水', price: 29 }, { icon: '🧼', name: '肥皂', price: 33 },
 ]
 const COINS = [100, 50, 10, 5, 1]
 const SHIFT = 60

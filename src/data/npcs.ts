@@ -210,7 +210,7 @@ export const NPCS: Record<string, NpcDef> = {
     likes: ['biscuit', 'latte', 'bugSwallow'],
     hello: '嗨嗨！你是新搬來的嗎？我是小雪！這個小鎮的每個角落我都跑過喔！',
     schedule: [
-      { from: 5, to: 9, scene: 'world', x: 3, z: 3, waypoints: [[3, 3], [3, -3], [-3, -3], [-3, 3]], loop: true, note: '晨跑中' },
+      { from: 5, to: 9, scene: 'world', x: 6.3, z: 29.35, waypoints: [[14.1, 29.35], [16.2, 30.2], [17.1, 32.25], [16.2, 34.3], [14.1, 35.15], [6.3, 35.15], [4.2, 34.3], [3.3, 32.25], [4.2, 30.2], [6.3, 29.35]], loop: true, note: '在操場晨跑中' },
       { from: 9, to: 16.5, scene: 'world', x: 11, z: 21, waypoints: [[11, 21], [10.5, 26.6], [19.5, 26.8], [18.4, 20.8], [15, 20.2]], note: '追蝴蝶中' },
       { from: 16.5, to: 19, scene: 'world', x: 14, z: 13.85, y: BENCH_Y, yaw: 0, pose: 'sit', note: '在河邊長椅看夕陽' },
       { from: 19, to: 5, scene: 'world', x: -14, z: 13.85, y: BENCH_Y, yaw: 0, pose: 'sit', note: '在河邊看星星' },

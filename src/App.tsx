@@ -1,3 +1,4 @@
+import { RunHud } from './ui/RunHud'
 import { Suspense, lazy, useEffect, useState, type ComponentType, type JSX } from 'react'
 import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
@@ -161,6 +162,7 @@ export default function App() {
         </Suspense>
       </Canvas>
       {scene === 'creator' ? <CreatorPanel /> : <Hud />}
+      {scene === 'world' && <RunHud />}
       <Modals />
       <SkyFx />
       <Toast />
