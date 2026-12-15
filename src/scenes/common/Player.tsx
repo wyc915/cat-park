@@ -130,8 +130,10 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
     if (!blocked) {
       const mv = moveVector()
       if (mv.len > 0.05) {
-        mx = mv.x
-        mz = mv.z
+        // Project keyboard and joystick motion onto the camera's ground axes.
+        const length = Math.hypot(camOffset[0],camOffset[2]) || 1
+        mx = (mv.x*camOffset[2]+mv.z*camOffset[0])/length
+        mz = (mv.z*camOffset[2]-mv.x*camOffset[0])/length
         mag = mv.len
         input.target = null
         // Shift 或搖桿推到底 = 跑步

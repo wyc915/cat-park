@@ -24,7 +24,7 @@ import { SceneLighting, glowMats } from './common/SceneLighting'
 import { BENCH_SCALE, Bench, Bush, Flowers, LampPost, Tree, tm } from './common/Props'
 import { clay } from './common/Building'
 import { RoundedBox } from '@react-three/drei'
-import { TownGround, Traffic, WhaleFountain, canalSegments } from './common/Town'
+import { TownGround, Traffic, WhaleFountain, bridgeHeight, canalSegments } from './common/Town'
 import { BuoyLine, IslandGround, IslandProps, LOUNGER_S, LOUNGER_Y } from './common/Island'
 import { GATE, LOUNGERS, PALMS, PLAY_BOUNDS, REEF, SEA_SPOTS, SEA_STANDS, SEA_STAND_Z, groundY, shoreDist } from '../data/island'
 import {
@@ -264,7 +264,7 @@ export function WorldScene() {
       <Merged key={season} cell={24} fade>
       <TownGround />
       {paths.map(([x, z, w, d], i) => (
-        <mesh key={i} rotation-x={-Math.PI / 2} position={[x, 0.016, z]} receiveShadow material={tm('#efe2c6')}>
+        <mesh key={i} rotation-x={-Math.PI / 2} position={[x, 0.016, z]} receiveShadow material={clay('#fbe8d6')}>
           <planeGeometry args={[w, d]} />
         </mesh>
       ))}
@@ -325,7 +325,7 @@ export function WorldScene() {
         <BugSpot key={id} id={id} x={x} z={z} />
       ))}
       <SceneNpcs scene="world" />
-      <Player catScale={OUT_CAT} speed={OUT_SPEED} camOffset={OUT_CAM} colliders={allColliders} bounds={PLAY_BOUNDS} interactables={interactables} triggers={triggers} surface={surfaceAt} groundY={groundY} />
+      <Player catScale={OUT_CAT} speed={OUT_SPEED} camOffset={OUT_CAM} colliders={allColliders} bounds={PLAY_BOUNDS} interactables={interactables} triggers={triggers} surface={surfaceAt} groundY={(x,z) => bridgeHeight(x,z) || groundY(x,z)} />
     </>
   )
 }

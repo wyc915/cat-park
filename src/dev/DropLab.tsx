@@ -9,7 +9,7 @@ const ITEMS = ['branch', 'stone', 'iron', 'clay', 'acorn', 'pinecone', 'petal', 
 export function DropLab() {
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#eef0e6' }}>
-      <Canvas shadows orthographic camera={{ position: [0, 6, 6], zoom: 170 }} gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}>
+      <Canvas shadows orthographic camera={{ position: [0, 6, 6], zoom: 170 }} gl={{ toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.05 }}>
         <color attach="background" args={['#eef0e6']} />
         <hemisphereLight args={['#fffaf2', '#cfc4b4', 1.5]} />
         <directionalLight position={[-6, 12, 8]} intensity={1.8} castShadow />

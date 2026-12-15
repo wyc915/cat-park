@@ -21,7 +21,7 @@ export function FurnLab() {
   const zoom = Math.min(innerWidth / (cols * gap), innerHeight / (rows * gap * 0.85 + 0.8))
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#eee6da' }}>
-      <Canvas shadows orthographic camera={{ position: wear ? [0, 5, 14] : [0, 12, 14], zoom, near: -50, far: 100 }} gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}>
+      <Canvas shadows orthographic camera={{ position: wear ? [0, 5, 14] : [0, 12, 14], zoom, near: -50, far: 100 }} gl={{ toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.05 }}>
         <color attach="background" args={['#eee6da']} />
         <hemisphereLight args={['#fffaf2', '#d8c8b8', 1.5]} />
         <directionalLight position={[-6, 14, 8]} intensity={1.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-12} />

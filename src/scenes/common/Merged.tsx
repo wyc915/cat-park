@@ -5,6 +5,7 @@ import { toonMat } from './materials'
 import { applyOcclusionFade } from '../../systems/occlusionFade'
 
 /** 不透明、沒貼圖的卡通材質：顏色烤進頂點色，全部共用同一個材質 */
+const vcClay = new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.9})
 let vcToon: THREE.MeshToonMaterial | null = null
 function sharedToon() {
   if (!vcToon) vcToon = toonMat('#ffffff', { vertexColors: true })
@@ -50,7 +51,8 @@ export function Merged({ children, cell, fade }: { children: ReactNode; cell?: n
       geo.morphAttributes = {}
       geo.clearGroups()
       geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))
-      const bake = bakeable(m.material)
+      const isClay = m.material.userData.clay === true
+      const bake = isClay || bakeable(m.material)
       if (bake) {
         const c = (m.material as THREE.MeshToonMaterial).color
         const n = geo.attributes.position.count
@@ -62,7 +64,7 @@ export function Merged({ children, cell, fade }: { children: ReactNode; cell?: n
         }
         geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
       }
-      const mat = bake ? sharedToon() : m.material
+      const mat = isClay ? vcClay : bake ? sharedToon() : m.material
       let cellKey = ''
       if (cell) {
         geo.computeBoundingSphere()

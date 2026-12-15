@@ -144,7 +144,7 @@ export default function App() {
         shadows="percentage"
         dpr={[quality.dpr[0], dprCap]}
         camera={{ fov: 38, near: 0.1, far: 120, position: [0, 10, 12] }}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+        gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.05 }}
         onCreated={({ gl, scene, get }) => {
           setThreeGetter(get)
           if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __three: get })

@@ -1,3 +1,4 @@
+import { CAT_PRESETS } from '../data/catPresets'
 import { BREEDS, FUR_COLORS, PATTERNS, randomName } from '../data/cat'
 import { doorSpawn } from '../data/buildings'
 import { useCreator } from '../store/creator'
@@ -30,6 +31,11 @@ export function CreatorPanel() {
       <p className="creator-hint">拖曳貓咪可以旋轉</p>
 
       <section>
+        <label className="field-label">設定稿花色</label>
+        <div style={{display:'flex', flexWrap:'wrap', gap:5}}>
+          {CAT_PRESETS.map(([title, preset]) => <button type="button" key={title} className="chip small"
+            onClick={() => setLook({...preset})}>{title}</button>)}
+        </div>
         <label className="field-label">名字</label>
         <div className="name-row">
           <input value={name} maxLength={8} onChange={(e) => setName(e.target.value)} placeholder="幫貓咪取名字" />

@@ -8,6 +8,7 @@ import { glowMats } from './SceneLighting'
 export type BuildingIcon = 'home' | 'clock' | 'book' | 'letter' | 'telescope' | 'cup' | 'basket' | 'fruit' | 'scissors' | 'hanger' | 'chair' | 'bowl' | 'moon' | 'flower' | 'bread' | 'icecream' | 'camera' | 'cross' | 'star' | 'leaf' | 'bath' | 'fish'
 
 export interface BuildingStyle {
+  miniature?: boolean
   w: number
   d: number
   h: number
@@ -44,6 +45,7 @@ export function clay(color: string) {
   let m = clayCache.get(color)
   if (!m) {
     m = new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0 })
+    m.userData.clay = true
     clayCache.set(color, m)
   }
   return m
@@ -95,7 +97,7 @@ class Kit {
 }
 
 // ── 基本形狀 ──
-const rbox = (w: number, h: number, d: number, r = 0.06) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001))
+const rbox = (w: number, h: number, d: number, r = 0.06) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001))
 const sphere = (r: number, ws = 18, hs = 12) => new THREE.SphereGeometry(r, ws, hs)
 const cyl = (rt: number, rb: number, h: number, seg = 24) => new THREE.CylinderGeometry(rt, rb, h, seg)
 const torus = (r: number, t: number, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 10, 28, arc)
@@ -111,6 +113,18 @@ function arch(w: number, h: number, depth: number, bevel = 0.03) {
   s.absarc(0, h - r, r, 0, Math.PI, false)
   s.lineTo(-r, 0)
   return extrude(s, depth, bevel)
+}
+/** 圓角石板（底面在 y=0） */
+function slab(w: number, d: number, h: number, r: number) {
+  const x = w / 2 - r,
+    z = d / 2 - r
+  const s = new THREE.Shape()
+  s.absarc(x, z, r, 0, Math.PI / 2, false)
+  s.absarc(-x, z, r, Math.PI / 2, Math.PI, false)
+  s.absarc(-x, -z, r, Math.PI, Math.PI * 1.5, false)
+  s.absarc(x, -z, r, Math.PI * 1.5, Math.PI * 2, false)
+  s.closePath()
+  return new THREE.ExtrudeGeometry(s, { depth: h - 0.05, bevelSize: 0.05, bevelOffset: -0.05, bevelThickness: 0.05, bevelSegments: 2, curveSegments: 8 }).rotateX(-Math.PI / 2)
 }
 const shade = (c: string, f: number) => '#' + new THREE.Color(c).multiplyScalar(f).getHexString()
 const tri = (pts: [number, number][]) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))
@@ -142,7 +156,7 @@ function drawIcon(k: Kit, icon: BuildingIcon) {
       break
     }
     case 'book': {
-      k.c(rbox(0.82, 0.56, 0.05, 0.02), '#7f86c6', [0, -0.02, 0.02])
+      k.c(rbox(0.82, 0.56, 0.05, 0.02), '#f9bc52', [0, -0.02, 0.02])
       for (const sx of [-1, 1]) {
         k.c(rbox(0.37, 0.48, 0.06, 0.02), CREAM, [sx * 0.18, 0.01, 0.08], [0, -sx * 0.3, 0])
         for (const y of [0.12, 0.0, -0.12]) k.c(rbox(0.22, 0.03, 0.02, 0.008), '#c8c2dc', [sx * 0.18, y, 0.13], [0, -sx * 0.3, 0])
@@ -158,8 +172,8 @@ function drawIcon(k: Kit, icon: BuildingIcon) {
     case 'telescope': {
       k.c(cyl(0.085, 0.12, 0.62), '#6f8fc4', [0.02, 0.1, 0.08], [0, 0, -0.95])
       k.c(cyl(0.13, 0.13, 0.06), '#f3d58a', [0.27, 0.27, 0.08], [0, 0, -0.95])
-      k.c(cyl(0.025, 0.025, 0.42), '#a07a5a', [-0.08, -0.2, 0.06], [0, 0, 0.35])
-      k.c(cyl(0.025, 0.025, 0.42), '#a07a5a', [0.1, -0.2, 0.06], [0, 0, -0.35])
+      k.c(cyl(0.025, 0.025, 0.42), '#f5ae41', [-0.08, -0.2, 0.06], [0, 0, 0.35])
+      k.c(cyl(0.025, 0.025, 0.42), '#f5ae41', [0.1, -0.2, 0.06], [0, 0, -0.35])
       k.c(sphere(0.055), '#f6d77a', [-0.27, 0.27, 0.05], [0, 0, 0], [1, 1, 0.5])
       break
     }
@@ -190,17 +204,17 @@ function drawIcon(k: Kit, icon: BuildingIcon) {
     }
     case 'scissors': {
       for (const sx of [-1, 1]) {
-        k.c(torus(0.1, 0.035), '#ec8f7c', [sx * 0.13, -0.2, 0.06])
-        k.c(rbox(0.07, 0.48, 0.04, 0.03), '#9fb4c6', [sx * 0.04, 0.09, 0.07], [0, 0, sx * 0.3])
+        k.c(torus(0.1, 0.035), '#ffbd49', [sx * 0.13, -0.2, 0.06])
+        k.c(rbox(0.07, 0.48, 0.04, 0.03), '#ffbe5a', [sx * 0.04, 0.09, 0.07], [0, 0, sx * 0.3])
       }
       k.c(sphere(0.04), INK, [0, -0.02, 0.1])
       break
     }
     case 'hanger': {
-      k.c(torus(0.07, 0.025, Math.PI * 1.3), '#a07a5a', [0, 0.25, 0.06], [0, 0, -0.3])
-      k.c(cyl(0.025, 0.025, 0.12), '#a07a5a', [0, 0.13, 0.06])
-      for (const sx of [-1, 1]) k.c(rbox(0.44, 0.05, 0.04, 0.02), '#a07a5a', [sx * 0.18, -0.01, 0.06], [0, 0, sx * -0.5])
-      k.c(rbox(0.74, 0.05, 0.04, 0.02), '#a07a5a', [0, -0.11, 0.06])
+      k.c(torus(0.07, 0.025, Math.PI * 1.3), '#f5ae41', [0, 0.25, 0.06], [0, 0, -0.3])
+      k.c(cyl(0.025, 0.025, 0.12), '#f5ae41', [0, 0.13, 0.06])
+      for (const sx of [-1, 1]) k.c(rbox(0.44, 0.05, 0.04, 0.02), '#f5ae41', [sx * 0.18, -0.01, 0.06], [0, 0, sx * -0.5])
+      k.c(rbox(0.74, 0.05, 0.04, 0.02), '#f5ae41', [0, -0.11, 0.06])
       break
     }
     case 'chair': {
@@ -215,8 +229,8 @@ function drawIcon(k: Kit, icon: BuildingIcon) {
       const bowl = new THREE.SphereGeometry(0.3, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)
       k.c(bowl, '#ec8f7c', [0, -0.02, 0.1], [0, 0, 0], [1, 0.8, 0.5])
       k.c(sphere(0.27), '#f6e3b4', [0, -0.02, 0.1], [0, 0, 0], [1, 0.2, 0.5])
-      k.c(cyl(0.02, 0.02, 0.6), '#a07a5a', [0.08, 0.17, 0.12], [0, 0, -0.9])
-      k.c(cyl(0.02, 0.02, 0.6), '#a07a5a', [0.13, 0.12, 0.14], [0, 0, -0.95])
+      k.c(cyl(0.02, 0.02, 0.6), '#f5ae41', [0.08, 0.17, 0.12], [0, 0, -0.9])
+      k.c(cyl(0.02, 0.02, 0.6), '#f5ae41', [0.13, 0.12, 0.14], [0, 0, -0.95])
       break
     }
     case 'moon': {
@@ -299,7 +313,467 @@ function badge(k: Kit, r: number, icon: BuildingIcon, bg: string, rim: string) {
   k.group([0, 0, 0.06], [0, 0, 0], r / 0.5, () => drawIcon(k, icon))
 }
 
+// The twelve reference buildings use a centred door so game triggers stay aligned.
+function buildMiniature(s: BuildingStyle) {
+  const k = new Kit()
+  const { w, d, h, wall, roof, door, trim, icon: id } = s
+  const f = d / 2,
+    a = w / 2,
+    gold = '#f9b849',
+    green = '#aed237',
+    pink = '#ff819e',
+    pi = Math.PI
+  const box = (x: number, y: number, z: number, width: number, height: number, depth: number, c: string, r = 0.055, rz = 0) =>
+    k.c(
+      new RoundedBoxGeometry(width, height, depth, 1, Math.min(r, width * 0.48, height * 0.48, depth * 0.48)),
+      c,
+      [x, y, z],
+      [0, 0, rz],
+    )
+  const ball = (x: number, y: number, z: number, r: number, c: string, scale: V3 = [1, 1, 1], rz = 0) =>
+    k.c(sphere(r, 16, 12), c, [x, y, z], [0, 0, rz], scale)
+  const icon = (y: number, size: number, z = f + 0.22, kind = id) => k.group([0, y, z], [0, 0, 0], size, () => drawIcon(k, kind))
+  const rim = (y: number, width: number, depth: number, c: string) => {
+    for (const t of [-1, 1]) {
+      box(0, y, (t * (depth - 0.27)) / 2, width, 0.33, 0.27, c, 0.075)
+      box((t * (width - 0.27)) / 2, y, 0, 0.27, 0.33, depth - 0.34, c, 0.075)
+    }
+  }
+  /** 兩點之間的圓桿 */
+  const beam = (p: V3, q: V3, r: number, c: string) => {
+    const A = new THREE.Vector3(...p),
+      B = new THREE.Vector3(...q)
+    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()))
+    const m = A.clone().add(B).multiplyScalar(0.5)
+    k.c(cyl(r, r, A.distanceTo(B), 8), c, [m.x, m.y, m.z], [e.x, e.y, e.z])
+  }
+  /** 半圓（平邊在 y=0） */
+  const fan = (r: number) => {
+    const q = new THREE.Shape()
+    q.absarc(0, 0, r, 0, pi, false)
+    q.closePath()
+    return q
+  }
+  /** 壁燈 */
+  const wallLamp = (x: number, y: number, z: number) => {
+    box(x, y + 0.02, z - 0.2, 0.1, 0.1, 0.36, INK, 0.04)
+    k.add(cyl(0.17, 0.12, 0.36, 4).rotateY(pi / 4), glowMats.bulb, [x, y, z])
+    k.c(new THREE.ConeGeometry(0.25, 0.17, 4).rotateY(pi / 4), INK, [x, y + 0.27, z])
+    for (const v of [0.18, -0.19]) k.c(cyl(v > 0 ? 0.2 : 0.14, v > 0 ? 0.2 : 0.14, 0.05, 4).rotateY(pi / 4), INK, [x, y + v, z])
+    ball(x, y + 0.38, z, 0.05, INK)
+  }
+  const civic = id === 'clock' || id === 'book'
+  const shop = !!s.awning || id === 'basket'
+  // 圓角石板地基，門前鋪一排磚縫
+  k.c(slab(w + 1.32, d + 1.76, 0.17, 0.62), '#ffdfd0', [0, -0.045, 0.27])
+  for (let x = -Math.floor(a); x <= a; x++) box(x, 0.124, f + 0.62, 0.035, 0.012, 1.02, '#f3c5b1', 0.005)
+  box(0, 0.124, f + 0.74, w + 0.9, 0.012, 0.035, '#f3c5b1', 0.005)
+  box(0, h / 2 + 0.14, 0, w, h, d, wall, 0.17)
+  box(0, 0.29, 0, w + 0.1, 0.28, d + 0.1, shade(wall, 0.92))
+  box(0, h + 0.1, 0, w + 0.36, 0.28, d + 0.36, trim, 0.095)
+  box(0, h + 0.29, 0, w + 0.29, 0.17, d + 0.29, roof)
+  for (const t of [-1, 1]) {
+    box(t * (a - 0.14), h / 2, f - 0.06, 0.22, h - 0.14, 0.24, trim)
+    // Muntins are in the same coordinate system on the side and front walls.
+    const windowPane = (x: number, y: number, width: number, height: number, round: boolean) => {
+      if (round) {
+        k.c(arch(width, height, 0.1), trim, [x, y - height / 2, -0.02])
+        k.add(arch(width - 0.2, height - 0.21, 0.04, 0.012), glowMats.window, [x, y - height / 2 + 0.115, 0.095])
+      } else {
+        box(x, y, 0, width, height, 0.18, trim)
+        k.add(rbox(width - 0.18, height - 0.18, 0.07, 0.028), glowMats.window, [x, y, 0.085])
+      }
+      box(x, y, 0.154, 0.064, height - 0.08, 0.075, trim)
+      for (const v of height > 1.6 ? [-0.16, 0.16] : [0]) box(x, y + v * height, 0.154, width - 0.13, 0.063, 0.08, trim)
+      box(x, y - height / 2, 0.07, width + 0.12, 0.11, 0.26, trim)
+    }
+    for (const y of civic ? [1.49, 3.99] : [1.87]) {
+      const height = civic ? 1.28 : 2.04
+      if (shop) {
+        // 櫥窗：暖色內裡＋往外凸的厚框，商品擺在裡面
+        const cx = (t * (a + 1)) / 2,
+          ww = a - 1.22,
+          cold = id === 'basket',
+          fc = cold ? '#e4e0da' : trim
+        box(cx, 1.92, f + 0.03, ww, 1.94, 0.05, cold ? '#a9bfcc' : id === 'flower' ? '#dcb27e' : '#ffe0a6', 0.02)
+        for (const u of [-1, 1]) box(cx + (u * ww) / 2, 1.92, f + 0.24, 0.15, 2.02, 0.5, fc)
+        box(cx, 0.98, f + 0.26, ww + 0.2, 0.17, 0.58, fc)
+        box(cx, 2.89, f + 0.22, ww + 0.15, 0.16, 0.46, fc)
+        if (['cup', 'fruit', 'scissors', 'flower'].includes(id))
+          for (const u of id === 'fruit' ? [-0.28, 0.28] : [0]) {
+            k.c(cyl(0.014, 0.014, 0.3, 6), INK, [cx + u * ww, 2.7, f + 0.28])
+            k.add(sphere(0.09, 12, 8), glowMats.bulb, [cx + u * ww, 2.46, f + 0.28])
+            k.c(new THREE.ConeGeometry(0.2, 0.17, 18, 1, false), gold, [cx + u * ww, 2.57, f + 0.28])
+          }
+        if (id === 'cup') {
+          k.c(cyl(0.36, 0.36, 0.07), WOOD, [cx, 1.56, f + 0.28], undefined, [1, 1, 0.6])
+          k.c(cyl(0.05, 0.11, 0.48), shade(WOOD, 0.85), [cx, 1.3, f + 0.28])
+          k.c(cyl(0.075, 0.055, 0.12), trim, [cx - 0.1, 1.65, f + 0.3])
+          ball(cx + 0.15, 1.64, f + 0.28, 0.075, pink)
+        }
+        if (id === 'scissors') {
+          k.c(arch(0.82, 1.05, 0.05, 0.02), gold, [cx, 1.28, f + 0.05])
+          k.add(arch(0.62, 0.87, 0.03, 0.01), glowMats.window, [cx, 1.36, f + 0.11])
+        }
+        if (id === 'flower')
+          for (const u of [-1, 0, 1]) {
+            k.c(cyl(0.17, 0.13, 0.3), u ? '#f4c783' : trim, [cx + u * 0.45, 1.2, f + 0.3])
+            for (const q of [-0.5, 0, 0.5]) {
+              beam([cx + u * 0.45, 1.3, f + 0.3], [cx + u * 0.45 + q * 0.26, 1.72 - Math.abs(q) * 0.2, f + 0.32], 0.022, '#7fb13c')
+              ball(cx + u * 0.45 + q * 0.28, 1.8 - Math.abs(q) * 0.2, f + 0.33, 0.1, [pink, '#ffd566', '#fff1de'][u + 1], [0.85, 1.25, 0.85])
+            }
+          }
+      } else
+        k.group([0, 0, f], [0, 0, 0], 1, () =>
+          windowPane((t * (a + 1)) / 2, y, a - 1.43, height, id === 'star'),
+        )
+      k.group([t * a, 0, 0], [0, (t * pi) / 2, 0], 1, () => {
+        for (const offset of [-1, 1]) windowPane(offset * d * 0.21, y, 1.24, height, shop || id === 'star')
+      })
+    }
+    if (civic && t === 1) box(0, 2.97, 0, w + 0.13, 0.14, d + 0.13, trim)
+    if (id === 'fruit' || id === 'basket' || id === 'bread') {
+      const cx = (t * (a + 1)) / 2
+      for (let shelf = 0; shelf < 2; shelf++) {
+        const y = 1.06 + shelf * 0.82
+        box(cx, y, f + 0.25, a - 1.3, 0.09, 0.4, trim)
+        const n = id === 'fruit' ? 5 : 3
+        for (let i = 0; i < n; i++) {
+          const px = cx + ((i - (n - 1) / 2) * (a - 1.56)) / n
+          if (id === 'basket')
+            {
+            // 盒裝與瓶裝商品
+            if (shelf && t > 0) {
+              k.c(cyl(0.1, 0.12, 0.34), '#fffaf2', [px, y + 0.22, f + 0.26])
+              k.c(cyl(0.055, 0.08, 0.13), ['#6fb7e8', '#ff9aa8', '#8fd0a0'][i], [px, y + 0.44, f + 0.26])
+            } else
+              for (const u of [0, 1])
+                box(px, y + 0.17 + u * 0.23, f + 0.25, 0.33, 0.21, 0.26, ['#ffa281', '#a4dcc4', '#f8d77f', '#8fbdf0', '#ffb3c0'][(i + shelf + u * 2) % 5], 0.04)
+          } else if (id === 'bread') {
+            // 長麵包：上面劃三刀
+            const up = shelf === 1 && i === 1
+            ball(px, y + (up ? 0.32 : 0.2), f + 0.27, 0.17, shelf ? '#f7b65c' : '#e89a47', up ? [0.8, 1.75, 0.9] : [1.42, 0.95, 1], up ? 0.16 : 0)
+            for (const u of [-1, 0, 1])
+              box(px + (up ? 0 : u * 0.12), y + (up ? 0.32 + u * 0.15 : 0.3), f + (up ? 0.41 : 0.38), 0.035, 0.13, 0.04, '#ffe0a0', 0.015, up ? 1 : 0.5)
+          }
+          else ball(px, y + 0.21, f + 0.27, 0.17, ['#f26356', '#ffae41', '#a2ca45', '#f8d347'][shelf + (t > 0 ? 2 : 0)])
+        }
+      }
+    } else if (id === 'hanger') {
+      const x = (t * (a + 1)) / 2,
+        col = t === 1 ? pink : '#839ed6'
+      k.c(cyl(0.04, 0.16, 0.34), WOOD, [x, 1.22, f + 0.29])
+      k.c(cyl(0.188, 0.36, 0.54), col, [x, 1.64, f + 0.29])
+      box(x, 2.03, f + 0.29, 0.42, 0.42, 0.25, t === 1 ? pink : trim, 0.093)
+      for (const dir of [-1, 1]) box(x + dir * 0.264, 2.047, f + 0.29, 0.169, 0.351, 0.22, trim, 0.069, dir * 0.35)
+      ball(x, 2.29, f + 0.29, 0.11, gold)
+    } else if (id === 'scissors') {
+      const x = (t * (a + 1)) / 2
+      box(x, 1.38, f + 0.36, 0.52, 0.13, 0.4, pink)
+      box(x, 1.6, f + 0.27, 0.48, 0.42, 0.14, pink, 0.065)
+      for (const u of [-1, 1]) box(x + u * 0.27, 1.5, f + 0.38, 0.08, 0.07, 0.3, shade(pink, 0.85), 0.03)
+      k.c(cyl(0.06, 0.14, 0.3), '#a39a9c', [x, 1.18, f + 0.36])
+    }
+    if (id === 'fruit') {
+      for (const n of [0, 1]) {
+        const x = t * (1.86 + n * 1.14)
+        box(x, 0.5, f + 0.57, 1.13, 0.68, 0.83, WOOD)
+        box(x, 0.83, f + 0.57, 1.17, 0.13, 0.87, '#f3bc77')
+        for (let j = -1; j <= 1; j++)
+          for (const dz of [-0.18, 0.18])
+            ball(
+              x + j * 0.326,
+              1.02 + dz * 0.24,
+              f + 0.57 + dz,
+              0.184,
+              ['#f1635a', '#ff9e42', '#f8d347', '#99c437'][n + (t === 1 ? 2 : 0)],
+            )
+      }
+    } else if (shop || id === 'home') {
+      const x = t * (a - 0.86)
+      box(x, 0.44, f + 0.4, 1.27, 0.58, 0.64, '#f4c783', 0.08)
+      box(x, 0.71, f + 0.4, 1.38, 0.12, 0.75, trim)
+      for (let i = -1; i <= 1; i++) {
+        const px = x + i * 0.36
+        if (id === 'basket') box(px, 0.96, f + 0.4, 0.39, 0.51, 0.46, green, 0.1)
+        else {
+          ball(px, 0.84, f + 0.42, 0.24, green, [0.91, 1.16, 1])
+          ball(px, 1.08 + 0.08 * (i === 0 ? 1 : 0), f + 0.48, 0.16, [pink, '#fff7cd', '#ffd566'][i + 1], [
+            1,
+            id === 'flower' ? 1.46 : 1,
+            1,
+          ])
+        }
+      }
+    } else if (id !== 'letter' || t === -1) {
+      box(t * (a - 0.4), 0.49, f + 0.46, 0.78, 0.76, 0.74, green, 0.13)
+      box(t * (a - 1.1), 0.42, f + 0.4, 0.58, 0.6, 0.6, shade(green, 1.04), 0.11)
+      box(t * (a + 0.32), 0.45, 0.6, 0.5, 0.68, 0.7, green, 0.12)
+    }
+  }
+  // Portal and steps
+  for (let i = 0; i < 3; i++) box(0, 0.175 + 0.102 * i, f + 0.49 - i * 0.14, 2.08 - 0.12 * i, 0.13, 0.86 - 0.16 * i, trim)
+  if (id === 'basket') {
+    // 便利商店：灰框玻璃自動門
+    box(0, 1.6, f + 0.12, 2.2, 2.5, 0.3, '#e4e0da', 0.07)
+    for (const t of [-1, 1]) {
+      k.add(rbox(0.9, 2.02, 0.06, 0.04), glowMats.window, [t * 0.49, 1.5, f + 0.28])
+      for (const u of [-1, 1]) box(t * 0.49 + u * 0.45, 1.5, f + 0.3, 0.07, 2.1, 0.08, '#fbf8f2', 0.03)
+      for (const y of [0.47, 2.53]) box(t * 0.49, y, f + 0.3, 0.96, 0.09, 0.08, '#fbf8f2', 0.03)
+      box(t * 0.13, 1.45, f + 0.38, 0.06, 0.62, 0.07, '#fbf8f2', 0.025)
+    }
+    box(0, 2.76, f + 0.36, 2.5, 0.2, 0.62, '#fbf8f2', 0.08)
+  } else {
+    k.c(arch(1.95, 2.52, 0.19, 0.055), trim, [0, 0.38, f - 0.02])
+    k.c(arch(1.48, 2.23, 0.15), door, [0, 0.42, f + 0.1])
+  }
+  if (['cup', 'hanger', 'bread', 'scissors'].includes(id)) {
+    // 門上的扇形氣窗與玻璃格
+    k.c(extrude(fan(0.62), 0.04, 0.02), trim, [0, 1.96, f + 0.25])
+    k.add(extrude(fan(0.5), 0.03, 0.01), glowMats.window, [0, 2.02, f + 0.3])
+    for (const r of [-0.5, 0, 0.5]) box(Math.sin(r) * 0.25, 2.02 + Math.cos(r) * 0.25, f + 0.34, 0.045, 0.5, 0.04, trim, 0.018, -r)
+    if (id !== 'scissors')
+      for (const t of [-1, 1]) {
+        k.add(rbox(0.42, 0.5, 0.05, 0.04), glowMats.window, [t * 0.36, 1.6, f + 0.265])
+        box(t * 0.36, 0.84, f + 0.265, 0.42, 0.46, 0.05, shade(door, 1.08), 0.04)
+      }
+  }
+  if (id === 'hanger' || id === 'fruit') for (const t of [-1, 1]) wallLamp(t * 1.14, 2.22, f + (id === 'fruit' ? 0.55 : 0.5))
+  if (id === 'letter') {
+    // 門上的弧形門楣
+    k.c(extrude(fan(1.28), 0.42, 0.06), trim, [0, 2.86, f + 0.02], undefined, [1, 0.46, 1])
+    k.c(extrude(fan(1), 0.05, 0.01), shade(trim, 0.93), [0, 2.92, f + 0.5], undefined, [1, 0.4, 1])
+  }
+  if (id !== 'home' && id !== 'basket') box(0, 1.52, f + 0.264, 0.031, 2.16, 0.035, shade(door, 0.63))
+  for (const t of [-1, 1]) {
+    if (id === 'basket') continue
+    box(t * 0.877, 1.12, f + 0.176, 0.24, 1.53, 0.27, trim)
+    for (const y of [0.49, 1.92]) box(t * 0.877, y, f + 0.18, 0.37, 0.22, 0.37, trim)
+    if (id !== 'home') box(t * 0.129, 1.22, f + 0.31, 0.07, 0.34, 0.09, gold)
+  }
+  if (civic) {
+    box(0, 4.03, f + 0.08, 1.34, 1.13, 0.15, trim)
+    k.add(rbox(1.12, 0.91, 0.09), glowMats.window, [0, 4.03, f + 0.16])
+    box(0, 4.03, f + 0.23, 0.074, 0.95, 0.08, trim)
+    box(0, 4.03, f + 0.23, 1.14, 0.076, 0.08, trim)
+  }
+  if (id === 'home') ball(-0.47, 1.28, f + 0.32, 0.105, gold)
+  if (id === 'star') icon(1.98, 1.13, f + 0.29)
+  if (s.awning) {
+    const count = id === 'cup' ? 4 : 9
+    for (const t of id === 'cup' ? [-1, 1] : [0]) {
+      const span = t ? 1.85 : w - 0.32,
+        sw = span / count
+      for (let i = 0; i < count; i++) {
+        const x = t * 1.94 + (i - (count - 1) / 2) * sw,
+          col = s.awning[i % 2]
+        k.c(rbox(sw + 0.006, 0.17, 1.02, 0.075), col, [x, h - 0.69, f + 0.42], [0.51, 0, 0])
+        box(x, h - 1.03, f + 0.84, sw, 0.43, 0.21, col, 0.099)
+        ball(x, h - 1.21, f + 0.84, sw * 0.499, col, [1, 0.67, 0.4])
+      }
+    }
+  }
+  // Roof silhouettes
+  const top = h + 0.36
+  if (['home', 'book', 'hanger'].includes(id)) {
+    const rise = id === 'home' ? 1.88 : 1.56,
+      theta = Math.atan2(rise, a),
+      len = Math.hypot(a, rise)
+    k.c(
+      extrude(
+        tri([
+          [-a, 0],
+          [a, 0],
+          [0, rise],
+        ]),
+        d,
+        0.032,
+      ),
+      wall,
+      [0, top, -f],
+    )
+    for (const t of [-1, 1]) {
+      box(t * a * 0.5, top + rise * 0.5, 0, len + 0.49, 0.26, d + 0.57, roof, 0.116, -t * theta)
+      box(t * a * 0.5, top + rise * 0.5, f + 0.29, len + 0.45, 0.235, 0.19, trim, 0.08, -t * theta)
+      if (id !== 'home') {
+        // 磚瓦：橫向格線＋收邊
+        for (const q of [0.22, 0.44, 0.66, 0.88]) box(t * (a * q + 0.07), top + rise * (1 - q) + 0.122, 0, 0.05, 0.045, d + 0.5, shade(roof, 0.82), 0.02, -t * theta)
+        box(t * (a + 0.16), top + 0.05, 0, 0.26, 0.2, d + 0.62, shade(roof, 0.94), 0.08, -t * theta)
+        box(t * a * 0.5, top + rise * 0.5 + 0.06, -f - 0.22, len + 0.45, 0.28, 0.24, shade(roof, 0.94), 0.08, -t * theta)
+      }
+      if (id === 'hanger')
+        for (const u of [-1, 1]) {
+          box(t * (a + 0.08), h + 0.62, u * (f + 0.1), 0.56, 0.86, 0.56, trim, 0.08)
+          box(t * (a + 0.08), h + 1.06, u * (f + 0.1), 0.68, 0.13, 0.68, trim, 0.05)
+          ball(t * (a + 0.08), h + 1.38, u * (f + 0.1), 0.31, '#fff3df')
+        }
+      for (let i = -2; i <= 2; i++)
+        box(t * (a * 0.5 + 0.07), top + rise * 0.5 + 0.112, (i * d) / 5, len + 0.31, 0.046, 0.056, shade(roof, 0.82), 0.02, -t * theta)
+    }
+    if (id === 'home') {
+      box(1.41, top + 1.57, -0.91, 0.61, 1.68, 0.63, trim)
+      box(1.41, top + 2.34, -0.91, 0.78, 0.28, 0.81, trim)
+      box(1.41, top + 2.489, -0.91, 0.49, 0.021, 0.48, '#b48c73')
+      k.c(arch(1, 0.82, 0.11), trim, [0, top + 0.06, f])
+      k.add(arch(0.72, 0.59, 0.07), glowMats.window, [0, top + 0.16, f + 0.123])
+      box(0, top + 0.44, f + 0.21, 0.068, 0.61, 0.07, trim)
+      // 門廊小屋頂：有山牆、有奶油色封邊
+      k.c(extrude(tri([[-1.12, 0], [1.12, 0], [0, 0.63]]), 0.5, 0.02), wall, [0, 2.88, f + 0.1])
+      for (const t of [-1, 1]) {
+        box(t * 0.61, 3.27, f + 0.29, 1.53, 0.21, 0.92, roof, 0.09, -t * 0.51)
+        box(t * 0.61, 3.23, f + 0.77, 1.5, 0.2, 0.14, trim, 0.06, -t * 0.51)
+      }
+      // 右側凸窗的小紅簷
+      k.c(rbox(1.42, 0.15, 0.82, 0.06), roof, [1.86, 3.02, f + 0.32], [0.55, 0, 0])
+      for (const u of [-0.45, 0, 0.45]) k.c(rbox(0.045, 0.05, 0.8, 0.02), shade(roof, 0.82), [1.86 + u, 3.09, f + 0.34], [0.55, 0, 0])
+      box(1.86, 2.8, f + 0.66, 1.36, 0.1, 0.1, trim)
+    } else icon(top + 0.56, 2.13, f + 0.09)
+  } else if (id === 'star') {
+    const base = top + 0.42
+    k.c(cyl(2.23, 2.23, 0.5), roof, [0, top + 0.18, 0])
+    k.c(cyl(2.29, 2.29, 0.22, 48), trim, [0, base, 0])
+    k.c(new THREE.SphereGeometry(2.12, 40, 18, 0, 2 * pi, 0, pi / 2), '#81acfa', [0, base, 0])
+    for (let i = 0; i < 5; i++) k.c(torus(2.119, 0.023, pi), '#577bcc', [0, base, 0], [0, (i * pi) / 5, 0])
+    k.c(cyl(0.16, 0.3, 0.9), '#b48ade', [1.3, base + 0.75, 1.5])
+    ball(1.3, base + 1.18, 1.5, 0.27, '#b48ade')
+    k.group([1.42, base + 1.62, 1.45], [0.3, 0, -0.97], 1.24, () => {
+      k.c(cyl(0.48, 0.32, 2.1), trim)
+      k.c(cyl(0.53, 0.53, 0.18), trim, [0, 1, 0])
+      k.c(cyl(0.409, 0.409, 0.036), '#536ca5', [0, 1.096, 0])
+      k.c(cyl(0.445, 0.445, 0.19), '#a67bcc', [0, -0.24, 0])
+    })
+  } else if (id === 'clock') {
+    k.c(new THREE.CylinderGeometry(3.44, 5.06, 1, 4).rotateY(pi / 4), roof, [0, top + 0.49, 0], undefined, [1, 1, 0.71])
+    box(0, top + 1.73, 0, 1.88, 2.4, 1.9, wall)
+    for (const y of [top + 1, top + 2.85]) box(0, y, 0, 2.16, 0.21, 2.16, trim)
+    ball(0, top + 2.9, 0, 1, roof, [1, 0.89, 1])
+    ball(0, top + 3.9, 0, 0.2, gold)
+    k.c(cyl(0.68, 0.68, 0.12, 36), trim, [0, top + 1.96, 1], [pi / 2, 0, 0])
+    icon(top + 1.96, 1.63, 1.07)
+    // 屋脊與瓦縫
+    const edge = (x: number, z: number, u: number): V3 => [x * (3.58 - 1.15 * u), top - 0.01 + u, z * (2.54 - 0.81 * u)]
+    for (const x of [-1, 1]) for (const z of [-1, 1]) beam(edge(x, z, 0), edge(x, z, 1), 0.1, shade(roof, 0.9))
+    for (const z of [-1, 1]) for (const x of [-0.66, -0.33, 0.33, 0.66]) beam(edge(x, z, 0.03), edge(x, z, 1), 0.028, shade(roof, 0.84))
+    for (const x of [-1, 1]) for (const z of [-0.5, 0, 0.5]) beam(edge(x, z, 0.03), edge(x, z, 1), 0.028, shade(roof, 0.84))
+    // 中央山牆與門廊山牆
+    k.c(extrude(tri([[-1.5, 0], [1.5, 0], [0, 0.7]]), 0.34, 0.02), wall, [0, top - 0.02, f - 0.08])
+    box(0, top - 0.02, f + 0.2, 3.2, 0.17, 0.5, trim)
+    k.c(extrude(tri([[-1.1, 0], [1.1, 0], [0, 0.46]]), 0.36, 0.02), wall, [0, 2.98, f + 0.08])
+    box(0, 2.94, f + 0.3, 2.5, 0.14, 0.56, trim)
+    for (const t of [-1, 1]) box(t * 0.58, 3.24, f + 0.34, 1.36, 0.16, 0.6, trim, 0.06, -t * 0.4)
+    for (const t of [-1, 1]) {
+      box(t * 1.34, 0.46, f + 0.72, 0.46, 0.74, 0.5, '#ffeadb', 0.07)
+      ball(t * 1.34, 1.03, f + 0.72, 0.25, '#fff3df')
+      box(t * 1.32, 2.63, f + 0.18, 0.3, 4.96, 0.39, trim)
+      // 燕尾旗
+      k.c(extrude(tri([[-0.26, 0.78], [0.26, 0.78], [0.26, -0.86], [0, -0.6], [-0.26, -0.86]]), 0.05, 0.02), roof, [t * 1.74, 2.62, f + 0.27])
+      box(t * 1.74, 3.41, f + 0.29, 0.69, 0.11, 0.18, gold)
+      box(t * 0.76, top + 0.34, f + 0.16, 1.82, 0.24, 0.64, trim, 0.075, -t * 0.45)
+    }
+  } else if (id === 'flower') {
+    rim(top + 0.13, w + 0.24, d + 0.24, roof)
+    for (const t of [-1, 1]) {
+      ball(t * 0.72, top + 0.61, 0, 0.48, '#94bf36', [0.95, 2.15, 0.6], -t * 0.95)
+      ball(t * 0.38, top + 1.52, 0.16, 0.64, pink, [0.84, 1.57, 0.82], -t * 0.48)
+    }
+    ball(0, top + 1.77, -0.24, 0.67, '#ff6992', [0.95, 1.5, 0.86])
+  } else if (id === 'basket' || id === 'letter') {
+    const post = id === 'letter',
+      width = w - (post ? 1.27 : 0),
+      depth = d - (post ? 1.27 : 0)
+    box(0, top + 0.4, 0, width, 0.8, depth, roof)
+    if (!post) {
+      box(0, top + 0.15, 0, w + 0.12, 0.28, d + 0.12, '#ffa641')
+      box(0, top + 0.34, 0, w + 0.13, 0.1, d + 0.13, trim)
+      box(0, top + 0.8, 0, w - 0.2, 0.05, d - 0.2, '#dcd3cd', 0.02)
+      box(1.35, top + 1.16, -0.85, 1.45, 0.77, 1.15, trim)
+      for (const y of [1.12, 1.3]) box(1.35, top + y, -0.267, 0.92, 0.082, 0.046, '#9f8b80')
+    }
+    rim(top + 0.85, width + 0.15, depth + 0.15, trim)
+    box(0, top - 0.08, f + 0.2, 2.26, 1.52, 0.39, gold, 0.18)
+    box(0, top - 0.08, f + 0.39, 2.02, 1.29, 0.17, trim, 0.081)
+    if (post) {
+      for (const t of [-1, 1]) box(t * 0.431, top - 0.032, f + 0.5, 1.046, 0.083, 0.075, gold, 0.03, t * 0.54)
+      const x = a - 0.68,
+        z = f + 0.65
+      k.c(cyl(0.38, 0.4, 1.49), '#f26060', [x, 0.97, z])
+      k.c(cyl(0.46, 0.46, 0.2), '#ed5255', [x, 1.69, z])
+      k.c(cyl(0.43, 0.43, 0.21), INK, [x, 0.226, z])
+      box(x, 1.31, z + 0.375, 0.44, 0.107, 0.05, INK)
+      box(x, 0.94, z + 0.38, 0.38, 0.24, 0.052, trim)
+    } else {
+      for (const t of [-1, 1]) {
+        box(t * 0.38, top - 0.24, f + 0.53, 0.1, 0.67, 0.1, gold, 0.045, -t * 0.18)
+        box(t * 0.16, top + 0.22, f + 0.53, 0.1, 0.55, 0.1, gold, 0.045, t * 0.66)
+        box(t * 0.13, top - 0.24, f + 0.53, 0.074, 0.57, 0.1, gold)
+      }
+      box(0, top + 0.027, f + 0.53, 1.15, 0.105, 0.1, gold)
+      box(0, top - 0.53, f + 0.53, 0.78, 0.1, 0.1, gold)
+    }
+  } else {
+    const salon = id === 'scissors',
+      bread = id === 'bread',
+      radius = salon ? 2.45 : 1.84
+    const deep = salon ? d : 1.14
+    if (id === 'cup') {
+      const K = Math.SQRT2
+      k.c(new THREE.CylinderGeometry((a - 0.32) * K, (a + 0.1) * K, 0.72, 4).rotateY(pi / 4), roof, [0, top + 0.34, 0], undefined, [1, 1, (d - 0.64) / (w - 0.64)])
+      rim(top + 0.72, w - 0.5, d - 0.55, roof)
+      for (const u of [-2.2, -1.5, 1.5, 2.2]) beam([u * 1.12, top + 0.02, f + 0.08], [u, top + 0.68, f - 0.3], 0.03, shade(roof, 0.84))
+      for (const u of [-1.4, -0.5, 0.5, 1.4]) beam([a + 0.1, top + 0.02, u * 1.1], [a - 0.3, top + 0.68, u], 0.03, shade(roof, 0.84))
+      box(1.75, top + 1.15, -1.25, 0.72, 1.3, 0.72, trim)
+      box(1.75, top + 1.82, -1.25, 0.92, 0.26, 0.92, trim)
+      box(1.75, top + 1.955, -1.25, 0.52, 0.02, 0.52, '#b48c73')
+    } else rim(top + 0.09, w + 0.14, d + 0.13, roof)
+    const shape = new THREE.Shape()
+    shape.absarc(0, 0, radius, 0, pi, false)
+    shape.closePath()
+    k.c(extrude(shape, deep, 0.05), roof, [0, top, f - deep + 0.12], undefined, [1, 0.78, 1])
+    k.c(torus(radius, 0.136, pi), trim, [0, top, f + 0.16], undefined, [1, 0.78, 1])
+    if (salon) {
+      for (let i = 1; i <= 4; i++) k.c(torus(radius + 0.044, 0.035, pi), shade(roof, 0.77), [0, top, f - i], undefined, [1, 0.78, 1])
+      k.group([0, top + 0.78, f + 0.22], [0, 0, -0.92], 2.76, () => drawIcon(k, 'scissors'))
+      const x = a - 0.11
+      for (let j = 0; j < 9; j++)
+        k.c(cyl(0.19, 0.19, 0.178), ['#fff8ee', '#f7717b', '#fff8ee', '#739cd3'][j % 4], [x, 1.43 + 0.155 * j, f + 0.34], [0, 0, 0.27])
+      for (const y of [1.27, 2.86]) ball(x, y, f + 0.34, 0.24, gold)
+    } else if (bread) {
+      for (let j = -3; j <= 3; j++)
+        ball(
+          j * 0.313,
+          top + 0.71 - j * j * 0.061,
+          f + 0.33,
+          0.414 - 0.049 * Math.abs(j),
+          j % 2 ? '#ffb348' : '#ffca63',
+          [1, 1.34, 1],
+          -j * 0.3,
+        )
+    } else if (id === 'cup') {
+      k.c(cyl(0.83, 0.83, 0.2), '#bb7547', [0, top + 0.41, f + 0.26], [pi / 2, 0, 0])
+      k.c(torus(0.84, 0.09), trim, [0, top + 0.41, f + 0.36])
+      k.c(cyl(0.49, 0.31, 0.56), trim, [0, top + 0.43, f + 0.64])
+      k.c(cyl(0.405, 0.405, 0.03), '#a8683b', [0, top + 0.72, f + 0.64])
+      k.c(torus(0.2, 0.064), trim, [0.46, top + 0.47, f + 0.64])
+      k.c(cyl(0.51, 0.51, 0.09), trim, [1.76, 0.84, f + 1.06])
+      k.c(cyl(0.08, 0.15, 0.76), WOOD, [1.76, 0.47, f + 1.06])
+      for (const t of [-1, 1]) {
+        const x = 1.76 + t * 0.68
+        k.c(cyl(0.29, 0.29, 0.58), WOOD, [x, 0.41, f + 1.02])
+        ball(x, 0.72, f + 1.02, 0.32, roof, [1, 0.32, 1])
+        ball(x + 0.19 * t, 0.93, f + 0.92, 0.3, roof, [0.41, 1.14, 1])
+      }
+    } else {
+      icon(top + 0.56, 2.47, f + 0.23)
+      // 香蕉與葡萄
+      for (const u of [0, 1, 2]) ball(0.12 + u * 0.13, top + 1.02 - u * 0.03, f + 0.42 + u * 0.02, 0.1, '#ffd84f', [0.8, 2.4, 0.8], -0.35 - u * 0.2)
+      for (const [x, y] of [[0.56, 0.86], [0.7, 0.8], [0.6, 0.7], [0.73, 0.64], [0.64, 0.55]]) ball(x, top + y, f + 0.58, 0.1, '#a98be0')
+    }
+  }
+  return k.build()
+}
+
 export function buildBuilding(s: BuildingStyle) {
+  if(s.miniature) return buildMiniature(s)
   const k = new Kit()
   const front = s.d / 2
   const half = s.d / 2
@@ -781,7 +1255,7 @@ export function buildBuilding(s: BuildingStyle) {
     const cx = -side
     k.c(rbox(0.55, 0.08, 0.5, 0.03), '#c08a5a', [cx, 0.5, z])
     k.c(rbox(0.55, 0.5, 0.07, 0.03), '#c08a5a', [cx, 0.75, z - 0.22])
-    for (const [lx, lz] of [[-0.22, -0.2], [0.22, -0.2], [-0.22, 0.2], [0.22, 0.2]]) k.c(rbox(0.06, 0.46, 0.06, 0.02), '#a07a5a', [cx + lx, 0.25, z + lz])
+    for (const [lx, lz] of [[-0.22, -0.2], [0.22, -0.2], [-0.22, 0.2], [0.22, 0.2]]) k.c(rbox(0.06, 0.46, 0.06, 0.02), '#f5ae41', [cx + lx, 0.25, z + lz])
   }
 
   return k.build()

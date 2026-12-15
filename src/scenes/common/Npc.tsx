@@ -10,6 +10,7 @@ import { OUT_CAT } from './outdoor'
 import { Emote } from './Emote'
 import { talking } from '../../systems/playerAction'
 import { playerPos } from './Player'
+import { bridgeHeight } from './Town'
 import { resolveCollisions, type Bounds, type Collider, type Interactable } from './types'
 
 /** 戶外閒晃用的資料：由 WorldScene 填入障礙物與景點 */
@@ -46,7 +47,9 @@ function pickSpot(anchor: { x: number; z: number }, waypoints: [number, number][
 }
 
 /** 居民貓：可站定或沿路點散步；玩家靠近時會轉頭看你 */
-export function Npc({ def, pos, yaw = 0, waypoints, loop, roam, y = 0, pose = 'stand' }: Props) {
+export function Npc({ def, pos, yaw = 0, waypoints, loop, roam, y: baseY = 0, pose = 'stand' }: Props) {
+  // 新體型的臉比較低：站在櫃台後面踏台上的店員墊高一點，才不會被櫃台擋住
+  const y = baseY > 0 && pose === 'stand' ? baseY + 0.3 : baseY
   const outdoor = useUi((s) => s.scene === 'world')
   const g = useRef<THREE.Group>(null)
   const motion = useRef<CatMotion>({ speed: 0, pose })
@@ -151,7 +154,8 @@ export function Npc({ def, pos, yaw = 0, waypoints, loop, roam, y = 0, pose = 's
     motion.current.pose = curPose
     motion.current.talk = talking.id === def.id && performance.now() < talking.until
     if (g.current) {
-      g.current.position.set(pos.x, y, pos.z)
+      // 走在橋上時跟著橋面的弧度
+      g.current.position.set(pos.x, y || (outdoor ? bridgeHeight(pos.x, pos.z) : 0), pos.z)
       g.current.rotation.y = curYaw.current
     }
   })

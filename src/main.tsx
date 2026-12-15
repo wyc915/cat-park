@@ -16,6 +16,8 @@ const devQ = new URLSearchParams(location.search)
 if (import.meta.env.DEV && devQ.has('catlab')) {
   // 開發用的貓咪造型展示頁
   import('./dev/CatLab').then(({ CatLab }) => root.render(<CatLab />))
+} else if (import.meta.env.DEV && devQ.has('streetlab')) {
+  import('./dev/StreetLab').then(({StreetLab})=>root.render(<StreetLab/>))
 } else if (import.meta.env.DEV && devQ.has('droplab')) {
   // 開發用的掉落物展示頁
   import('./dev/DropLab').then(({ DropLab }) => root.render(<DropLab />))

@@ -20,11 +20,16 @@ function radialTexture() {
   return new THREE.CanvasTexture(c)
 }
 
+const WARM = new THREE.Color('#fdebe0') // 地面反射上來的暖光
+
 /** 會隨時間發光的共用材質（窗戶、路燈） */
 export const glowMats = {
-  window: new THREE.MeshStandardMaterial({ color: '#cfe6f2', emissive: '#ffd27a', emissiveIntensity: 0, roughness: 0.4 }),
-  bulb: new THREE.MeshStandardMaterial({ color: '#fff4d6', emissive: '#ffcf6b', emissiveIntensity: 0 }),
+  window: new THREE.MeshStandardMaterial({ color: '#81a6c6', emissive: '#ffd27a', emissiveIntensity: 0, roughness: 0.4 }),
+  bulb: new THREE.MeshStandardMaterial({ color: '#fff4c4', emissive: '#ffcf6b', emissiveIntensity: 0.55 }),
+  /** 玻璃櫃、魚缸等（室內多處共用） */
   fountain: new THREE.MeshStandardMaterial({ color: '#8fd3f0', emissive: '#6fc6ff', emissiveIntensity: 0, transparent: true, opacity: 0.85 }),
+  /** 鯨魚噴水池的水 */
+  pond: new THREE.MeshStandardMaterial({ color: '#32dfe6', emissive: '#6fc6ff', emissiveIntensity: 0, transparent: true, opacity: 0.95 }),
   /** 路燈照在地上的光暈 */
   pool: new THREE.MeshBasicMaterial({ color: '#ffc76a', map: radialTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
   /** 室內往外看的窗：直接顯示天空色 */
@@ -46,6 +51,11 @@ export function SceneLighting({ indoor, shadowSize = 22, far = false }: Props) {
   const bg = useRef(new THREE.Color())
   const q = useQuality()
   const gl = useThree((s) => s.gl)
+
+  // 戶外用 Neutral 色調（顏色明亮飽和，接近設定稿）；室內的配色是照 ACES 調的，維持原樣
+  useEffect(() => {
+    gl.toneMapping = indoor ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping
+  }, [gl, indoor])
 
   // 畫質改變：開關陰影、調整陰影貼圖大小
   useEffect(() => {
@@ -80,8 +90,8 @@ export function SceneLighting({ indoor, shadowSize = 22, far = false }: Props) {
       l.ambI *= 1 + 0.12 * k
     }
     glowMats.window.emissiveIntensity = l.lamps * 1.1
-    glowMats.bulb.emissiveIntensity = 0.2 + l.lamps * 1.6
-    glowMats.fountain.emissiveIntensity = l.lamps * 0.8
+    glowMats.bulb.emissiveIntensity = 0.55 + l.lamps * 1.6
+    glowMats.fountain.emissiveIntensity = glowMats.pond.emissiveIntensity = l.lamps * 0.8
     glowMats.sky.color.copy(l.sky)
     glowMats.pool.opacity = l.lamps * 0.55
 
@@ -110,15 +120,15 @@ export function SceneLighting({ indoor, shadowSize = 22, far = false }: Props) {
     fog.current.far = (48 - k * 14) * fk
     if (amb.current) {
       amb.current.color.copy(l.amb)
-      amb.current.groundColor.copy(l.amb).multiplyScalar(0.55)
-      amb.current.intensity = l.ambI * 1.05
+      amb.current.groundColor.copy(l.amb).lerp(WARM, indoor ? 0 : 0.55).multiplyScalar(indoor ? 0.78 : 0.88)
+      amb.current.intensity = l.ambI * (indoor ? 1.05 + 0.91 * (1 - l.lamps) : 2.15 + 0.55 * (1 - l.lamps))
     }
     if (sun.current && !indoor) {
       sun.current.color.copy(l.sun)
-      sun.current.intensity = l.sunI * 1.1
+      sun.current.intensity = l.sunI * (indoor ? 1.1 : 0.85)
       // 陰影跟著攝影機看的地方走
-      const fx = camera.position.x
-      const fz = camera.position.z - (far ? 24 : 9)
+      const fx = camera.position.x - (far ? 14 : 0)
+      const fz = camera.position.z - (far ? 16 : 9)
       sun.current.position.set(fx + l.sunDir[0], l.sunDir[1], fz + l.sunDir[2])
       sun.current.target.position.set(fx, 0, fz)
       sun.current.target.updateMatrixWorld()
@@ -140,7 +150,7 @@ export function SceneLighting({ indoor, shadowSize = 22, far = false }: Props) {
         shadow-camera-near={0.5}
         shadow-camera-far={far ? 140 : 50}
         shadow-bias={-0.0008}
-        shadow-normalBias={0.03}
+        shadow-radius={3} shadow-normalBias={0.03}
       />
     </>
   )
