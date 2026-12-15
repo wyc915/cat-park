@@ -37,7 +37,7 @@ export function StoreScene() {
             </mesh>
             {[0.5, 0, -0.5].map((fy, r) =>
               [-0.35, 0, 0.35].map((bx, i) => (
-                <mesh key={`${fy}-${bx}`} position={[bx, fy, -0.15]} material={tm(SNACKS[(r + i + Math.round(fx)) % SNACKS.length])}>
+                <mesh key={`${fy}-${bx}`} position={[bx, fy, -0.15]} material={tm(SNACKS[(r + i + Math.round(fx) + SNACKS.length) % SNACKS.length])}>
                   <cylinderGeometry args={[0.08, 0.08, 0.3, 8]} />
                 </mesh>
               )),

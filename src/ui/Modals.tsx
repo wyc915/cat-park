@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CATALOG_ORDER, FURNITURE } from '../data/furniture'
 import { CAT_LABEL, ITEMS, type ItemCat, type WearSlot } from '../data/items'
 import { JOBS, JOB_NAME, canStartJob } from '../data/jobs'
@@ -57,13 +57,30 @@ export function Sheet({ title, children, onClose, wide, dock, side }: { title: R
   )
 }
 
+/** 某個視窗出錯時只關掉那個視窗，不要讓整個遊戲變成白畫面 */
+class ModalGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch() {
+    useUi.getState().setModal(null)
+    useUi.getState().showToast('這個視窗打不開，請再試一次。')
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
 export function Modals() {
   const modal = useUi((s) => s.modal)
   if (!modal) return null
   return (
-    <Suspense fallback={<div className="backdrop" />}>
-      <ModalBody />
-    </Suspense>
+    <ModalGuard>
+      <Suspense fallback={<div className="backdrop" />}>
+        <ModalBody />
+      </Suspense>
+    </ModalGuard>
   )
 }
 
@@ -416,7 +433,7 @@ const SLOT_LABEL: Record<WearSlot, string> = { hat: '頭', neck: '脖子', face:
 
 function Bag() {
   const inv = useGame((s) => s.inventory)
-  const wear = useGame((s) => s.profile?.wear ?? {})
+  const wear = useGame((s) => s.profile?.wear) ?? {}
   const [tab, setTab] = useState<ItemCat | 'all'>('all')
   const ids = Object.keys(inv)
     .filter((k) => inv[k] > 0 && ITEMS[k] && (tab === 'all' || ITEMS[k].cat === tab))

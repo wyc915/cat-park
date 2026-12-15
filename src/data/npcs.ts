@@ -57,6 +57,9 @@ export interface NpcDef {
 
 const L = (breed: CatLook['breed'], pattern: CatLook['pattern'], color1: string, color2: string, eye: string): CatLook => ({ breed, pattern, color1, color2, eye })
 
+/** 戶外長椅的椅面高度（和玩家坐下時一樣） */
+const BENCH_Y = 0.62
+
 export const NPCS: Record<string, NpcDef> = {
   shan: {
     id: 'shan', name: '閃閃', title: '照相館老闆', personality: 'peppy',
@@ -76,7 +79,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '你好，我是白白醫生。累了、不舒服了就來找我，別硬撐喔。',
     schedule: [
       { from: 8, to: 20, scene: 'clinic', x: 0, z: -2.6, y: 0.5 },
-      { from: 20, to: 22, scene: 'bath', x: -3.0, z: 1.2, yaw: Math.PI / 2, pose: 'sit', note: '下班後泡個湯放鬆' },
+      { from: 20, to: 22, scene: 'bath', x: -3.4, z: 1.2, y: 0.4, yaw: Math.PI / 2, pose: 'sit', note: '下班後泡個湯放鬆' },
     ],
     actions: [{ kind: 'shop', shop: 'clinic', label: '💊 買保健品' }],
   },
@@ -131,7 +134,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '……歡迎。我是薄荷。冰淇淋要趁還沒融化前吃完，這是唯一的規矩。',
     schedule: [
       { from: 11, to: 21, scene: 'sweets', x: 0, z: -2.6, y: 0.5 },
-      { from: 21, to: 23, scene: 'bar', x: 2.4, z: 2.2, yaw: -Math.PI / 2, pose: 'sit', note: '下班後來喝一杯月光牛奶' },
+      { from: 21, to: 23, scene: 'bar', x: 3.5, z: 1.9, y: 0.5, yaw: -Math.PI / 2, pose: 'sit', note: '下班後來喝一杯月光牛奶' },
     ],
     actions: [
       { kind: 'shop', shop: 'sweets', label: '🍦 買甜點' },
@@ -145,7 +148,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '歡迎光臨～我是小葵。每一朵花都是今天早上剛到的，挑一束喜歡的吧。',
     schedule: [
       { from: 8, to: 18, scene: 'florist', x: 0, z: -2.6, y: 0.5 },
-      { from: 18, to: 20, scene: 'world', x: 11, z: 21, waypoints: [[11, 21], [18.5, 26.5], [20.6, 21]], note: '去看看公園的花開了沒' },
+      { from: 18, to: 20, scene: 'world', x: 11, z: 21, waypoints: [[11, 21], [18.5, 26.5], [18.4, 20.8]], note: '去看看公園的花開了沒' },
     ],
     actions: [
       { kind: 'shop', shop: 'florist', label: '💐 買花' },
@@ -159,7 +162,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '剛出爐的麵包～好香對不對！我是麵包師傅麥麥，每天四點就起床揉麵團喔！',
     schedule: [
       { from: 6, to: 15, scene: 'bakery', x: 0, z: -2.6, y: 0.5 },
-      { from: 15, to: 17, scene: 'world', x: 0, z: 4.4, yaw: Math.PI, pose: 'sit', note: '收工了，在廣場長椅休息' },
+      { from: 15, to: 17, scene: 'world', x: 0, z: 4.35, y: BENCH_Y, yaw: Math.PI, pose: 'sit', note: '收工了，在廣場長椅休息' },
     ],
     actions: [
       { kind: 'shop', shop: 'bakery', label: '🥐 買麵包' },
@@ -182,7 +185,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '你好，我是可可，這間咖啡廳的老闆。歡迎常來坐坐。',
     schedule: [
       { from: 7, to: 20, scene: 'cafe', x: -1.5, z: -3.2, y: 0.5 },
-      { from: 20, to: 23, scene: 'bar', x: 2.6, z: 0.9, yaw: -Math.PI / 2, pose: 'sit', note: '下班後來喝一杯' },
+      { from: 20, to: 23, scene: 'bar', x: 2.6, z: 0.9, y: 0.5, yaw: 0, pose: 'sit', note: '下班後來喝一杯' },
     ],
     actions: [
       { kind: 'shop', shop: 'cafe', label: '☕ 點飲料' },
@@ -208,9 +211,9 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '嗨嗨！你是新搬來的嗎？我是小雪！這個小鎮的每個角落我都跑過喔！',
     schedule: [
       { from: 5, to: 9, scene: 'world', x: 3, z: 3, waypoints: [[3, 3], [3, -3], [-3, -3], [-3, 3]], loop: true, note: '晨跑中' },
-      { from: 9, to: 16.5, scene: 'world', x: 11, z: 21, waypoints: [[11, 21], [10.5, 26.6], [19.5, 26.8], [20.6, 21], [15, 20.2]], note: '追蝴蝶中' },
-      { from: 16.5, to: 19, scene: 'world', x: 14, z: 13.85, yaw: 0, pose: 'sit', note: '在河邊長椅看夕陽' },
-      { from: 19, to: 5, scene: 'world', x: -14, z: 13.85, yaw: 0, pose: 'sit', note: '在河邊看星星' },
+      { from: 9, to: 16.5, scene: 'world', x: 11, z: 21, waypoints: [[11, 21], [10.5, 26.6], [19.5, 26.8], [18.4, 20.8], [15, 20.2]], note: '追蝴蝶中' },
+      { from: 16.5, to: 19, scene: 'world', x: 14, z: 13.85, y: BENCH_Y, yaw: 0, pose: 'sit', note: '在河邊長椅看夕陽' },
+      { from: 19, to: 5, scene: 'world', x: -14, z: 13.85, y: BENCH_Y, yaw: 0, pose: 'sit', note: '在河邊看星星' },
     ],
   },
   mumu: {
@@ -220,7 +223,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '我是木木。每件家具我都親手挑過，好的家具會讓貓咪睡得更香。',
     schedule: [
       { from: 9, to: 19, scene: 'furniture', x: 3, z: -2.8, y: 0.5 },
-      { from: 19, to: 22, scene: 'library', x: 2.5, z: 1, yaw: -Math.PI / 2, pose: 'sit', note: '在讀家具設計的書' },
+      { from: 19, to: 22, scene: 'library', x: 3.3, z: 1, y: 0.5, yaw: -Math.PI / 2, pose: 'sit', note: '在讀家具設計的書' },
     ],
     actions: [
       { kind: 'furniture', label: '🛋️ 看家具' },
@@ -235,7 +238,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '哇～你的毛色好好看！我是妮妮！要不要試試看新的帽子？',
     schedule: [
       { from: 10, to: 20, scene: 'boutique', x: 0, z: -2.6, y: 0.5 },
-      { from: 20, to: 24, scene: 'bar', x: -2.4, z: 2.2, yaw: Math.PI / 2, pose: 'sit', note: '來酒吧聽音樂' },
+      { from: 20, to: 24, scene: 'bar', x: -2.4, z: 2.2, y: 0.5, yaw: Math.PI, pose: 'sit', note: '來酒吧聽音樂' },
     ],
     actions: [{ kind: 'shop', shop: 'boutique', label: '👗 看衣服' }],
   },
@@ -328,7 +331,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '……嗯？喔，新來的啊。我是胖虎。噴水池旁邊最好睡了。',
     schedule: [
       { from: 6, to: 18, scene: 'world', x: -2.4, z: 1.6, yaw: 0.5, pose: 'sleep', note: '在噴水池邊睡覺' },
-      { from: 18, to: 22, scene: 'restaurant', x: 2.6, z: 0.9, yaw: -Math.PI / 2, pose: 'sit', note: '在食堂吃晚餐' },
+      { from: 18, to: 22, scene: 'restaurant', x: 3.4, z: 0, y: 0.5, yaw: -Math.PI / 2, pose: 'sit', note: '在食堂吃晚餐' },
     ],
   },
   doudou: {
@@ -337,7 +340,7 @@ export const NPCS: Record<string, NpcDef> = {
     likes: ['pudding', 'biscuit', 'bugLadybug'],
     hello: '哇！你好大隻！我是豆豆！我以後也要像你一樣厲害！',
     schedule: [
-      { from: 8, to: 12, scene: 'world', x: -18, z: -1.6, waypoints: [[-18, -1.6], [-26.2, -1.6], [-26.2, 2.2], [-18, 2.2]], note: '在探險' },
+      { from: 8, to: 12, scene: 'world', x: -18, z: -1.6, waypoints: [[-18, -1.6], [-26.2, -1.6], [-25.2, 1.8], [-18, 2.2]], note: '在探險' },
       { from: 12, to: 18, scene: 'world', x: 10.5, z: 21, waypoints: [[10.5, 21], [11, 26.8], [6, 26.9], [5.2, 21]], note: '在遊樂場玩' },
     ],
   },

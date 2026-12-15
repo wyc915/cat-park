@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { MAX_ENERGY, useGame } from '../store/game'
 import { triggerInteract, useUi, type SceneId } from '../store/ui'
 import { buildingOf } from '../data/buildings'
+import { NPCS } from '../data/npcs'
 import { useQuestBadge } from './questBadge'
 import { PERIOD_LABEL, formatHour, periodOf } from '../systems/time'
 import { Joystick } from './Joystick'
@@ -10,7 +11,11 @@ import { DecorPanel } from './DecorPanel'
 import { PhotoMode } from './PhotoMode'
 import { SEASON_LABEL, WEATHER_LABEL } from '../systems/weather'
 
-const sceneName = (scene: SceneId) => (scene === 'world' ? '貓咪小鎮' : scene === 'creator' ? '' : buildingOf(scene)?.name ?? '')
+const sceneName = (scene: SceneId, host?: string) => {
+  if (scene === 'world') return '貓咪小鎮'
+  if (scene === 'visit') return host && NPCS[host] ? `${NPCS[host].name}的家` : '居民的家'
+  return buildingOf(scene)?.name ?? ''
+}
 
 function useIsTouch() {
   const [touch, setTouch] = useState(() => matchMedia('(pointer: coarse)').matches)
@@ -28,6 +33,7 @@ export function Hud() {
   const energy = useGame((s) => s.energy)
   const hour = useUi((s) => s.hour)
   const override = useUi((s) => s.hourOverride)
+  const host = useUi((s) => s.visit?.npc)
   const scene = useUi((s) => s.scene)
   const nearby = useUi((s) => s.nearby)
   const modal = useUi((s) => s.modal)
@@ -64,7 +70,7 @@ export function Hud() {
           <TutorialGoal />
         </div>
         <div className="hud-right">
-          <div className="card place">{sceneName(scene)}</div>
+          <div className="card place">{sceneName(scene, host)}</div>
           <div className="hud-btns">
             {scene === 'home' && (
               <>

@@ -413,8 +413,13 @@ export function IslandProps({ season, trees }: { season: Season; trees: string[]
   return (
     <>
       <Fence from={[minX, minZ]} to={[maxX, minZ]} />
-      <Fence from={[minX, minZ]} to={[minX, maxZ]} />
-      <Fence from={[maxX, minZ]} to={[maxX, maxZ]} />
+      {/* 東西兩側的圍籬在運河兩岸斷開，不要插在水裡 */}
+      {[minX, maxX].map((x) => (
+        <group key={x}>
+          <Fence from={[x, minZ]} to={[x, CANAL.z - CANAL.half - 0.45]} />
+          <Fence from={[x, CANAL.z + CANAL.half + 0.45]} to={[x, maxZ]} />
+        </group>
+      ))}
       <Fence from={[minX, maxZ]} to={[g0, maxZ]} />
       <Fence from={[g1, maxZ]} to={[maxX, maxZ]} />
       <Mountains season={season} trees={trees} />

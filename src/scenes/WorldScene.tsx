@@ -39,7 +39,7 @@ import { Gathering, ROCKS, gatherInteractables } from './common/Gathering'
 import { SEASON_LOOK } from '../systems/seasonLook'
 import { useQuality } from '../systems/quality'
 import { fadeUniforms } from '../systems/occlusionFade'
-import type { Collider, Interactable, Trigger } from './common/types'
+import { resolveCollisions, type Collider, type Interactable, type Trigger } from './common/types'
 
 /** 每棟建築門口到人行道的小路 */
 function doorPaths() {
@@ -106,12 +106,23 @@ export function WorldScene() {
   useEffect(() => {
     npcWorld.colliders = allColliders
     npcWorld.bounds = BOUNDS
-    npcWorld.spots = [
+    // 只留站得下一隻貓的點（不會卡進灌木、河堤或圍籬外）
+    const free = ([x, z]: [number, number]) => {
+      const p = { x, z }
+      resolveCollisions(p, allColliders, BOUNDS, 0.45 * OUT_CAT)
+      return Math.hypot(p.x - x, p.z - z) < 0.5
+    }
+    const spots: [number, number][] = [
       // 長椅前（公車站那張面向車道，不算）
       ...BENCHES.filter(([x, z]) => x !== BUS_STOP.x || z > BUS_STOP.z + 1).map(([x, z, r]): [number, number] => [x + Math.sin(r) * 1.3, z + Math.cos(r) * 1.3]),
-      ...BUILDINGS.filter((b) => b.scene !== 'home').map((b): [number, number] => [b.x + 2.2, b.z + footD(b) / 2 + 0.9]),
+      ...BUILDINGS.filter((b) => b.scene !== 'home').flatMap((b): [number, number][] => {
+        const z = b.z + footD(b) / 2 + 0.9
+        const side = ([[b.x + 2.2, z], [b.x - 2.2, z]] as [number, number][]).find(free)
+        return side ? [side] : []
+      }),
       ...NPC_SPOTS,
     ]
+    npcWorld.spots = spots.filter(free)
   }, [allColliders])
 
   const triggers = useMemo<Trigger[]>(

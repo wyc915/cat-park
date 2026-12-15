@@ -213,17 +213,17 @@ export function BarScene() {
     [],
   )
   const col = useMemo<Collider[]>(
-    () => [...counterColliders(0, 5), { kind: 'box', x: -4, z: -3.2, w: 1, d: 0.8 }, { kind: 'circle', x: 2.6, z: 0.9, r: 0.35 }, { kind: 'circle', x: -2.4, z: 2.2, r: 0.35 }],
+    () => [...counterColliders(0, 5), { kind: 'box', x: -4, z: -3.2, w: 1, d: 0.8 }, { kind: 'circle', x: 2.6, z: 0.9, r: 0.35 }, { kind: 'circle', x: -2.4, z: 2.2, r: 0.35 }, { kind: 'circle', x: 3.5, z: 1.9, r: 0.35 }, { kind: 'circle', x: -2.4, z: 1.2, r: 0.6 }, { kind: 'circle', x: 2.6, z: 1.9, r: 0.6 }],
     [],
   )
   return (
     <Interior scene="bar" buildingId="bar" wall="#3e3a52" floor="#5a4a44" trim="#8a7ab0" colliders={col} interactables={inter}>
       <ShopCounter w={5} color="#4a3a30" top="#8a6a4a" step="#2e2a40" />
       {/* 酒瓶牆 */}
-      <RoundedBox args={[5, 0.08, 0.35]} radius={0.02} position={[0, 1.6, -3.8]} material={tm('#6a5040')} />
-      <RoundedBox args={[5, 0.08, 0.35]} radius={0.02} position={[0, 2.2, -3.8]} material={tm('#6a5040')} />
+      <RoundedBox args={[5, 0.08, 0.35]} radius={0.02} position={[0, 1.3, -3.8]} material={tm('#6a5040')} />
+      <RoundedBox args={[5, 0.08, 0.35]} radius={0.02} position={[0, 1.85, -3.8]} material={tm('#6a5040')} />
       {Array.from({ length: 14 }, (_, i) => (
-        <mesh key={i} position={[-2.2 + (i % 7) * 0.72, i < 7 ? 1.82 : 2.42, -3.8]} material={i % 3 === 0 ? glowMats.bulb : tm(['#5aa0c8', '#8fd06b', '#c98df0', '#e86b5a'][i % 4])}>
+        <mesh key={i} position={[-2.2 + (i % 7) * 0.72, i < 7 ? 1.52 : 2.07, -3.8]} material={i % 3 === 0 ? glowMats.bulb : tm(['#5aa0c8', '#8fd06b', '#c98df0', '#e86b5a'][i % 4])}>
           <cylinderGeometry args={[0.07, 0.08, 0.36, 8]} />
         </mesh>
       ))}
@@ -231,6 +231,7 @@ export function BarScene() {
       {[-1.6, -0.5, 0.6, 1.7].map((x) => <Stool key={x} x={x} z={-1.0} color="#8a7ab0" />)}
       <Stool x={2.6} z={0.9} color="#8a7ab0" />
       <Stool x={-2.4} z={2.2} color="#8a7ab0" />
+      <Stool x={3.5} z={1.9} color="#8a7ab0" />
       <RoundTable x={-2.4} z={1.2} color="#4a3a30" />
       <RoundTable x={2.6} z={1.9} color="#4a3a30" />
       {/* 點唱機 */}
@@ -429,7 +430,7 @@ export function TownhallScene() {
 /** 水族箱裡的魚會游來游去 */
 function Aquarium({ fish }: { fish: string[] }) {
   const refs = useRef<(THREE.Group | null)[]>([])
-  const seeds = useMemo(() => fish.map((_, i) => ({ y: 0.85 + ((i * 37) % 5) * 0.12, sp: 0.25 + ((i * 13) % 7) * 0.05, ph: i * 1.7, x: ((i * 29) % 5 - 2) * 0.07 })), [fish])
+  const seeds = useMemo(() => fish.map((_, i) => ({ y: 0.84 + ((i * 37) % 8) * 0.1, sp: 0.25 + ((i * 13) % 7) * 0.05, ph: i * 2.4, x: ((i * 29) % 5 - 2) * 0.12 })), [fish])
   useFrame((st) => {
     const t = st.clock.elapsedTime
     seeds.forEach((s, i) => {
@@ -443,7 +444,8 @@ function Aquarium({ fish }: { fish: string[] }) {
   return (
     <>
       {fish.map((id, i) => {
-        const sc = 0.6 + fishSize(id) * 0.15
+        // 收藏越多魚畫得越小，滿缸時才不會全部黏在一起
+        const sc = (0.6 + fishSize(id) * 0.15) * Math.min(1, Math.max(0.5, Math.sqrt(9 / fish.length)))
         return (
           <group key={id} ref={(r) => void (refs.current[i] = r)} scale={sc}>
             <mesh material={tm(FISH_COLOR[id] ?? '#ccc')} scale={[0.55, 0.6, 1]}>
@@ -497,7 +499,7 @@ export function MuseumScene() {
       {
         id: 'ms-plaque',
         label: '看收藏進度',
-        pos: { x: 0, z: 3 },
+        pos: { x: 1.9, z: 3 },
         r: 1,
         action: () => {
           const m = useGame.getState().museum
@@ -510,7 +512,7 @@ export function MuseumScene() {
     ],
     [],
   )
-  const col = useMemo<Collider[]>(() => [...counterColliders(0), { kind: 'box', x: -4.3, z: 0.6, w: 1.0, d: 4 }, { kind: 'box', x: 4.3, z: 0.6, w: 1.0, d: 4 }, { kind: 'box', x: 0, z: 2.4, w: 1, d: 0.3 }], [])
+  const col = useMemo<Collider[]>(() => [...counterColliders(0), { kind: 'box', x: -4.3, z: 0.6, w: 1.0, d: 4 }, { kind: 'box', x: 4.3, z: 0.6, w: 1.0, d: 4 }, { kind: 'box', x: 1.9, z: 2.4, w: 1, d: 0.3 }], [])
   const fish = museum.filter((id) => ITEMS[id]?.cat === 'fish')
   const bugs = museum.filter((id) => ITEMS[id]?.cat === 'bug')
   return (
@@ -537,7 +539,7 @@ export function MuseumScene() {
         </mesh>
       </group>
       {/* 收藏進度的牌子 */}
-      <group position={[0, 0, 2.4]}>
+      <group position={[1.9, 0, 2.4]}>
         <RoundedBox args={[0.9, 1, 0.2]} radius={0.04} position-y={0.5} material={tm('#6a645a')} />
         <mesh position={[0, 0.85, 0.11]} material={tm('#fff6e0')}>
           <planeGeometry args={[0.7, 0.4]} />
@@ -969,10 +971,10 @@ export function ObservatoryScene() {
         <mesh position-y={0.35} castShadow material={tm('#3c4a6b')}>
           <cylinderGeometry args={[0.45, 0.55, 0.7, 20]} />
         </mesh>
-        <mesh position={[0, 1.2, -0.2]} rotation-x={0.7} castShadow material={tm('#f4ead4')}>
+        <mesh position={[0, 1.2, -0.2]} rotation-x={-0.7} castShadow material={tm('#f4ead4')}>
           <cylinderGeometry args={[0.2, 0.26, 1.9, 18]} />
         </mesh>
-        <mesh position={[0, 1.83, -0.75]} rotation-x={0.7} material={tm('#f2c94c')}>
+        <mesh position={[0, 1.91, -0.8]} rotation-x={-0.7} material={tm('#f2c94c')}>
           <cylinderGeometry args={[0.28, 0.28, 0.12, 18]} />
         </mesh>
       </group>
@@ -1060,16 +1062,38 @@ export function GreenhouseScene() {
 }
 
 // ---------------- 澡堂 ----------------
+/** 池面上緩緩上升、慢慢散掉的熱氣 */
+function BathSteam() {
+  const g = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    g.current?.children.forEach((o, i) => {
+      const k = (clock.elapsedTime * 0.16 + i / 6) % 1
+      o.position.y = 0.5 + k * 1.1
+      o.scale.setScalar(0.16 + k * 0.26)
+      ;((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = Math.sin(k * Math.PI) * 0.28
+    })
+  })
+  return (
+    <group ref={g} userData={{ noMerge: true }}>
+      {Array.from({ length: 6 }, (_, i) => (
+        <mesh key={i} position={[-1.4 + i * 0.56, 0.6, ((i * 5) % 3 - 1) * 0.5]}>
+          <sphereGeometry args={[1, 14, 10]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0} depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
 export function BathScene() {
   const inter = useMemo<Interactable[]>(
     () => [
-      { id: 'bt-soak', label: '♨️ 泡湯（60 小魚乾，體力回滿）', pos: { x: 0.6, z: 1.6 }, r: 1.6, action: healFull(60, '暖暖澡堂', '你泡進熱呼呼的湯裡……呼——全身都放鬆了。體力回滿了！', '阿暖：「你看起來精神很好呢！累了再來泡吧～」') },
+      { id: 'bt-soak', label: '♨️ 泡湯（60 小魚乾，體力回滿）', pos: { x: 1.2, z: 1.6 }, r: 1.7, action: healFull(60, '暖暖澡堂', '你泡進熱呼呼的湯裡……呼——全身都放鬆了。體力回滿了！', '阿暖：「你看起來精神很好呢！累了再來泡吧～」') },
       { id: 'bt-fridge', label: '看看牛奶冰箱', pos: { x: 3.6, z: -1.6 }, r: 1.3, action: open({ kind: 'shop', shopId: 'bath' }) },
     ],
     [],
   )
   const col = useMemo<Collider[]>(
-    () => [...counterColliders(0), { kind: 'box', x: 1.6, z: 1.9, w: 4.4, d: 2.6 }, { kind: 'box', x: 4.4, z: -2.6, w: 0.9, d: 1.2 }, { kind: 'box', x: -3.4, z: 1.2, w: 0.6, d: 2.4 }],
+    () => [...counterColliders(0), { kind: 'box', x: 2.7, z: 1.7, w: 4.2, d: 2.6 }, { kind: 'box', x: 4.4, z: -2.6, w: 0.9, d: 1.2 }, { kind: 'box', x: -3.4, z: 1.2, w: 0.6, d: 2.4 }],
     [],
   )
   return (
@@ -1080,31 +1104,33 @@ export function BathScene() {
         <RoundedBox key={i} args={[0.55, 0.9, 0.04]} radius={0.03} position={[i * 0.6, 2.6, -3.85]} material={tm('#5f7fb0')} />
       ))}
       {/* 浴池：木框＋水面＋岩石，牆上一幅山的磁磚畫 */}
-      <group position={[1.6, 0, 1.9]}>
-        <RoundedBox args={[4.4, 0.55, 2.6]} radius={0.1} position-y={0.27} castShadow material={tm('#c99a74')} />
-        <mesh position-y={0.5} rotation-x={-Math.PI / 2} material={glowMats.fountain}>
-          <planeGeometry args={[4.0, 2.2]} />
+      <group position={[2.7, 0, 1.7]}>
+        {[-1.17, 1.17].map((z) => (
+          <RoundedBox key={z} args={[4.2, 0.55, 0.26]} radius={0.08} position={[0, 0.27, z]} castShadow material={tm('#c99a74')} />
+        ))}
+        {[-1.97, 1.97].map((x) => (
+          <RoundedBox key={x} args={[0.26, 0.55, 2.5]} radius={0.08} position={[x, 0.27, 0]} castShadow material={tm('#c99a74')} />
+        ))}
+        <mesh position-y={0.42} rotation-x={-Math.PI / 2} material={tm('#9fdbe0')}>
+          <planeGeometry args={[3.8, 2.2]} />
         </mesh>
-        {[[-1.7, -0.9, 0.35], [-1.2, -1.0, 0.25], [1.8, 0.8, 0.3]].map(([x, z, r], i) => (
+        {[[-1.6, -0.85, 0.35], [-1.1, -0.95, 0.25], [1.65, 0.8, 0.3]].map(([x, z, r], i) => (
           <mesh key={i} position={[x, 0.55, z]} scale={[1.2, 0.7, 1]} material={tm('#a9a39a')}>
             <sphereGeometry args={[r, 12, 10]} />
           </mesh>
         ))}
-        {[0, 1, 2].map((i) => (
-          <mesh key={i} position={[-0.6 + i * 0.7, 1.0 + (i % 2) * 0.25, 0]} material={tm('#ffffff')}>
-            <sphereGeometry args={[0.22 + i * 0.04, 12, 10]} />
-          </mesh>
-        ))}
+        <BathSteam />
       </group>
-      <group position={[4.88, 1.9, 1.9]} rotation-y={-Math.PI / 2}>
+      <group position={[4.88, 1.9, 1.7]} rotation-y={-Math.PI / 2}>
         <mesh material={tm('#9cc9e8')}>
           <planeGeometry args={[2.6, 1.4]} />
         </mesh>
-        <mesh position={[0, -0.15, 0.01]} material={tm('#5f8fb0')}>
-          <coneGeometry args={[0.8, 0.9, 3]} />
+        {/* 平面的三角形山和雪頂（用立體圓錐會從牆面凸出來） */}
+        <mesh position={[0, -0.28, 0.01]} material={tm('#5f8fb0')}>
+          <circleGeometry args={[0.84, 3, Math.PI / 2]} />
         </mesh>
-        <mesh position={[0, 0.17, 0.02]} material={tm('#ffffff')}>
-          <coneGeometry args={[0.26, 0.28, 3]} />
+        <mesh position={[0, 0.3, 0.02]} material={tm('#ffffff')}>
+          <circleGeometry args={[0.26, 3, Math.PI / 2]} />
         </mesh>
       </group>
       {/* 牛奶冰箱 */}

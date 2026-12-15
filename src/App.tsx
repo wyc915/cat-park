@@ -22,6 +22,7 @@ import { Fade, Hud, Toast } from './ui/Hud'
 import { Modals } from './ui/Modals'
 import { SkyFx } from './ui/SkyFx'
 import { placeGround } from './store/world'
+import { doorSpawn } from './data/buildings'
 import { tickTutorial } from './systems/tutorial'
 
 // 較少去的室內場景延後載入，第一次開啟更快
@@ -76,7 +77,8 @@ function refreshDay() {
   // 昨晚許的願：早上家門口出現星星碎片
   if (g.pendingStars > 0 && g.starDay !== todayKey(new Date(Date.now() - 4 * 3600_000)) && new Date().getHours() >= 5) {
     const n = g.pendingStars
-    for (let i = 0; i < n; i++) placeGround('starPiece', -8.8 + i * 0.7, 9.9)
+    const [hx, hz] = doorSpawn('home')
+    for (let i = 0; i < n; i++) placeGround('starPiece', hx - 0.7 + i * 0.7, hz)
     useGame.setState({ pendingStars: 0 })
   }
 }
@@ -138,7 +140,7 @@ export default function App() {
   return (
     <div className={`app scene-${scene}`}>
       <Canvas
-        shadows
+        shadows="percentage"
         dpr={[quality.dpr[0], dprCap]}
         camera={{ fov: 38, near: 0.1, far: 120, position: [0, 10, 12] }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}

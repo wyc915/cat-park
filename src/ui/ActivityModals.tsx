@@ -912,7 +912,9 @@ const WARES: Ware[] = [
 ]
 export function MerchantSheet() {
   const money = useGame((s) => s.money)
-  const bought = useGame((s) => (s.gather.day === todayKey() ? s.gather.used : []))
+  // 選擇器一定要回傳原本的物件：每次回傳新的 [] 會讓畫面無限重畫而當掉
+  const gather = useGame((s) => s.gather)
+  const bought = gather.day === todayKey() ? gather.used : []
   const today = dailyPick(WARES.slice(0, 7), 3, 'merchant').concat(WARES.slice(7))
   const buy = (w: Ware, i: number) => {
     const g = useGame.getState()
