@@ -77,6 +77,7 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
   border-radius: 24px;
   box-shadow: var(--shadow);
   touch-action: pan-y;
+  scroll-margin-top: var(--safe-t); /* 給鏡頭讀瀏海高度 */
 }
 .creator-title { margin: 0; font-size: 24px; }
 .creator-hint { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
@@ -100,7 +101,7 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 .swatch.on { box-shadow: 0 0 0 3px var(--accent); }
 
 @media (orientation: portrait) {
-  .creator { left: 8px; right: 8px; top: auto; bottom: calc(8px + var(--safe-b)); width: auto; height: 56vh; padding: 14px 16px; }
+  .creator { left: 8px; right: 8px; top: auto; bottom: calc(8px + var(--safe-b)); width: auto; height: 56vh; height: 56dvh; padding: 14px 16px; }
   .creator-title { font-size: 20px; }
 }
 
