@@ -39,9 +39,31 @@ export interface CashierJobDef {
   energy: number
   intro: string
 }
-export type JobDef = AssemblyJobDef | CashierJobDef
+/** 各有專屬玩法的打工：拍照抓時機、控制水溫、記星座 */
+export interface MiniJobDef {
+  id: string
+  kind: 'mini'
+  title: string
+  npc: string
+  energy: number
+  openAt?: number // 跨午夜營業的店：幾點開始可以上班
+  closeAt: number
+  shift: number
+  basePay: number
+  maxTip: number
+  unit: string // 結算時的量詞
+  goals: [number, number] // 高、中表現需要完成的數量
+  intro: string
+  praise: [string, string, string]
+}
+export type JobDef = AssemblyJobDef | CashierJobDef | MiniJobDef
 
-const CUSTOMERS = ['🐱 橘子', '🐈 黑糖', '🐱 湯圓', '🐈 芝麻', '🐱 布丁', '🐈 小卷', '🐱 豆花', '🐈 年糕', '🐱 麻糬', '🐈 可樂']
+export const JOB_NAME: Record<string, string> = {
+  barista: '咖啡師', cashier: '收銀員', chef: '廚師', bartender: '調酒師', baker: '麵包師傅', florist: '花藝師', scooper: '冰淇淋師',
+  photographer: '攝影師', bathkeeper: '澡堂小幫手', stargazer: '星圖記錄員',
+}
+
+export const CUSTOMERS = ['🐱 橘子', '🐈 黑糖', '🐱 湯圓', '🐈 芝麻', '🐱 布丁', '🐈 小卷', '🐱 豆花', '🐈 年糕', '🐱 麻糬', '🐈 可樂']
 
 export const JOBS: Record<string, JobDef> = {
   barista: {
@@ -181,11 +203,30 @@ export const JOBS: Record<string, JobDef> = {
     id: 'cashier', kind: 'cashier', title: '🧾 打工：收銀員', npc: 'afei', energy: 15,
     intro: '阿肥：「……客人拿東西來，你就<b>掃條碼</b>，再<b>找正確的零錢</b>。找錯會被罵……我先睡了。」',
   },
+  photographer: {
+    id: 'photographer', kind: 'mini', title: '📷 打工：攝影師', npc: 'shan', energy: 15, closeAt: 18.5,
+    shift: 60, basePay: 25, maxTip: 20, unit: '張', goals: [12, 6],
+    intro: '閃閃：「客人會告訴你想拍哪種<b>表情</b>。等他擺出那個表情、又剛好走到<b>取景框中間</b>，就按下快門！」',
+    praise: ['每一張都想掛在牆上！你有攝影師的眼睛！', '拍得不錯嘛！抓到好幾個好瞬間～', '沒關係，我第一卷底片也全糊掉了！'],
+  },
+  bathkeeper: {
+    id: 'bathkeeper', kind: 'mini', title: '♨️ 打工：澡堂小幫手', npc: 'nuan', energy: 15, openAt: 14, closeAt: 1.5,
+    shift: 60, basePay: 40, maxTip: 25, unit: '位', goals: [7, 4],
+    intro: '阿暖：「每位客人喜歡的水溫不一樣。<b>按住</b>熱水或冷水，讓溫度停在<b>綠色範圍</b>裡，客人就會慢慢放鬆。水放著會自己變涼喔。」',
+    praise: ['大家都泡得軟綿綿的，你是溫度的魔法師呢～', '水溫剛剛好，謝謝你幫忙！', '慢慢來，水溫本來就很調皮的。'],
+  },
+  stargazer: {
+    id: 'stargazer', kind: 'mini', title: '🔭 打工：星圖記錄員', npc: 'wang', energy: 15, openAt: 18, closeAt: 2.5,
+    shift: 75, basePay: 45, maxTip: 30, unit: '張', goals: [6, 3],
+    intro: '小望：「呼啊……星座會<b>一顆一顆亮起來</b>。記住順序，等星星都暗下來，再<b>照順序</b>點一遍，星圖就畫好了。」',
+    praise: ['……哇。你比我還清醒。星圖都畫好了。', '……畫得很好。我可以再睡一下了。', '……沒關係，星星明天還會出來。'],
+  },
 }
 
 /** 是否還能開始上班（跨午夜的酒吧：開門到 closeAt 之間都可以） */
 export function canStartJob(job: JobDef, hour: number) {
-  if (job.kind !== 'assembly') return true
+  if (job.kind === 'cashier') return true
+  if (job.kind === 'mini' && job.openAt !== undefined) return hour >= job.openAt || hour < job.closeAt
   if (job.id === 'bartender') return hour >= 19 || hour < job.closeAt
   return hour < job.closeAt
 }

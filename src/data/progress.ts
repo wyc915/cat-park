@@ -2,6 +2,7 @@ import type { SaveData, DailyTask } from '../store/game'
 import { NPCS } from './npcs'
 import { MAIL_RECIPES } from './crafting'
 import { ITEMS } from './items'
+import { JOB_NAME } from './jobs'
 
 // ---------------- 新手任務 ----------------
 export interface Quest {
@@ -82,14 +83,13 @@ export function makeDailyTasks(day: string, s: SaveData): DailyTask[] {
   const npcIds = Object.keys(NPCS)
   const deliverItem = rand(['onigiri', 'milk', 'biscuit', 'pudding', 'latte', 'fruit', 'egg'], r)
   const npc = rand(npcIds, r)
-  const job = rand(['barista', 'cashier', 'chef', 'bartender', 'baker', 'florist', 'scooper'], r)
-  const jobName: Record<string, string> = { barista: '咖啡師', cashier: '收銀員', chef: '廚師', bartender: '調酒師', baker: '麵包師傅', florist: '花藝師', scooper: '冰淇淋師' }
+  const job = rand(['barista', 'cashier', 'chef', 'bartender', 'baker', 'florist', 'scooper', 'photographer', 'bathkeeper', 'stargazer'], r)
   const talkN = 3 + Math.floor(r() * 3)
   return [
     { id: 'd1', kind: 'deliver', text: `${NPCS[npc].name}想要一個${ITEMS[deliverItem].name}`, target: deliverItem, npc, need: 1, base: 0, reward: 150, done: false },
     { id: 'd2', kind: 'fish', text: '釣 2 條魚', stat: 'fished', need: 2, base: s.stats.fished ?? 0, reward: 120, done: false },
     { id: 'd3', kind: 'bug', text: '抓 2 隻蟲', stat: 'bugs', need: 2, base: s.stats.bugs ?? 0, reward: 120, done: false },
-    { id: 'd4', kind: 'job', text: `打工當一次${jobName[job]}`, stat: `job:${job}`, need: 1, base: s.stats[`job:${job}`] ?? 0, reward: 100, done: false },
+    { id: 'd4', kind: 'job', text: `打工當一次${JOB_NAME[job]}`, stat: `job:${job}`, need: 1, base: s.stats[`job:${job}`] ?? 0, reward: 100, done: false },
     { id: 'd5', kind: 'talk', text: `和 ${talkN} 位居民聊天`, stat: 'talked', need: talkN, base: s.stats.talked ?? 0, reward: 80, done: false },
   ]
 }

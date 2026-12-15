@@ -18,6 +18,7 @@ import { Interior, msgInteract } from './Interior'
 import { seedRand } from '../../systems/daily'
 import { todayKey } from '../../systems/time'
 import { MAX_ENERGY } from '../../store/game'
+import { CONSTELLATIONS } from '../../data/constellations'
 
 const open = (m: Parameters<ReturnType<typeof useUi.getState>['setModal']>[0]) => () => useUi.getState().setModal(m)
 
@@ -932,18 +933,10 @@ export function ClinicScene() {
 }
 
 // ---------------- 天文台 ----------------
-const CONSTELLATIONS = [
-  ['貓掌座', '四顆小星星圍著一顆大星星，像一個貓掌印。'],
-  ['毛線球座', '一圈繞來繞去的星星，好像有誰把毛線球滾了出去。'],
-  ['小魚座', '一條彎彎的星星，尾巴還在擺動的樣子。'],
-  ['睡貓座', '星星排成一隻捲成一團睡覺的貓。'],
-  ['鈴鐺座', '三顆排成三角形的星星，中間有一顆特別亮。'],
-  ['逗貓棒座', '一長串星星，末端有一顆閃個不停。'],
-]
 function stargaze() {
   const h = useUi.getState().hour
   if (h >= 6 && h < 18) return say('望遠鏡', '白天太亮了，什麼星星都看不到。晚上再來吧！')
-  const [name, text] = CONSTELLATIONS[Math.floor(seedRand(`${todayKey()}-stars`) * CONSTELLATIONS.length)]
+  const { name, text } = CONSTELLATIONS[Math.floor(seedRand(`${todayKey()}-stars`) * CONSTELLATIONS.length)]
   useGame.getState().bump('stargaze')
   sfx('sparkle')
   say(`今晚的星座：${name}`, `你湊近望遠鏡……${text}小望說：「每天晚上看到的星座都不一樣喔。」`)

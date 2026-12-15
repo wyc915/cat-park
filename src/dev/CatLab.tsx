@@ -33,6 +33,8 @@ export function CatLab() {
   const rows = Math.ceil(cats.length / cols)
   // &pose=walk|run|sit|sleep|roll|scratch|pounce|paw 預覽動作
   const pose = q.get('pose') ?? ''
+  // &hat=hatFlash&neck=neckHappi&face=… 預覽穿戴
+  const wear = Object.fromEntries(['hat', 'neck', 'face'].flatMap((k) => (q.get(k) ? [[k, q.get(k)!]] : [])))
   const t0 = performance.now()
   const motion = {
     get current(): CatMotion {
@@ -55,7 +57,7 @@ export function CatLab() {
           const z = (Math.floor(i / cols) - (rows - 1) / 2) * 2.2
           return (
             <group key={name} position={[x, 0, z]} rotation-y={yaw}>
-              <CatModel look={look} motion={motion} />
+              <CatModel look={look} motion={motion} wear={wear} />
             </group>
           )
         })}

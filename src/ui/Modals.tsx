@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CATALOG_ORDER, FURNITURE } from '../data/furniture'
 import { CAT_LABEL, ITEMS, type ItemCat, type WearSlot } from '../data/items'
-import { JOBS, canStartJob } from '../data/jobs'
+import { JOBS, JOB_NAME, canStartJob } from '../data/jobs'
 import { NPCS, friendshipHearts, type NpcAction } from '../data/npcs'
 import { SHOPS, shopToday, type ShopId } from '../data/shops'
 import { SALE_RATE, dailyPick, dailySale } from '../systems/daily'
@@ -20,6 +20,7 @@ import { SEASON_LABEL, WEATHER_LABEL, type Season, type Weather } from '../syste
 // 小遊戲與活動視窗延後載入
 const AssemblyJob = lazy(() => import('./AssemblyJob').then((m) => ({ default: m.AssemblyJob })))
 const CashierGame = lazy(() => import('./CashierGame').then((m) => ({ default: m.CashierGame })))
+const MiniJob = lazy(() => import('./MiniJobs').then((m) => ({ default: m.MiniJob })))
 type ActMod = typeof import('./ActivityModals')
 const act = <K extends keyof ActMod>(k: K) => lazy(() => import('./ActivityModals').then((m) => ({ default: m[k] as ActMod[K] })))
 const CatchGame = act('CatchGame')
@@ -90,6 +91,7 @@ function ModalBody() {
       return <Settings />
     case 'job': {
       const job = JOBS[modal.job]
+      if (job.kind === 'mini') return <MiniJob job={job} />
       return job.kind === 'cashier' ? <CashierGame /> : <AssemblyJob job={job} />
     }
     case 'catch':
@@ -518,8 +520,6 @@ function Catalog({ store }: { store?: boolean }) {
 
 const catalogToday = () => dailyPick(CATALOG_ORDER, 8, 'furniture')
 const catalogSale = () => dailySale('furniture', catalogToday())
-
-const JOB_NAME: Record<string, string> = { barista: '咖啡師', cashier: '收銀員', chef: '廚師', bartender: '調酒師', baker: '麵包師傅', florist: '花藝師', scooper: '冰淇淋師' }
 
 function Settings() {
   const override = useUi((s) => s.hourOverride)

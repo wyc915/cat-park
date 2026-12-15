@@ -67,7 +67,7 @@ export const NPCS: Record<string, NpcDef> = {
       { from: 9, to: 19, scene: 'photo', x: 0, z: -2.6, y: 0.5 },
       { from: 19, to: 21, scene: 'world', x: 2.3, z: 1.6, roam: true, note: '在廣場找夜景的好角度' },
     ],
-    actions: [{ kind: 'shop', shop: 'photo', label: '📷 看看商品' }],
+    actions: [{ kind: 'job', job: 'photographer', label: '💼 打工：攝影師' }, { kind: 'shop', shop: 'photo', label: '📷 看看商品' }],
   },
   baibai: {
     id: 'baibai', name: '白白', title: '貓咪醫生', personality: 'smart',
@@ -89,7 +89,7 @@ export const NPCS: Record<string, NpcDef> = {
       { from: 18, to: 3, scene: 'observatory', x: 0, z: -2.6, y: 0.5 },
       { from: 10, to: 15, scene: 'world', x: 4.2, z: -19.6, yaw: 0, pose: 'sleep', note: '在天文台旁的草地睡覺' },
     ],
-    actions: [{ kind: 'shop', shop: 'observatory', label: '⭐ 看看星星小物' }],
+    actions: [{ kind: 'job', job: 'stargazer', label: '💼 打工：星圖記錄員' }, { kind: 'shop', shop: 'observatory', label: '⭐ 看看星星小物' }],
   },
   alu: {
     id: 'alu', name: '阿綠', title: '溫室園丁', personality: 'gentle',
@@ -111,7 +111,7 @@ export const NPCS: Record<string, NpcDef> = {
       { from: 14, to: 2, scene: 'bath', x: 0, z: -2.6, y: 0.5 },
       { from: 9, to: 12, scene: 'world', x: 22, z: 27, roam: true, note: '在澡堂前打掃' },
     ],
-    actions: [{ kind: 'shop', shop: 'bath', label: '🥛 買澡堂牛奶' }],
+    actions: [{ kind: 'job', job: 'bathkeeper', label: '💼 打工：澡堂小幫手' }, { kind: 'shop', shop: 'bath', label: '🥛 買澡堂牛奶' }],
   },
   ayu: {
     id: 'ayu', name: '阿漁', title: '釣具店老闆', personality: 'cool',

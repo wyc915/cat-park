@@ -237,6 +237,12 @@ function scheduleStep() {
   step++
 }
 
+/** 星圖打工：第 i 顆星的音（五聲音階往上） */
+export function starNote(i: number) {
+  if (!ctx || vol.sfx <= 0) return
+  tone(midi(72 + [0, 2, 4, 7, 9, 12, 14][i % 7]), ctx.currentTime, 0.35, 'sine', 0.3, sfxGain)
+}
+
 // ---------- 貓語（對話逐字的聲音） ----------
 /** pitch 約 0.7~1.4；每個字一聲短短的「喵」 */
 export function voice(pitch: number, ch: string) {

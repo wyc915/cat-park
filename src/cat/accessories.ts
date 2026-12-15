@@ -116,6 +116,28 @@ export function buildAccessory(id: string): { obj: THREE.Object3D; dispose: () =
       }
       add(new THREE.BoxGeometry(0.08, 0.012, 0.012), '#e9786a', [0, 0.015, 0.035])
       break
+    case 'hatFlash':
+      // 髮箍上一顆小閃光燈
+      add(new THREE.TorusGeometry(0.21, 0.02, 8, 28, Math.PI), '#e9786a', [0, -0.08, 0], [0, 0, 0], [1, 0.6, 1])
+      add(new THREE.BoxGeometry(0.15, 0.1, 0.09), '#5d6a7a', [0, 0.09, 0])
+      add(new THREE.BoxGeometry(0.12, 0.07, 0.02), '#fff3c4', [0, 0.09, 0.05])
+      break
+    case 'hatNightcap':
+      // 深藍睡帽：帽尖往旁邊垂，掛一顆黃毛球
+      add(new THREE.TorusGeometry(0.2, 0.045, 8, 24), '#f4ead4', [0, 0, 0], [Math.PI / 2, 0, 0])
+      add(new THREE.SphereGeometry(0.2, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#5c6a9a', [0, 0, 0], [0, 0, 0], [1, 0.8, 1])
+      add(new THREE.SphereGeometry(0.12, 16, 12), '#5c6a9a', [0.0, 0.1, 0])
+      add(new THREE.ConeGeometry(0.12, 0.28, 16), '#5c6a9a', [0.13, 0.16, 0], [0, 0, -1.15])
+      add(new THREE.SphereGeometry(0.055, 10, 8), '#f2c94c', [0.27, 0.21, 0])
+      break
+    case 'neckHappi':
+      // 藍色短褂領口＋白邊
+      add(new THREE.TorusGeometry(0.17, 0.035, 8, 28), '#5f7fb0', [0, 0, -0.08], [Math.PI / 2 - 0.25, 0, 0])
+      for (const sx of [-1, 1]) {
+        add(new THREE.BoxGeometry(0.09, 0.2, 0.03), '#5f7fb0', [sx * 0.065, -0.11, 0.08], [0.25, 0, sx * 0.12])
+        add(new THREE.BoxGeometry(0.022, 0.2, 0.034), '#ffffff', [sx * 0.022, -0.11, 0.083], [0.25, 0, sx * 0.12])
+      }
+      break
     case 'hatScoop':
       // 戴在頭上的小甜筒（倒著的餅乾筒＋兩球）
       add(new THREE.ConeGeometry(0.08, 0.18, 14), '#e3a35e', [0.06, 0.04, 0], [Math.PI, 0, -0.3])
