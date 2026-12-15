@@ -23,6 +23,7 @@ interface Props {
   speed?: number
   camClamp?: Bounds // 攝影機跟隨範圍
   frozen?: boolean
+  groundY?: (x: number, z: number) => number // 地面高度（沙灘的斜坡）
   surface?: (x: number, z: number) => Surface // 腳下的地面（決定腳步聲）
 }
 
@@ -30,7 +31,7 @@ const SPEED = 3.4
 const RUN = 1.7 // 跑步倍率
 const STRIDE = 0.62 // 每走多遠一聲腳步
 
-export function Player({ colliders, bounds, interactables, triggers = [], camOffset = [0, 12, 12.5], camClamp, frozen, surface, catScale = 1, speed = 1 }: Props) {
+export function Player({ colliders, bounds, interactables, triggers = [], camOffset = [0, 12, 12.5], camClamp, frozen, surface, groundY, catScale = 1, speed = 1 }: Props) {
   const look = useGame((s) => s.profile?.look)
   const wear = useGame((s) => s.profile?.wear)
   const idle = useRef(0)
@@ -242,7 +243,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
 
     const g = group.current
     if (g) {
-      g.position.set(pos.current.x, (sitting ? sitting.y : 0) + hop, pos.current.z)
+      g.position.set(pos.current.x, (sitting ? sitting.y : groundY?.(pos.current.x, pos.current.z) ?? 0) + hop, pos.current.z)
       g.rotation.y = yaw.current
     }
     if (shadow.current) shadow.current.visible = !sitting
@@ -434,7 +435,7 @@ function FishingFx({ tip }: { tip: THREE.Vector3 }) {
       bob.current.visible = !!showBob
       const dip = act.phase === 'bite' ? (Math.sin(s.clock.elapsedTime * 22) > 0.2 ? -0.09 : -0.02) : Math.sin(s.clock.elapsedTime * 2.2) * 0.015
       const land = act.phase === 'cast' ? Math.max(0, 1 - (tt - 0.4) / 0.25) * 0.8 : 0
-      bob.current.position.set(act.bobber.x, 0.06 + dip + land, act.bobber.z)
+      bob.current.position.set(act.bobber.x, 0.06 + (act.focus?.y ?? 0) + dip + land, act.bobber.z)
     }
     line.visible = !!showBob
     if (showBob && bob.current) {
@@ -458,7 +459,7 @@ function FishingFx({ tip }: { tip: THREE.Vector3 }) {
       r.visible = true
       const k = (sp.big ? 0.4 : 0.2) + life * (sp.big ? 1.4 : 0.8)
       r.scale.set(k, k, 1)
-      r.position.set(sp.x, 0.07, sp.z)
+      r.position.set(sp.x, 0.07 + (act.focus?.y ?? 0), sp.z)
       ;(r.material as THREE.MeshBasicMaterial).opacity = (1 - life) * 0.8
     })
   })

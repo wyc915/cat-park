@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import {
-  AVENUES, BOUNDS, BRIDGES, BRIDGE_HALF, BUS_STOP, CANAL, CAR_LOOP, CROSSWALKS, FOUNTAIN, PATHS, PLAYGROUND, PLAZA, ROAD_HALF, STREETS, WALK_W,
+  AVENUES, BRIDGES, BRIDGE_HALF, BUS_STOP, CANAL, CAR_LOOP, CROSSWALKS, FOUNTAIN, PATHS, PLAYGROUND, PLAZA, ROAD_HALF, STREETS, WALK_W,
 } from '../../data/townMap'
 import { clay } from './Building'
 import { tm } from './Props'
@@ -480,6 +480,3 @@ function Bus({ color }: { color: string }) {
     </group>
   )
 }
-
-/** 地面外圍（柵欄外）也舖草，避免看到邊界 */
-export const WORLD_SIZE = Math.max(BOUNDS.maxX - BOUNDS.minX, BOUNDS.maxZ - BOUNDS.minZ) + 60

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { BUG_COLOR, BUG_SIZE, COLLECTIBLE_BUGS, COLLECTIBLE_FISH, FISH_COLOR, fishSize } from '../../data/nature'
+import { BUG_COLOR, BUG_SIZE, COLLECTIBLE_BUGS, RIVER_FISH_IDS, SEA_FISH_IDS, FISH_COLOR, fishSize } from '../../data/nature'
 import { RoundedBox } from '@react-three/drei'
 import { CatModel } from '../../cat/CatModel'
 import { useGame } from '../../store/game'
@@ -501,9 +501,10 @@ export function MuseumScene() {
         r: 1,
         action: () => {
           const m = useGame.getState().museum
-          const f = m.filter((id) => COLLECTIBLE_FISH.includes(id)).length
+          const f = m.filter((id) => RIVER_FISH_IDS.includes(id)).length
+          const sea = m.filter((id) => SEA_FISH_IDS.includes(id)).length
           const b = m.filter((id) => COLLECTIBLE_BUGS.includes(id)).length
-          useUi.getState().setModal({ kind: 'message', title: '小鎮博物館・收藏進度', text: `🐟 魚類 ${f}/${COLLECTIBLE_FISH.length}\n🦋 昆蟲 ${b}/${COLLECTIBLE_BUGS.length}\n\n博士：「每一件收藏都是小鎮的寶物，謝謝你！」` })
+          useUi.getState().setModal({ kind: 'message', title: '小鎮博物館・收藏進度', text: `🐟 運河的魚 ${f}/${RIVER_FISH_IDS.length}\n🌊 海裡的魚 ${sea}/${SEA_FISH_IDS.length}\n🦋 昆蟲 ${b}/${COLLECTIBLE_BUGS.length}\n\n博士：「每一件收藏都是小鎮的寶物，謝謝你！」` })
         },
       },
     ],

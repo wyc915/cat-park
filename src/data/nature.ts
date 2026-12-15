@@ -45,6 +45,27 @@ export const FISH: NatureEntry[] = [
   { id: 'boot', w: 6, size: 3 },
 ]
 
+/** 海裡的魚（和運河完全不同） */
+export const SEA_FISH: NatureEntry[] = [
+  { id: 'seaSardine', w: 34, size: 1 },
+  { id: 'seaHorseMackerel', w: 28, size: 2 },
+  { id: 'seaJelly', w: 16, size: 2, months: span(7, 9) },
+  { id: 'seaSaury', w: 22, size: 2, months: span(9, 11) },
+  { id: 'seaSquid', w: 14, size: 3, periods: ['dusk', 'night'] },
+  { id: 'seaClown', w: 12, size: 1, months: span(4, 10), periods: ['dawn', 'day'] },
+  { id: 'seaBalloon', w: 12, size: 3, months: span(3, 11) },
+  { id: 'seaFlounder', w: 12, size: 4, months: span(10, 4) },
+  { id: 'seaOctopus', w: 9, size: 3 },
+  { id: 'seaSeaBream', w: 8, size: 4 },
+  { id: 'seaSeahorse', w: 6, size: 1, months: span(4, 11) },
+  { id: 'seaLantern', w: 7, size: 2, periods: ['night'] },
+  { id: 'seaYellowtail', w: 8, size: 5, months: [12, 1, 2] },
+  { id: 'seaRay', w: 5, size: 5, months: span(5, 10) },
+  { id: 'seaOarfish', w: 5, size: 5, wet: 'only' },
+  { id: 'seaTuna', w: 2, size: 5, months: span(11, 4) },
+  { id: 'seaSunfish', w: 2, size: 5, months: span(6, 9), periods: ['day'] },
+]
+
 export const BUGS: NatureEntry[] = [
   { id: 'bugWhite', w: 40, periods: ['dawn', 'day'], months: span(3, 10), wet: 'no' },
   { id: 'bugSwallow', w: 10, periods: ['day', 'dusk'], months: span(4, 9), wet: 'no' },
@@ -96,15 +117,19 @@ function roll(list: NatureEntry[], w: When) {
 }
 
 export const rollFish = (w: When) => roll(FISH, w)
+export const rollSeaFish = (w: When) => roll(SEA_FISH, w)
 export const rollBug = (w: When) => roll(BUGS, w)
-export const fishSize = (id: string) => FISH.find((f) => f.id === id)?.size ?? 2
+export const fishSize = (id: string) => entryOf(id)?.size ?? 2
 
 /** 可在博物館收藏的清單 */
-export const COLLECTIBLE_FISH = FISH.filter((f) => f.id !== 'boot').map((f) => f.id)
+export const RIVER_FISH_IDS = FISH.filter((f) => f.id !== 'boot').map((f) => f.id)
+export const SEA_FISH_IDS = SEA_FISH.map((f) => f.id)
+/** 海水魚一定要接在後面：大賽成績存的是這個清單的索引 */
+export const COLLECTIBLE_FISH = [...RIVER_FISH_IDS, ...SEA_FISH_IDS]
 export const COLLECTIBLE_BUGS = BUGS.map((b) => b.id)
 
 const PERIOD_NAME: Record<Period, string> = { dawn: '清晨', day: '白天', dusk: '傍晚', night: '晚上' }
-const entryOf = (id: string) => FISH.find((f) => f.id === id) ?? BUGS.find((b) => b.id === id)
+const entryOf = (id: string) => FISH.find((f) => f.id === id) ?? SEA_FISH.find((f) => f.id === id) ?? BUGS.find((b) => b.id === id)
 
 /** 圖鑑用的出沒說明，例如「3–7 月・白天」 */
 export function whenText(id: string) {
@@ -145,4 +170,5 @@ export const FISH_COLOR: Record<string, string> = {
   fishGoldfish: '#f2662e', fishGlow: '#9af0e0', fishSunrise: '#f6b04a', fishTadpole: '#3a3a3a', fishFrog: '#6aa848', fishLoach: '#9a8460',
   fishCatfish: '#5a5248', fishShrimp: '#f0a08a', fishCrab: '#d0583a', fishSweetfish: '#c8d0b8', fishSnakehead: '#4a4a3a', fishSakura: '#f2b0c0',
   fishIce: '#e0f2fa', fishTurtle: '#5f8a4a', fishRainbow: '#c08af0',
+  seaSardine: '#9fb6c8', seaHorseMackerel: '#8fa8a0', seaJelly: '#d8c8f0', seaSaury: '#6f8fb4', seaSquid: '#f0d0c4', seaClown: '#f28a3a', seaBalloon: '#e8cf7a', seaFlounder: '#b89a72', seaOctopus: '#d8705a', seaSeaBream: '#f08a80', seaSeahorse: '#f2c84a', seaLantern: '#5a5a8a', seaYellowtail: '#5f8fb0', seaRay: '#8a8494', seaOarfish: '#d8e0e8', seaTuna: '#2f4a6a', seaSunfish: '#a8b4c0',
 }

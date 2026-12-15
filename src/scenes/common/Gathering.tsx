@@ -15,6 +15,7 @@ import type { Interactable } from './types'
 import { clay } from './Building'
 import { DropModel, hasDropModel } from './DropModel'
 import { GROUND_SPOTS, ROCKS } from '../../data/townMap'
+import { BEACH_SPOTS } from '../../data/island'
 
 export { ROCKS }
 const FRUITS = ['apple', 'orange', 'peach'] as const
@@ -352,15 +353,23 @@ function DailyGround() {
     if (season === 'autumn') table.push(['acorn', 30])
     if (season === 'winter') table.push(['pinecone', 25])
     if (season === 'spring') table.push(['petal', 30])
-    const idx = GROUND_SPOTS.map((_, i) => i).sort((a, b) => hash(`${day}-${a}`) - hash(`${day}-${b}`)).slice(0, 6)
-    for (const i of idx) {
-      const gid = `ground-${i}`
-      if (g.gathered(gid) || w.drops.some((d) => d.gid === gid)) continue
-      const [x, z] = GROUND_SPOTS[i]
-      w.addDrop({ item: pickWeighted(table, hash(`${day}-item-${i}`)), x, z, fromY: 0.24, gid, t: performance.now() - 5000 })
+    const shells: [string, number][] = [['shellClam', 40], ['shellScallop', 26], ['seaStar', 16], ['shellConch', 10], ['seaGlass', 7], ['pearl', 1.5]]
+    const todays = new Set<string>()
+    /** 從候選位置挑 n 個，放上今天的東西 */
+    const scatter = (kind: string, spots: [number, number][], n: number, items: [string, number][], salt: string) => {
+      const idx = spots.map((_, i) => i).sort((a, b) => hash(`${day}-${salt}${a}`) - hash(`${day}-${salt}${b}`)).slice(0, n)
+      for (const i of idx) {
+        const gid = `${kind}-${i}`
+        todays.add(gid)
+        if (g.gathered(gid) || w.drops.some((d) => d.gid === gid)) continue
+        const [x, z] = spots[i]
+        w.addDrop({ item: pickWeighted(items, hash(`${day}-${salt}item-${i}`)), x, z, fromY: 0.24, gid, t: performance.now() - 5000 })
+      }
     }
+    scatter('ground', GROUND_SPOTS, 6, table, '')
+    scatter('beach', BEACH_SPOTS, 7, shells, 'beach')
     // 換日：清掉昨天的地上物品
-    useWorld.setState((s) => ({ drops: s.drops.filter((d) => !d.gid || idx.some((i) => d.gid === `ground-${i}`)) }))
+    useWorld.setState((s) => ({ drops: s.drops.filter((d) => !d.gid || todays.has(d.gid)) }))
   }, [day, season])
   void hour
   return null

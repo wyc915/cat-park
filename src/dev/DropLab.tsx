@@ -4,7 +4,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { DropModel } from '../scenes/common/DropModel'
 
-const ITEMS = ['branch', 'stone', 'iron', 'clay', 'acorn', 'pinecone', 'petal', 'clover', 'apple', 'orange', 'peach', '__money', 'starPiece']
+const ITEMS = ['branch', 'stone', 'iron', 'clay', 'acorn', 'pinecone', 'petal', 'clover', 'apple', 'orange', 'peach', '__money', 'starPiece', 'shellClam', 'shellScallop', 'seaStar', 'shellConch', 'seaGlass', 'pearl']
 
 export function DropLab() {
   return (

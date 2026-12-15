@@ -35,7 +35,7 @@ export const act = {
   tool: null as ToolKind | null,
   phase: 'hold' as ToolPhase,
   phaseAt: 0, // performance.now()
-  focus: null as null | { x: number; z: number; r?: number }, // 釣魚的池塘或要抓的蟲
+  focus: null as null | { x: number; z: number; r?: number; y?: number }, // 釣魚的水域（y = 水面高度）或要抓的蟲
   photoPose: null as null | 'stand' | 'sit' | 'sleep',
   lookAtCam: false,
   zoom: 1,

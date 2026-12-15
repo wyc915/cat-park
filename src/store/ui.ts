@@ -21,6 +21,7 @@ export type Modal =
   | { kind: 'cook' }
   | { kind: 'craft' }
   | { kind: 'calendar' }
+  | { kind: 'market' }
   | { kind: 'yard'; slot: number }
   | { kind: 'merchant' }
   | { kind: 'expand' }

@@ -20,7 +20,7 @@ export const QUESTS: Quest[] = [
   { id: 'job', title: '第一次打工', hint: '去咖啡廳跟可可說話，選「打工」', check: (s) => st(s, 'shifts') >= 1, reward: { money: 150 } },
   { id: 'place', title: '佈置房間', hint: '回家按 🛠️，擺一件家具', check: (s) => st(s, 'furniturePlaced') >= 1, reward: { furniture: 'plant' } },
   { id: 'gift', title: '送禮物', hint: '對居民選「🎁 送禮」', check: (s) => st(s, 'gifts') >= 1, reward: { money: 120 } },
-  { id: 'fish', title: '釣到一條魚', hint: '在便利商店買釣竿，到公園池塘釣魚', check: (s) => st(s, 'fished') >= 1, reward: { item: 'can' } },
+  { id: 'fish', title: '釣到一條魚', hint: '在便利商店買釣竿，到運河邊或海邊釣魚', check: (s) => st(s, 'fished') >= 1, reward: { item: 'can' } },
   { id: 'bug', title: '抓到一隻蟲', hint: '買捕蟲網，在公園靠近蝴蝶', check: (s) => st(s, 'bugs') >= 1, reward: { money: 150 } },
   { id: 'sell', title: '賣東西賺錢', hint: '在便利商店跟阿肥選「賣東西」', check: (s) => st(s, 'sold') >= 1, reward: { money: 80 } },
   { id: 'wear', title: '打扮一下', hint: '在服飾店買配件，從背包穿上', check: (s) => st(s, 'equipped') >= 1, reward: { item: 'neckBell' } },

@@ -3,7 +3,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { BUILDINGS, isOpen, BUILDING_SCALE, footD, footW } from '../data/buildings'
 import { ITEMS } from '../data/items'
-import { fishSize, nowWhen, rollBug, rollFish, availableNow } from '../data/nature'
+import { fishSize, nowWhen, rollBug, rollFish, rollSeaFish, availableNow } from '../data/nature'
 import { useGame } from '../store/game'
 import { NPCS } from '../data/npcs'
 import { FURNITURE } from '../data/furniture'
@@ -21,10 +21,12 @@ import { OUT_CAM, OUT_CAT, OUT_SHADOW, OUT_SPEED } from './common/outdoor'
 import { SceneNpcs, npcWorld } from './common/Npc'
 import { Player, playerPos } from './common/Player'
 import { SceneLighting, glowMats } from './common/SceneLighting'
-import { BENCH_SCALE, Bench, Bush, Fence, Flowers, LampPost, Tree, tm } from './common/Props'
+import { BENCH_SCALE, Bench, Bush, Flowers, LampPost, Tree, tm } from './common/Props'
 import { clay } from './common/Building'
 import { RoundedBox } from '@react-three/drei'
-import { TownGround, Traffic, WhaleFountain, WORLD_SIZE, canalSegments } from './common/Town'
+import { TownGround, Traffic, WhaleFountain, canalSegments } from './common/Town'
+import { BuoyLine, IslandGround, IslandProps, LOUNGER_S, LOUNGER_Y } from './common/Island'
+import { GATE, LOUNGERS, PALMS, PLAY_BOUNDS, REEF, SEA_SPOTS, SEA_STANDS, SEA_STAND_Z, groundY, shoreDist } from '../data/island'
 import {
   AVENUES, BENCHES, BOUNDS, BRIDGES, BRIDGE_HALF, BUG_SPOTS, BUS_STOP, BUSHES, CANAL, FLOWERS, FOUNTAIN, LAMPS, MAILBOX, MERCHANT, NPC_SPOTS,
   PATHS, PLAYGROUND, PLAZA, PONDS, ROAD_HALF, STREETS, TREES, WALK_W, WORKBENCH, XMAS, fishSpot,
@@ -75,6 +77,15 @@ export function WorldScene() {
     for (const [x, z] of ROCKS) c.push({ kind: 'circle', x, z, r: 0.6 })
     c.push({ kind: 'circle', x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r })
     c.push({ kind: 'circle', x: MAILBOX.x, z: MAILBOX.z, r: 0.25 })
+    // 南邊圍籬（入口的地方可以走）、海灘上的東西
+    const half = BOUNDS.maxX - GATE.w / 2 // 入口兩側各一段
+    for (const s of [-1, 1]) c.push({ kind: 'box', x: s * (GATE.w / 2 + half / 2), z: GATE.z, w: half, d: 0.2 })
+    for (const [x, z, s] of PALMS) c.push({ kind: 'circle', x, z, r: 0.3 * s })
+    for (const [x, z, r] of REEF) c.push({ kind: 'circle', x, z, r })
+    for (const [x, z] of LOUNGERS) {
+      c.push({ kind: 'box', x, z: z + 0.05, w: 0.9 * LOUNGER_S, d: 1.75 * LOUNGER_S })
+      c.push({ kind: 'circle', x: x - 0.95 * LOUNGER_S, z: z - 0.45 * LOUNGER_S, r: 0.12 })
+    }
     if (fest?.tree) c.push({ kind: 'circle', x: XMAS.x, z: XMAS.z, r: 0.9 })
     return c
   }, [fest])
@@ -130,6 +141,17 @@ export function WorldScene() {
 
   const interactables = useMemo<Interactable[]>(() => {
     const ui = () => useUi.getState()
+    /** 坐下來曬太陽（長椅、躺椅共用，每半小時回一次體力） */
+    const sunbathe = (dayText: string, nightText: string) => {
+      sfx('place')
+      if (periodOf(ui().hour) === 'night') return emote('player', '🌙'), ui().showToast(nightText)
+      if (Date.now() - sunCooldown.t < 30 * 60_000) return ui().showToast('剛剛才曬過，暖洋洋的～（移動就會站起來）')
+      sunCooldown.t = Date.now()
+      useGame.getState().restoreEnergy(8)
+      useGame.getState().bump('sunbathe')
+      emote('player', '☀️')
+      ui().showToast(dayText)
+    }
     const list: Interactable[] = [
       { id: 'fountain', label: '丟幣許願', pos: { x: FOUNTAIN.x, z: FOUNTAIN.z + 1.9 }, r: 1.2, action: () => {
         // 面向噴水池伸爪丟一枚魚乾幣，硬幣飛進水裡濺起水花
@@ -160,18 +182,30 @@ export function WorldScene() {
         r: 0.9,
         action: () => {
           sitAt({ x: x + Math.sin(r) * 0.05, z: z + Math.cos(r) * 0.05, y: 0.42 * BENCH_SCALE + 0.03, yaw: r, pose: 'sit', back: { x: x + Math.sin(r) * 1.05, z: z + Math.cos(r) * 1.05 } })
-          sfx('place')
-          const h = ui().hour
-          const p = periodOf(h)
-          if (p === 'night') return emote('player', '🌙'), ui().showToast('晚上的風涼涼的，你望著星星發呆。')
-          if (Date.now() - sunCooldown.t < 30 * 60_000) return ui().showToast('剛剛才曬過，暖洋洋的～（移動就會站起來）')
-          sunCooldown.t = Date.now()
-          useGame.getState().restoreEnergy(8)
-          useGame.getState().bump('sunbathe')
-          emote('player', '☀️')
-          ui().showToast('暖暖的陽光灑在背上……呼嚕～ 體力 +8')
+          sunbathe('暖暖的陽光灑在背上……呼嚕～ 體力 +8', '晚上的風涼涼的，你望著星星發呆。')
         },
       })),
+      ...LOUNGERS.map(([x, z], i): Interactable => ({
+        id: `lounger-${i}`,
+        label: '躺上躺椅',
+        pos: { x, z: z + 1.75 * LOUNGER_S },
+        r: 1.5,
+        action: () => {
+          sitAt({ x, z: z + 0.1, y: LOUNGER_Y + 0.04, yaw: 0, pose: 'sit', back: { x, z: z + 1.6 * LOUNGER_S } })
+          sunbathe('海風吹著鬍鬚，聽著浪聲……呼嚕～ 體力 +8', '浪聲沙沙的，海面上映著星光。')
+        },
+      })),
+      // 海釣：整段海邊都可以甩竿
+      ...SEA_SPOTS.flatMap((p) => SEA_STANDS.map((dx, i): Interactable => ({
+        id: `${p.id}-${i}`,
+        label: '🎣 海釣',
+        pos: { x: p.x + dx, z: SEA_STAND_Z },
+        r: 2.3,
+        action: () => {
+          act.focus = { x: p.x + dx * 0.8, z: p.z - 0.3, r: p.r, y: p.y }
+          ui().setModal({ kind: 'catch', mode: 'fish', spot: p.id })
+        },
+      }))),
     ]
     list.push(...gatherInteractables(TREES))
     list.push({ id: 'workbench', label: '🔨 使用手作台', pos: { x: WORKBENCH.x, z: WORKBENCH.z + 0.9 }, r: 1.2, action: () => ui().setModal({ kind: 'craft' }) })
@@ -193,8 +227,12 @@ export function WorldScene() {
     <>
       <SceneLighting shadowSize={OUT_SHADOW} far />
       {/* 地面 */}
-      <mesh rotation-x={-Math.PI / 2} receiveShadow onPointerDown={onGround} material={tm(grass)}>
-        <planeGeometry args={[WORLD_SIZE * 2, WORLD_SIZE * 2]} />
+      <IslandGround grass={grass} />
+      <BuoyLine />
+      {/* 看不見的平面：接收點擊移動 */}
+      <mesh rotation-x={-Math.PI / 2} onPointerDown={onGround}>
+        <planeGeometry args={[400, 400]} />
+        <meshBasicMaterial colorWrite={false} depthWrite={false} />
       </mesh>
       <OcclusionFade />
       <Merged key={season} cell={24} fade>
@@ -226,10 +264,7 @@ export function WorldScene() {
         FLOWERS.map(([x, z, n], i) => (
           <Flowers key={i} x={x} z={z} n={n} seed={i + 1} />
         ))}
-      <Fence from={[BOUNDS.minX, BOUNDS.minZ]} to={[BOUNDS.maxX, BOUNDS.minZ]} />
-      <Fence from={[BOUNDS.minX, BOUNDS.minZ]} to={[BOUNDS.minX, BOUNDS.maxZ]} />
-      <Fence from={[BOUNDS.maxX, BOUNDS.minZ]} to={[BOUNDS.maxX, BOUNDS.maxZ]} />
-      <Fence from={[BOUNDS.minX, BOUNDS.maxZ]} to={[BOUNDS.maxX, BOUNDS.maxZ]} />
+      <IslandProps season={season} trees={look.trees} />
 
       <group position={[WORKBENCH.x, 0, WORKBENCH.z]}>
         <FurnitureModel type="workbench" />
@@ -256,11 +291,14 @@ export function WorldScene() {
       {PONDS.map((p) => (
         <FishShadows key={p.id} p={p} />
       ))}
+      {SEA_SPOTS.map((p) => (
+        <FishShadows key={p.id} p={p} />
+      ))}
       {BUG_SPOTS.map(([id, x, z]) => (
         <BugSpot key={id} id={id} x={x} z={z} />
       ))}
       <SceneNpcs scene="world" />
-      <Player catScale={OUT_CAT} speed={OUT_SPEED} camOffset={OUT_CAM} colliders={allColliders} bounds={BOUNDS} interactables={interactables} triggers={triggers} surface={surfaceAt} />
+      <Player catScale={OUT_CAT} speed={OUT_SPEED} camOffset={OUT_CAM} colliders={allColliders} bounds={PLAY_BOUNDS} interactables={interactables} triggers={triggers} surface={surfaceAt} groundY={groundY} />
     </>
   )
 }
@@ -545,7 +583,7 @@ function Snow() {
   )
 }
 
-type Pond = (typeof PONDS)[number]
+type Pond = (typeof PONDS)[number] & { y?: number; sea?: boolean }
 const NO_FISH: PondFish[] = []
 /** 池塘裡的魚影：大小暗示是什麼魚；釣魚時被選中的那條會游向浮標 */
 function FishShadows({ p }: { p: Pond }) {
@@ -555,7 +593,7 @@ function FishShadows({ p }: { p: Pond }) {
       const ui = useUi.getState()
       const when = nowWhen(ui.hour, ui.weather)
       const cur = (useWorld.getState().pondFish[p.id] ?? []).filter((f) => f.key === act.hook || availableNow(f.id, when))
-      if (cur.length < 3) cur.push({ key: newFishKey(), id: rollFish(when) })
+      if (cur.length < 3) cur.push({ key: newFishKey(), id: p.sea ? rollSeaFish(when) : rollFish(when) })
       useWorld.getState().setPond(p.id, cur)
     }
     for (let i = (useWorld.getState().pondFish[p.id] ?? []).length; i < 3; i++) stock()
@@ -615,7 +653,7 @@ function FishShadow({ f, p }: { f: PondFish; p: Pond }) {
     }
     if (g.current) {
       const wob = Math.sin(s.clock.elapsedTime * 6 + f.key) * 0.12
-      g.current.position.set(o.x, 0.03, o.z)
+      g.current.position.set(o.x, (p.y ?? 0) + 0.03, o.z)
       g.current.rotation.y = o.yaw + wob * (hooked && act.phase === 'bite' ? 3 : 1)
     }
   })
@@ -734,7 +772,8 @@ function OcclusionFade() {
   useFrame(({ camera }) => {
     fadeUniforms.uFadePlayer.value.set(playerPos.x, 0.8, playerPos.z)
     fadeUniforms.uFadeCam.value.copy(camera.position)
-    ambient.fountain = Math.hypot(playerPos.x, playerPos.z)
+    // 靠近海邊也聽得到水聲
+    ambient.fountain = Math.min(Math.hypot(playerPos.x, playerPos.z), Math.max(2.2, 2.2 - shoreDist(playerPos.x, playerPos.z)))
   })
   return null
 }

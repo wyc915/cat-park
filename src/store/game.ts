@@ -5,6 +5,7 @@ import type { CatLook } from '../data/cat'
 import type { FurnitureId } from '../data/furniture'
 import { ITEMS, type WearSlot } from '../data/items'
 import { todayKey } from '../systems/time'
+import { sellPrice } from '../systems/market'
 import { UNIFORM_LEVEL, UNIFORMS, jobLevel, payRate } from '../systems/jobLevel'
 import { useUi } from './ui'
 
@@ -251,7 +252,7 @@ export const useGame = create<GameState>()(
         return true
       },
       sellItem: (id, n = 1) => {
-        const price = ITEMS[id]?.sell ?? 0
+        const price = sellPrice(id)
         if (!get().removeItem(id, n)) return 0
         set((s) => ({ money: s.money + price * n }))
         get().bump('sold', n)

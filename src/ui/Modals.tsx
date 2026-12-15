@@ -5,6 +5,8 @@ import { JOBS, JOB_NAME, canStartJob } from '../data/jobs'
 import { NPCS, friendshipHearts, type NpcAction } from '../data/npcs'
 import { SHOPS, shopToday, type ShopId } from '../data/shops'
 import { SALE_RATE, dailyPick, dailySale } from '../systems/daily'
+import { hotPicks, marketRate } from '../systems/market'
+import { PriceTag } from './PriceTag'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { setVolumes, sfx, voice } from '../systems/audio'
@@ -27,6 +29,7 @@ const CatchGame = act('CatchGame')
 const CookSheet = act('CookSheet')
 const CraftSheet = act('CraftSheet')
 const CalendarSheet = act('CalendarSheet')
+const MarketSheet = act('MarketSheet')
 const YardSheet = act('YardSheet')
 const MerchantSheet = act('MerchantSheet')
 const ExpandSheet = act('ExpandSheet')
@@ -106,6 +109,8 @@ function ModalBody() {
       return <CraftSheet />
     case 'calendar':
       return <CalendarSheet />
+    case 'market':
+      return <MarketSheet />
     case 'yard':
       return <YardSheet slot={modal.slot} />
     case 'merchant':
@@ -325,6 +330,7 @@ function Shop({ shopId }: { shopId: ShopId }) {
     <Sheet title={shop.title}>
       <div className="row">
         <p className="muted grow">持有 🐟 {money.toLocaleString()}</p>
+        {shop.buys?.includes('fish') && <button className="btn small" onClick={() => useUi.getState().setModal({ kind: 'market' })}>📈 行情</button>}
         {shop.buys && <button className="btn small" onClick={() => useUi.getState().setModal({ kind: 'sell' })}>💰 賣東西</button>}
       </div>
       {shop.rotate && <p className="muted">商品每天換一批，季節限定的只在當季上架。</p>}
@@ -357,10 +363,17 @@ function Shop({ shopId }: { shopId: ShopId }) {
 
 function SellSheet() {
   const inv = useGame((s) => s.inventory)
-  const ids = Object.keys(inv).filter((k) => inv[k] > 0 && ITEMS[k]?.sell)
+  const hot = hotPicks()
+  // 今天賣最划算的排前面
+  const ids = Object.keys(inv)
+    .filter((k) => inv[k] > 0 && ITEMS[k]?.sell)
+    .sort((a, b) => marketRate(b) - marketRate(a))
   return (
     <Sheet title="💰 賣東西">
-      <p className="muted">魚、蟲和自己做的料理都能賣。稀有的魚蟲也可以捐給博物館喔。</p>
+      <p className="muted">
+        魚蟲的收購價每天變動，今天{hot.map((id) => `${ITEMS[id].icon}${ITEMS[id].name}`).join('、')}價格加倍！
+        <button className="btn small link" onClick={() => useUi.getState().setModal({ kind: 'market' })}>看今日行情</button>
+      </p>
       {ids.length === 0 ? (
         <p className="muted">沒有可以賣的東西。去公園釣魚、抓蟲吧！</p>
       ) : (
@@ -370,7 +383,7 @@ function SellSheet() {
               <span className="item-icon">{ITEMS[id].icon}</span>
               <div className="grow">
                 <b>{ITEMS[id].name} ×{inv[id]}</b>
-                <small>每個 🐟{ITEMS[id].sell}</small>
+                <PriceTag id={id} />
               </div>
               <button
                 className="btn small"

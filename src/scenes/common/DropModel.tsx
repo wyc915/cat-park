@@ -140,6 +140,52 @@ const StarPiece = () => (
   <mesh geometry={star} material={tm('#ffd55c')} position={[0, 0.05, -0.02]} rotation={[-Math.PI / 2 + 0.25, 0, 0.3]} scale={0.14} castShadow />
 )
 
+/** 扇形的貝殼：一條條放射狀的稜 */
+const Fan = ({ c, c2, n = 7 }: { c: string; c2: string; n?: number }) => (
+  <group position={[0, 0.05, 0.06]} rotation={[-0.25, 0.4, 0]}>
+    {Array.from({ length: n }, (_, i) => {
+      const a = ((i / (n - 1)) * 2 - 1) * 1.05
+      const l = 0.12 - Math.abs(a) * 0.02
+      return <M key={i} g={sph} c={i % 2 ? c : c2} p={[Math.sin(a) * l, 0.01, -Math.cos(a) * l]} s={[0.032, 0.035, 0.12]} r={[0, -a, 0]} />
+    })}
+    <M g={sph} c={c} p={[0, 0, 0.03]} s={[0.06, 0.03, 0.035]} />
+  </group>
+)
+
+const Conch = () => (
+  <group position={[0, 0.1, 0]} rotation={[0, 0.5, 1.35]}>
+    {[0.1, 0.085, 0.065, 0.045, 0.028].map((r, i) => (
+      <M key={i} g={sph} c={i % 2 ? '#f0b48c' : '#f8d8bc'} p={[Math.sin(i * 1.3) * 0.012, -0.07 + i * 0.062, 0]} s={[r, r * 0.62, r]} />
+    ))}
+    <M g={sph} c="#f39a8c" p={[0.05, -0.1, 0.06]} s={[0.05, 0.085, 0.03]} />
+  </group>
+)
+
+const SeaStar = () => (
+  <group position={[0, 0.04, 0]} rotation={[0, 0.3, 0]}>
+    <mesh geometry={star} material={tm('#f0875a')} rotation={[-Math.PI / 2, 0, 0]} scale={0.15} castShadow />
+    {[0, 1, 2, 3, 4].map((i) => {
+      const a = (i / 5) * Math.PI * 2
+      return <M key={i} g={sph} c="#fbd0a8" p={[Math.sin(a) * 0.07, 0.05, -Math.cos(a) * 0.07]} s={0.014} />
+    })}
+  </group>
+)
+
+const SeaGlass = () => (
+  <group position={[0, 0.05, 0]}>
+    <M g={sph} c="#8fdcc8" p={[-0.05, 0, 0]} s={[0.1, 0.045, 0.075]} r={[0, 0.5, 0.1]} />
+    <M g={sph} c="#a8d4f0" p={[0.09, -0.01, 0.05]} s={[0.07, 0.035, 0.055]} r={[0, -0.6, 0]} />
+  </group>
+)
+
+/** 打開的貝殼裡有一顆珍珠 */
+const Pearl = () => (
+  <group>
+    <Fan c="#cbb8d8" c2="#e4d8ee" />
+    <M g={sph} c="#fffaf2" p={[0, 0.12, 0]} s={0.065} />
+  </group>
+)
+
 const MODELS: Record<string, () => React.JSX.Element> = {
   branch: Branch,
   stone: Stone,
@@ -154,6 +200,12 @@ const MODELS: Record<string, () => React.JSX.Element> = {
   peach: () => <Fruit c="#f6a7a0" peach />,
   __money: MoneyBag,
   starPiece: StarPiece,
+  shellClam: () => <Fan c="#e8d2b4" c2="#f6ead6" n={5} />,
+  shellScallop: () => <Fan c="#f29a8c" c2="#fbcabc" />,
+  shellConch: Conch,
+  seaStar: SeaStar,
+  seaGlass: SeaGlass,
+  pearl: Pearl,
 }
 
 export const hasDropModel = (item: string) => item in MODELS

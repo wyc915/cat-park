@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BREEDS, FUR_COLORS, PATTERNS, type CatLook } from '../data/cat'
 import { FURNITURE, GACHA_POOL, HOME_LEVELS, type FurnitureId } from '../data/furniture'
 import { ITEMS } from '../data/items'
-import { COLLECTIBLE_BUGS, COLLECTIBLE_FISH, availableNow, nowWhen, whenText } from '../data/nature'
+import { BUGS, COLLECTIBLE_BUGS, COLLECTIBLE_FISH, FISH, RIVER_FISH_IDS, SEA_FISH, SEA_FISH_IDS, availableNow, nowWhen, whenText } from '../data/nature'
 import { NPCS } from '../data/npcs'
 import { BOOKS, COOK_RECIPES, QUESTS } from '../data/progress'
 import { useGame } from '../store/game'
@@ -12,6 +12,8 @@ import { sfx } from '../systems/audio'
 import { act, emote, setPhase as setAct, setTool, splashAt } from '../systems/playerAction'
 import { calendar, festivalOf } from '../systems/festival'
 import { dailyPick } from '../systems/daily'
+import { HOT_RATE, hasMarket, hotPicks, marketRate, rumor, sellPrice } from '../systems/market'
+import { PriceTag } from './PriceTag'
 import { BLOOM, FLOWER_OF, STAGE_NAME, outdoorOk, pick, plant, stageOf, water } from '../systems/yard'
 import { todayKey } from '../systems/time'
 import { shiftForExpand } from '../scenes/home/homeGrid'
@@ -80,7 +82,7 @@ export function CatchGame({ mode, bug, spot }: { mode: 'fish' | 'bug'; bug?: str
       const fish = useWorld.getState().pondFish[spot] ?? []
       if (!fish.length) {
         useGame.getState().restoreEnergy(cost)
-        return setMsg('池塘裡暫時看不到魚影，等一下再來吧。')
+        return setMsg('水裡暫時看不到魚影，等一下再來吧。')
       }
       const f = fish[Math.floor(Math.random() * fish.length)]
       act.hook = f.key
@@ -172,7 +174,7 @@ export function CatchGame({ mode, bug, spot }: { mode: 'fish' | 'bug'; bug?: str
       {(phase === 'win' || phase === 'lose') && (
         <>
           <p className={`prose center ${phase === 'win' ? '' : 'muted'}`}>{msg}</p>
-          {phase === 'win' && <p className="center muted">{ITEMS[target].desc}・可賣 🐟{ITEMS[target].sell}{isNew ? '・✨新發現！可以捐給博物館' : ''}</p>}
+          {phase === 'win' && <p className="center muted">{ITEMS[target].desc}・今天可賣 🐟{sellPrice(target)}{isNew ? '・✨新發現！可以捐給博物館' : ''}</p>}
           <div className="row">
             {mode === 'fish' && <button className="btn primary grow" onClick={() => { setMsg(''); setPhase('ready'); setAct('hold') }}>再釣一次</button>}
             <button className="btn grow" onClick={close}>{mode === 'fish' ? '收工' : '好'}</button>
@@ -424,7 +426,8 @@ export function MuseumSheet() {
   return (
     <Sheet title="🏛️ 小鎮博物館" wide>
       <p className="muted">博士：「每一種生物都值得被記錄！」季節、時段和天氣不同，出現的生物也不一樣。收藏 {museum.length}/{total}{museum.length >= total ? '・🎉 全部收集完成！' : ''}</p>
-      {section('🐟 魚類', COLLECTIBLE_FISH)}
+      {section('🐟 運河的魚', RIVER_FISH_IDS)}
+      {section('🌊 海裡的魚', SEA_FISH_IDS)}
       {section('🦋 昆蟲', COLLECTIBLE_BUGS)}
     </Sheet>
   )
@@ -616,7 +619,11 @@ export function TownhallSheet() {
           {fest.contest && <ContestCard fest={fest} />}
         </div>
       )}
-      <button className="btn small" onClick={() => useUi.getState().setModal({ kind: 'calendar' })}>📅 小鎮行事曆</button>
+      <MarketNews />
+      <div className="row">
+        <button className="btn small" onClick={() => useUi.getState().setModal({ kind: 'calendar' })}>📅 小鎮行事曆</button>
+        <button className="btn small" onClick={() => useUi.getState().setModal({ kind: 'market' })}>📈 魚蟲行情</button>
+      </div>
       <div className="field-label">今日委託・{s.daily.day || todayKey()}</div>
       <div className="list">
         {s.daily.tasks.map((t) => {
@@ -636,6 +643,61 @@ export function TownhallSheet() {
         })}
       </div>
       <p className="muted">委託每天早上更新。</p>
+    </Sheet>
+  )
+}
+
+// ======================= 魚蟲行情 =======================
+function MarketNews() {
+  const inv = useGame((s) => s.inventory)
+  const tip = rumor()
+  return (
+    <div className="market-card">
+      <b>📈 今日高價收購（{HOT_RATE} 倍）</b>
+      <div className="market-hot">
+        {hotPicks().map((id) => (
+          <div key={id}>
+            <span className="item-icon">{ITEMS[id].icon}</span>
+            <div>
+              <b>{ITEMS[id].name}{inv[id] ? ` ×${inv[id]}` : ''}</b>
+              <small>🐟{sellPrice(id)}<s>{ITEMS[id].sell}</s></small>
+            </div>
+          </div>
+        ))}
+      </div>
+      <small className="muted">🗞️ 傳聞：明天{ITEMS[tip].name}的價格會大漲，有的話不妨先留著。</small>
+    </div>
+  )
+}
+export function MarketSheet() {
+  const inv = useGame((s) => s.inventory)
+  const month = new Date().getMonth() + 1
+  const hot = hotPicks()
+  const byRate = (a: string, b: string) => marketRate(b) - marketRate(a)
+  const rest = (ids: string[]) => ids.filter((id) => !hot.includes(id)).sort(byRate)
+  const mine = rest([...COLLECTIBLE_FISH, ...COLLECTIBLE_BUGS].filter((id) => (inv[id] ?? 0) > 0))
+  const season = (list: typeof FISH) => rest(list.filter((e) => hasMarket(e.id) && !mine.includes(e.id) && (!e.months || e.months.includes(month))).map((e) => e.id))
+  const groups: [string, string[]][] = [['🎒 你背包裡的', mine], ['🎣 這個月運河的魚', season(FISH)], ['🌊 這個月的海水魚', season(SEA_FISH)], ['🦋 這個月的蟲', season(BUGS)]]
+  return (
+    <Sheet title="📈 今日魚蟲行情">
+      <MarketNews />
+      {groups.map(([title, ids]) => ids.length > 0 && (
+        <div key={title}>
+          <div className="field-label">{title}</div>
+          <div className="market-grid">
+            {ids.map((id) => (
+              <div key={id} className="list-row">
+                <span className="item-icon">{ITEMS[id].icon}</span>
+                <div className="grow">
+                  <b>{ITEMS[id].name}{inv[id] ? ` ×${inv[id]}` : ''}</b>
+                  <PriceTag id={id} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+      <p className="muted">價格每天更新。便利商店和釣具昆蟲屋的收購價一樣。</p>
     </Sheet>
   )
 }
