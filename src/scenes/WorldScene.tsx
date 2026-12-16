@@ -17,7 +17,7 @@ import { act, emote, playAnim, sitAt } from '../systems/playerAction'
 import { festivalOf } from '../systems/festival'
 import { formatHour, periodOf } from '../systems/time'
 import { Building } from './common/Building'
-import { OUT_CAM, OUT_CAT, OUT_SHADOW, OUT_SPEED } from './common/outdoor'
+import { OUT_CAMS, OUT_CAT, OUT_SHADOW, OUT_SPEED } from './common/outdoor'
 import { SceneNpcs, npcWorld } from './common/Npc'
 import { Player, playerPos } from './common/Player'
 import { SceneLighting, glowMats } from './common/SceneLighting'
@@ -57,6 +57,7 @@ function doorPaths() {
 const sunCooldown = { t: 0 }
 
 export function WorldScene() {
+  const camView = useGame((s) => s.settings.camView ?? 'diagonal')
   const goTo = useUi((s) => s.goTo)
   const fest = useMemo(() => festivalOf(), [])
 
@@ -325,7 +326,7 @@ export function WorldScene() {
         <BugSpot key={id} id={id} x={x} z={z} />
       ))}
       <SceneNpcs scene="world" />
-      <Player catScale={OUT_CAT} speed={OUT_SPEED} camOffset={OUT_CAM} colliders={allColliders} bounds={PLAY_BOUNDS} interactables={interactables} triggers={triggers} surface={surfaceAt} groundY={(x,z) => bridgeHeight(x,z) || groundY(x,z)} />
+      <Player catScale={OUT_CAT} speed={OUT_SPEED} camOffset={OUT_CAMS[camView]} colliders={allColliders} bounds={PLAY_BOUNDS} interactables={interactables} triggers={triggers} surface={surfaceAt} groundY={(x,z) => bridgeHeight(x,z) || groundY(x,z)} />
     </>
   )
 }

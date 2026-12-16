@@ -25,13 +25,13 @@ function miniature(w:number,d:number,h:number,wall:string,roof:string,door:strin
 export const BUILDINGS: BuildingDef[] = [
   // 北邊一排（面向北邊大道）
   { id: 'furniture', scene: 'furniture', name: '木木家具', x: -20, z: -15.25, open: [9, 19], style: shop('#f3e6d1', '#a9c08a', '#b98a62', 'chair', undefined, { w: 6.4, roofType: 'barn', doorStyle: 'barn', extras: ['planks'] }) },
-  { id: 'cafe', scene: 'cafe', name: '貓咪咖啡廳', x: -7, z: -4.8, open: [7, 20], style: miniature(6,5,3.85,'#f69e85','#91b99b','#bf8152','cup','#94bd86') },
+  { id: 'cafe', scene: 'cafe', name: '貓咪咖啡廳', x: -22, z: -4.8, open: [7, 20], style: miniature(6,5,3.85,'#f69e85','#91b99b','#bf8152','cup','#94bd86') },
   { id: 'store', scene: 'store', name: '喵喵便利商店', x: 7, z: -4.8, open: null, style: miniature(6,5,3.6,'#ffdeaf','#99bf7f','#a0c2cc','basket') },
   { id: 'boutique', scene: 'boutique', name: '妮妮服飾', x: 22, z: -4.8, open: [10, 20], style: miniature(6,5,4.35,'#a2bdeb','#839bd6','#849cd4','hanger','#fff0dc') },
   { id: 'restaurant', scene: 'restaurant', name: '大福食堂', x: -7, z: -15.25, open: [11, 21], style: shop('#f8eadb', '#e58f6e', '#b07055', 'bowl', undefined, { roofType: 'mansard', extras: ['noren'] }) },
   { id: 'supermarket', scene: 'supermarket', name: '貓貓超市', x: 7, z: -15.25, open: [8, 22], style: miniature(8,5,3.9,'#ffc37b','#a4c083','#ae734d','fruit','#a5bf79') },
   { id: 'bar', scene: 'bar', name: '月光酒吧', x: 20, z: -15.25, open: [19, 3], style: shop('#7a7ca3', '#4b4e7a', '#3e4066', 'moon', undefined, { trim: '#efe2b8', badge: '#3e4066', flowers: false, roofType: 'flat', doorStyle: 'double', extras: ['lanterns'] }) },
-  { id: 'library', scene: 'library', name: '小鎮圖書館', x: -22, z: -4.8, open: [9, 20], style: miniature(6,5,5,'#a7aee7','#808ec8','#9a81bf','book') },
+  { id: 'library', scene: 'library', name: '小鎮圖書館', x: -7, z: -4.8, open: [9, 20], style: miniature(6,5,5,'#a7aee7','#808ec8','#9a81bf','book') },
   { id: 'home', scene: 'home', name: '我的家', x: -24, z: 4.94, open: null, style: miniature(5,4.4,3.65,'#ffe1b7','#f58177','#9296d1','home') },
   { id: 'post', scene: 'post', name: '郵局', x: 7, z: 4.75, open: [8, 17], style: miniature(6,5,4,'#ffcb64','#ffd36f','#bc8054','letter') },
   { id: 'salon', scene: 'salon', name: '剪剪沙龍', x: 22, z: 4.75, open: [10, 19], style: miniature(6,5,4,'#d2a6e8','#c492de','#f47d80','scissors','#ff879e') },

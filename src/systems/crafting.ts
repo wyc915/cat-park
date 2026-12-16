@@ -30,7 +30,7 @@ export function teachRecipe() {
   if (!g.gatherOnce('mumu-recipe')) return say('今天先練習昨天教的吧，明天再來。')
   learn(next)
   emote('mumu', '💡')
-  say(`來，這是「${recipeName(RECIPE[next])}」的做法。素材湊齊了，到手作台就能做。${next === 'workbench' ? '對了，你家和圖書館中間有一張公用的手作台喔。' : ''}`)
+  say(`來，這是「${recipeName(RECIPE[next])}」的做法。素材湊齊了，到手作台就能做。${next === 'workbench' ? '對了，你家和咖啡廳中間有一張公用的手作台喔。' : ''}`)
 }
 
 /** 做一個成品：扣素材、給成品 */

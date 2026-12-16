@@ -18,6 +18,7 @@ import { playerPos } from '../scenes/common/Player'
 import { emote, talking } from '../systems/playerAction'
 import { formatHour } from '../systems/time'
 import { QUALITY_LABEL, autoTier } from '../systems/quality'
+import { CAM_LABEL } from '../scenes/common/outdoor'
 import { SEASON_LABEL, WEATHER_LABEL, type Season, type Weather } from '../systems/weather'
 // 小遊戲與活動視窗延後載入
 const AssemblyJob = lazy(() => import('./AssemblyJob').then((m) => ({ default: m.AssemblyJob })))
@@ -632,6 +633,15 @@ function Settings() {
       <p className="muted">
         {(settings.quality ?? 'auto') === 'auto' ? `目前自動選擇「${QUALITY_LABEL[autoTier()]}」，卡頓時會自動降低解析度。` : '省電模式會關掉陰影、降低解析度，手機比較不會發燙。'}
       </p>
+
+      <div className="field-label">小鎮鏡頭視角</div>
+      <div className="chips row">
+        {(['diagonal', 'straight'] as const).map((k) => (
+          <button key={k} className={`chip small ${(settings.camView ?? 'diagonal') === k ? 'on' : ''}`} onClick={() => useGame.getState().setSettings({ camView: k })}>
+            {CAM_LABEL[k]}
+          </button>
+        ))}
+      </div>
 
       <div className="field-label">時間預覽（除錯用）</div>
       <label className="row">

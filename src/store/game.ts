@@ -90,7 +90,7 @@ export interface SaveData {
   readBooks: string[]
   gather: { day: string; used: string[] } // 今天已採集過的點（每天重置）
   recipes: string[] // 學會的手作配方
-  settings: { bgm: number; sfx: number; quality?: 'auto' | 'high' | 'mid' | 'low' }
+  settings: { bgm: number; sfx: number; quality?: 'auto' | 'high' | 'mid' | 'low'; camView?: 'diagonal' | 'straight' }
 }
 
 interface GameState extends SaveData {

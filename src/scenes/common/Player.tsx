@@ -61,6 +61,13 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spawn])
 
+  // 在設定裡換視角時直接切過去（慢慢移動的話貓會暫時跑出畫面）
+  const camKey = camOffset.join()
+  useEffect(() => {
+    snapCamera()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camKey])
+
   // 環繞視角：拖曳旋轉，放開後慢慢自己轉
   const orbit = useRef({ yaw: 0, pitch: 0.32, lift: 0, vel: 0.35, drag: null as { x: number; y: number } | null, on: false })
   useEffect(() => {

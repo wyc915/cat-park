@@ -4,6 +4,8 @@ import * as THREE from 'three'
 import { lightingAt, type Lighting } from '../../systems/time'
 import { useUi } from '../../store/ui'
 import { useQuality } from '../../systems/quality'
+import { useGame } from '../../store/game'
+import { OUT_CAMS } from './outdoor'
 
 const hsl = { h: 0, s: 0, l: 0 }
 
@@ -127,8 +129,9 @@ export function SceneLighting({ indoor, shadowSize = 22, far = false }: Props) {
       sun.current.color.copy(l.sun)
       sun.current.intensity = l.sunI * (indoor ? 1.1 : 0.85)
       // 陰影跟著攝影機看的地方走
-      const fx = camera.position.x - (far ? 14 : 0)
-      const fz = camera.position.z - (far ? 16 : 9)
+      const off = OUT_CAMS[useGame.getState().settings.camView ?? 'diagonal']
+      const fx = camera.position.x - (far ? off[0] : 0)
+      const fz = camera.position.z - (far ? off[2] : 9)
       sun.current.position.set(fx + l.sunDir[0], l.sunDir[1], fz + l.sunDir[2])
       sun.current.target.position.set(fx, 0, fz)
       sun.current.target.updateMatrixWorld()

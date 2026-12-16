@@ -3,11 +3,11 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CatModel, type CatMotion } from '../cat/CatModel'
 import { useCreator } from '../store/creator'
-import { tm, Flowers } from './common/Props'
+import { tm } from './common/Props'
 
 /** 展示台加貓咪（含轉動時的尾巴）的中心高度與半寬、半高 */
 const CENTER_Y = 0.36
-const HALF_W = 1.25
+const HALF_W = 1.4
 const HALF_H = 0.86
 /** 鏡頭俯角 */
 const PITCH = 0.2
@@ -23,6 +23,56 @@ function freeArea(canvas: HTMLElement, width: number, height: number) {
   return r.width > width * 0.7
     ? { x: 0, y: top, w: width, h: Math.max(60, r.top - c.top - top) }
     : { x: 0, y: top, w: Math.max(60, r.left - c.left), h: height - top }
+}
+
+/** 光束：靠近燈的一端較亮，往外淡出 */
+const beamMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  vertexShader: 'varying float v; void main(){ v = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'varying float v; void main(){ gl_FragColor = vec4(1.0, 0.985, 0.9, 0.42 * v * v); }',
+})
+const bulbMat = new THREE.MeshBasicMaterial({ color: '#fff3c4' })
+
+/** 展示台旁的小聚光燈（side：-1 左、1 右），朝貓咪打光 */
+function StageLamp({ side }: { side: 1 | -1 }) {
+  const light = useRef<THREE.SpotLight>(null)
+  const aim = useRef<THREE.Object3D>(null)
+  useEffect(() => {
+    if (light.current && aim.current) light.current.target = aim.current
+  }, [])
+  return (
+    <>
+      <object3D ref={aim} position={[0, 0.45, 0]} />
+      {/* 實際的光從前方兩側打過來，才照得到臉 */}
+      <spotLight ref={light} position={[side * 2.2, 1.9, 1.8]} angle={0.42} penumbra={0.7} intensity={5} color="#fffaf2" />
+      <group position={[side * 1.3, -0.16, -0.3]}>
+        <mesh position-y={0.03} material={tm('#f3b8b0')}>
+          <cylinderGeometry args={[0.13, 0.15, 0.06, 24]} />
+        </mesh>
+        <mesh position-y={0.14} material={tm('#fff6ea')}>
+          <cylinderGeometry args={[0.025, 0.025, 0.2, 12]} />
+        </mesh>
+        {/* 燈頭朝內斜上方 */}
+        <group position-y={0.28} rotation-z={side * 0.75}>
+          <mesh material={tm('#f3b8b0')}>
+            <cylinderGeometry args={[0.13, 0.085, 0.2, 24]} />
+          </mesh>
+          <mesh position-y={-0.1} material={tm('#f3b8b0')}>
+            <sphereGeometry args={[0.085, 20, 12]} />
+          </mesh>
+          <mesh position-y={0.102} rotation-x={-Math.PI / 2} material={bulbMat}>
+            <circleGeometry args={[0.11, 24]} />
+          </mesh>
+          {/* 圓錐的尖端在燈口 */}
+          <mesh position-y={0.75} rotation-x={Math.PI} material={beamMat}>
+            <cylinderGeometry args={[0.11, 0.42, 1.3, 32, 1, true]} />
+          </mesh>
+        </group>
+      </group>
+    </>
+  )
 }
 
 export function CreatorScene() {
@@ -59,8 +109,8 @@ export function CreatorScene() {
   return (
     <>
       <color attach="background" args={['#f6ead7']} />
-      <hemisphereLight args={['#fff6e8', '#d8c0a8', 1.6]} />
-      <directionalLight position={[2, 5, 4]} intensity={1.8} castShadow shadow-mapSize={[1024, 1024]} />
+      <hemisphereLight args={['#fff6e8', '#d8c0a8', 1.45]} />
+      <directionalLight position={[2, 5, 4]} intensity={1.3} castShadow shadow-mapSize={[1024, 1024]} />
       <group
         onPointerDown={(e) => {
           drag.current = { x: e.clientX, v: 0 }
@@ -86,7 +136,8 @@ export function CreatorScene() {
         <group ref={spin} rotation-y={0.5}>
           <CatModel look={look} motion={motion} scale={1.3} />
         </group>
-        <Flowers x={-0.8} z={-0.5} n={4} seed={7} />
+        <StageLamp side={-1} />
+        <StageLamp side={1} />
         {/* 透明的大圓盤，方便拖曳旋轉 */}
         <mesh position-y={0.7}>
           <cylinderGeometry args={[1.6, 1.6, 2.6, 12]} />

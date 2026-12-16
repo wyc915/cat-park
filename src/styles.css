@@ -121,7 +121,6 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 .bar { display: inline-block; width: 60px; height: 9px; background: #efe3d2; border-radius: 9px; overflow: hidden; }
 .bar > i { display: block; height: 100%; background: linear-gradient(90deg, #f4c24a, #f0a33a); border-radius: 9px; }
 .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-.place { padding: 6px 12px; font-weight: 700; font-size: 14px; }
 .hud-btns { display: flex; gap: 6px; }
 
 .interact {
@@ -232,7 +231,6 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
   .status-row { gap: 8px; }
   .bar { width: 40px; }
   .btn.round { width: 40px; height: 40px; font-size: 18px; }
-  .place { display: none; }
   .interact { font-size: 15px; padding: 12px 18px; }
   .cup { width: 86px; }
 }
