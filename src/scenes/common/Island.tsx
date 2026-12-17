@@ -362,24 +362,136 @@ function Gate() {
   )
 }
 
-/** 運河出海口：石頭水道一路伸到海裡 */
-function CanalMouth() {
-  const len = 8.2
+/** 運河出海口：小鎮邊界的水門小屋，門外一段石階水道，水一階一階流進海 */
+const STONE = '#e9dfcc'
+const STONE_TOP = '#f3ebdc'
+const GATE_X = 1.65 // 水門外側（本地座標，從小鎮邊界往海量）
+const CHANNEL_END = 9.1
+const STEP0 = 3.0 // 沙灘開始往下斜的地方，從這裡起一階一階往下
+const STEP_LEN = 1.2
+/** 沙灘高度（沿運河中線） */
+const beachY = (s: number, lx: number) => groundY(s * (CANAL.x1 + lx), CANAL.z) - 0.03
+/** 水面高度：水門前和運河同高；之後每階取該階起點的沙灘高度，不會被沙地蓋住 */
+function mouthY(s: number, lx: number) {
+  if (lx < STEP0) return 0.022
+  const start = STEP0 + Math.floor((lx - STEP0) / STEP_LEN) * STEP_LEN
+  return Math.max(SEA_Y + 0.015, Math.min(0.022, beachY(s, start) + 0.025))
+}
+/** 水道的水：門內是運河色，門外慢慢變成海色，進到海裡淡出 */
+function mouthWater(s: number) {
+  const geo = new THREE.PlaneGeometry(1, 1, 120, 4).rotateX(-Math.PI / 2)
+  const pos = geo.attributes.position
+  const col = new Float32Array(pos.count * 4)
+  const a = new THREE.Color('#3fdfe6'), b = new THREE.Color('#a6e2dc'), c = new THREE.Color()
+  const ss = THREE.MathUtils.smoothstep
+  const x0 = -0.05, x1 = CHANNEL_END + 1.4
+  for (let i = 0; i < pos.count; i++) {
+    const lx = x0 + (pos.getX(i) + 0.5) * (x1 - x0)
+    const lz = pos.getZ(i) * 2 * CANAL.half
+    const d = shoreDist(s * (CANAL.x1 + lx), CANAL.z)
+    pos.setXYZ(i, lx, mouthY(s, lx), lz)
+    c.copy(a).lerp(b, ss(d, -5, 1)).toArray(col, i * 4)
+    col[i * 4 + 3] = 1 - ss(d, 0.6, 2.8)
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 4))
+  geo.computeVertexNormals()
+  return geo
+}
+const mouthWaterMat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+
+function GateHouse() {
+  const H = CANAL.half
+  const cx = GATE_X / 2 + 0.05
   return (
-    <>
-      {[-1, 1].map((s) => (
-        <group key={s} position={[s * (CANAL.x1 + len / 2), 0, CANAL.z]}>
-          <RoundedBox args={[len, 0.9, CANAL.half * 2 + 0.9]} radius={0.12} position-y={-0.436} receiveShadow material={tm('#e9dfcc')} />
-          <mesh rotation-x={-Math.PI / 2} position={[0, 0.022, 0]} material={tm('#86cbc6')}>
-            <planeGeometry args={[len, CANAL.half * 2]} />
-          </mesh>
-          {[-1, 1].map((e) => (
-            <RoundedBox key={e} args={[len, 0.22, 0.3]} radius={0.08} position={[0, 0.11, e * (CANAL.half + 0.2)]} castShadow receiveShadow material={tm('#e9dfcc')} />
-          ))}
-          {/* 流進海裡的白色水花 */}
-          <RoundedBox args={[0.34, 0.3, CANAL.half * 2 - 0.1]} radius={0.12} position={[s * (len / 2 + 0.04), -0.12, 0]} material={tm('#e8f7f5')} />
+    <group position-x={cx}>
+      {/* 兩座石墩與上面的石樑 */}
+      {[-1, 1].map((e) => (
+        <group key={e} position-z={e * (H + 0.42)}>
+          <RoundedBox args={[1.5, 2.6, 0.84]} radius={0.12} position-y={1.0} castShadow receiveShadow material={tm(STONE)} />
+          <RoundedBox args={[1.62, 0.16, 0.96]} radius={0.06} position-y={0.12} material={tm(STONE_TOP)} />
+          {/* 閘門滑軌 */}
+          <RoundedBox args={[0.18, 2.1, 0.12]} radius={0.04} position={[0, 1.1, -e * 0.46]} material={tm('#7d8590')} />
         </group>
       ))}
+      <RoundedBox args={[1.66, 0.42, H * 2 + 1.84]} radius={0.1} position-y={2.42} castShadow receiveShadow material={tm(STONE_TOP)} />
+      {/* 木閘門拉起一半，水從下面流出去 */}
+      {Array.from({ length: 4 }, (_, i) => (
+        <RoundedBox key={i} args={[0.16, 0.26, H * 2 + 0.06]} radius={0.05} position={[0, 1.2 + i * 0.27, 0]} castShadow material={clay(i % 2 ? '#c49465' : '#b4845a')} />
+      ))}
+      {[-0.7, 0, 0.7].map((z) => (
+        <RoundedBox key={z} args={[0.2, 1.12, 0.1]} radius={0.03} position={[0.02, 1.6, z * H]} material={clay('#9c6f4b')} />
+      ))}
+      {/* 小屋 */}
+      <RoundedBox args={[1.34, 1.15, 2.3]} radius={0.12} position-y={3.2} castShadow receiveShadow material={clay('#fbf4e6')} />
+      {[-1, 1].map((e) => (
+        <RoundedBox key={e} args={[1.62, 0.14, 1.5]} radius={0.06} position={[0, 4.08, e * 0.6]} rotation-x={e * 0.66} castShadow material={clay('#6fa6c9')} />
+      ))}
+      <RoundedBox args={[1.68, 0.14, 0.16]} radius={0.06} position-y={4.38} material={clay('#5b91b5')} />
+      {/* 山牆上的圓窗（朝海、朝鎮各一） */}
+      {[-1, 1].map((e) => (
+        <group key={e} position={[e * 0.68, 3.28, 0]} rotation-y={(e * Math.PI) / 2}>
+          <mesh material={clay('#fffaf0')}><torusGeometry args={[0.24, 0.05, 8, 20]} /></mesh>
+          <mesh material={clay('#a9d8f2')}><circleGeometry args={[0.22, 20]} /></mesh>
+        </group>
+      ))}
+      {/* 小門與門前的花盆（朝北的步道那側） */}
+      <RoundedBox args={[0.6, 0.86, 0.08]} radius={0.05} position={[0, 3.06, -1.17]} material={clay('#6fa6c9')} />
+      <mesh position={[0.18, 3.06, -1.22]} material={clay('#f3c98a')}><sphereGeometry args={[0.045, 8, 6]} /></mesh>
+      {[-0.5, 0.5].map((x) => (
+        <group key={x} position={[x, 2.7, -1.36]}>
+          <RoundedBox args={[0.26, 0.22, 0.26]} radius={0.05} position-y={0.1} material={clay('#e7a07a')} />
+          <mesh position-y={0.3} material={clay('#8cc67a')}><sphereGeometry args={[0.16, 10, 8]} /></mesh>
+        </group>
+      ))}
+      {/* 朝海那面的紅色手輪 */}
+      <group position={[0.86, 2.42, 0]} rotation-z={Math.PI / 2}>
+        <mesh material={clay('#e2655a')}><torusGeometry args={[0.3, 0.05, 8, 22]} /></mesh>
+        {[0, 1].map((k) => (
+          <mesh key={k} rotation-z={(k * Math.PI) / 2} material={clay('#e2655a')}><cylinderGeometry args={[0.03, 0.03, 0.6, 6]} /></mesh>
+        ))}
+        <mesh rotation-x={Math.PI / 2} material={clay('#c9524a')}><cylinderGeometry args={[0.07, 0.07, 0.16, 10]} /></mesh>
+      </group>
+      {/* 屋脊上的小魚風向標 */}
+      <group position={[0, 4.45, 0]}>
+        <mesh position-y={0.2} material={clay('#6b6f7a')}><cylinderGeometry args={[0.02, 0.02, 0.42, 6]} /></mesh>
+        <mesh position-y={0.42} scale={[1.6, 0.7, 0.4]} material={clay('#f2c94c')}><sphereGeometry args={[0.12, 12, 8]} /></mesh>
+        <mesh position={[-0.24, 0.42, 0]} rotation-z={Math.PI / 2} scale={[1, 1, 0.4]} material={clay('#f2c94c')}><coneGeometry args={[0.1, 0.14, 3]} /></mesh>
+      </group>
+    </group>
+  )
+}
+
+function MouthSide({ s }: { s: number }) {
+  const geo = useMemo(() => mouthWater(s), [s])
+  const H = CANAL.half
+  // 每一階的落差處擺一道白色水花
+  const drops: number[] = []
+  for (let lx = STEP0 + STEP_LEN; lx < CHANNEL_END; lx += STEP_LEN) if (mouthY(s, lx - 0.05) - mouthY(s, lx + 0.05) > 0.015) drops.push(lx)
+  return (
+    <group position={[s * CANAL.x1, 0, CANAL.z]} scale={[s, 1, 1]}>
+      <mesh geometry={geo} material={mouthWaterMat} renderOrder={1} userData={{ noMerge: true }} />
+      <GateHouse />
+      {/* 門外的石階水道 */}
+      <RoundedBox args={[CHANNEL_END - GATE_X, 0.9, H * 2 + 0.9]} radius={0.12} position={[(GATE_X + CHANNEL_END) / 2, -0.78, 0]} receiveShadow material={tm(STONE)} />
+      {[-1, 1].map((e) => (
+        <group key={e}>
+          <RoundedBox args={[CHANNEL_END - GATE_X, 0.74, 0.32]} radius={0.08} position={[(GATE_X + CHANNEL_END) / 2, -0.24, e * (H + 0.2)]} castShadow receiveShadow material={tm(STONE)} />
+          <RoundedBox args={[CHANNEL_END - GATE_X + 0.04, 0.06, 0.38]} radius={0.03} position={[(GATE_X + CHANNEL_END) / 2, 0.14, e * (H + 0.2)]} material={tm(STONE_TOP)} />
+          <RoundedBox args={[0.62, 0.62, 0.62]} radius={0.12} position={[CHANNEL_END, -0.12, e * (H + 0.2)]} castShadow receiveShadow material={tm(STONE_TOP)} />
+        </group>
+      ))}
+      {drops.map((lx) => (
+        <RoundedBox key={lx} args={[0.2, 0.1, H * 2 - 0.06]} radius={0.05} position={[lx, mouthY(s, lx + 0.05) + 0.03, 0]} material={clay('#f2fbfa')} />
+      ))}
+    </group>
+  )
+}
+
+function CanalMouth() {
+  return (
+    <>
+      <MouthSide s={-1} />
+      <MouthSide s={1} />
     </>
   )
 }

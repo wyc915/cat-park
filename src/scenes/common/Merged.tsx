@@ -50,7 +50,10 @@ export function Merged({ children, cell, fade }: { children: ReactNode; cell?: n
       if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2))
       geo.morphAttributes = {}
       geo.clearGroups()
-      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))
+      const mtx = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)
+      geo.applyMatrix4(mtx)
+      // 鏡像（負縮放）會讓三角形翻面，合併後要把頂點順序翻回來
+      if (mtx.determinant() < 0) flipWinding(geo)
       const isClay = m.material.userData.clay === true
       const bake = isClay || bakeable(m.material)
       if (bake) {
@@ -113,4 +116,22 @@ function isVisible(o: THREE.Object3D, stop: THREE.Object3D) {
     p = p.parent
   }
   return true
+}
+
+/** 把非索引幾何的每個三角形第 2、3 個頂點對調（所有屬性一起） */
+function flipWinding(geo: THREE.BufferGeometry) {
+  for (const attr of Object.values(geo.attributes) as THREE.BufferAttribute[]) {
+    const a = attr.array as Float32Array
+    const n = attr.itemSize
+    for (let t = 0; t + 2 < attr.count; t += 3) {
+      for (let k = 0; k < n; k++) {
+        const i1 = (t + 1) * n + k
+        const i2 = (t + 2) * n + k
+        const v = a[i1]
+        a[i1] = a[i2]
+        a[i2] = v
+      }
+    }
+    attr.needsUpdate = true
+  }
 }
