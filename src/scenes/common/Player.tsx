@@ -8,6 +8,7 @@ import { input, moveVector } from '../../systems/input'
 import { act, standUp } from '../../systems/playerAction'
 import { footstep, type Surface } from '../../systems/audio'
 import { Emote } from './Emote'
+import { pinch, scaleZoom, useZoom, zoomToScale } from '../../systems/zoom'
 import { PLAYER_R, resolveCollisions, type Bounds, type Collider, type Interactable, type Trigger } from './types'
 
 /** 玩家目前位置（給居民轉頭、蝴蝶逃跑等使用） */
@@ -97,18 +98,63 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
     }
   }, [gl])
 
+  // 雙指縮放鏡頭（主畫面與拍照各自記錄；佈置時手指要拖家具，不縮放）
+  useEffect(() => {
+    const el = gl.domElement
+    const pts = new Map<number, { x: number; y: number }>()
+    let dist0 = 0
+    let zoom0 = 0
+    const mode = () => (useUi.getState().photo ? 'photo' : 'main')
+    const spread = () => {
+      const [a, b] = [...pts.values()]
+      return Math.hypot(a.x - b.x, a.y - b.y) || 1
+    }
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || useUi.getState().decor) return
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (pts.size !== 2) return
+      pinch.on = true
+      orbit.current.drag = null
+      dist0 = spread()
+      zoom0 = useZoom.getState()[mode()]
+    }
+    const move = (e: PointerEvent) => {
+      const p = pts.get(e.pointerId)
+      if (!p) return
+      p.x = e.clientX
+      p.y = e.clientY
+      if (pts.size === 2) scaleZoom(mode(), zoom0, dist0 / spread())
+    }
+    const up = (e: PointerEvent) => {
+      pts.delete(e.pointerId)
+      if (pts.size < 2) pinch.on = false
+    }
+    el.addEventListener('pointerdown', down)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    return () => {
+      pinch.on = false
+      el.removeEventListener('pointerdown', down)
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+    }
+  }, [gl])
+
   // 滾輪縮放鏡頭
   useEffect(() => {
     const el = gl.domElement
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
-      act.zoom = Math.max(0.55, Math.min(1.25, act.zoom * (1 + e.deltaY * 0.0012)))
+      const mode = useUi.getState().photo ? 'photo' : 'main'
+      scaleZoom(mode, useZoom.getState()[mode], Math.max(0.5, 1 + e.deltaY * 0.0012))
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
   }, [gl])
 
-  const camK = () => (size.width < size.height ? 1.45 : 1) * act.zoom
+  const camK = () => (size.width < size.height ? 1.45 : 1) * zoomToScale(useUi.getState().photo ? useZoom.getState().photo : useZoom.getState().main)
   function camPos(out: THREE.Vector3) {
     const k = camK()
     let cx = pos.current.x
@@ -129,6 +175,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     const ui = useUi.getState()
+    if (pinch.on) input.target = null
     const blocked = frozen || ui.modal !== null || ui.fading || ui.decor || ui.photo || ui.orbit
     let mx = 0
     let mz = 0
@@ -302,7 +349,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
         o.yaw += o.vel * dt
       }
       const cy = 0.45 * catScale
-      const want = 3.2 * catScale * act.zoom
+      const want = 3.2 * catScale * zoomToScale(useZoom.getState().main)
       const minR = 1.3 * catScale
       const sx = Math.sin(o.yaw), sz = Math.cos(o.yaw)
       /** 這個仰角下鏡頭最遠能放多遠（不出牆、不被家具擋） */

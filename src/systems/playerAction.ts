@@ -38,7 +38,6 @@ export const act = {
   focus: null as null | { x: number; z: number; r?: number; y?: number }, // 釣魚的水域（y = 水面高度）或要抓的蟲
   photoPose: null as null | 'stand' | 'sit' | 'sleep',
   lookAtCam: false,
-  zoom: 1,
   splashes: [] as { x: number; z: number; t: number; big: boolean }[],
   bobber: { x: 0, z: 0 },
   hook: null as number | null, // 正在靠近浮標的魚（池塘魚影的 key）

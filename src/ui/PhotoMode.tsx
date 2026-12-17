@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { sfx } from '../systems/audio'
 import { capturePhoto } from '../systems/capture'
+import { snapZoom, useZoom } from '../systems/zoom'
 import { act } from '../systems/playerAction'
 import { buildingOf } from '../data/buildings'
 
@@ -16,9 +17,13 @@ const POSES = [
 export function PhotoMode() {
   const [pose, setPose] = useState<'stand' | 'sit' | 'sleep'>(act.photoPose ?? 'stand')
   const [look, setLook] = useState(act.lookAtCam)
-  const [zoom, setZoom] = useState(act.zoom)
+  const zoom = useZoom((s) => s.photo)
+  const setZoom = useZoom((s) => s.setZoom)
   const [shot, setShot] = useState<string | null>(null)
   const [flash, setFlash] = useState(0)
+
+  // 每次進入拍照都從原始鏡位開始，離開後主畫面的鏡位不受影響
+  useEffect(() => setZoom('photo', 0), [setZoom])
 
   const exit = () => {
     act.photoPose = null
@@ -80,12 +85,8 @@ export function PhotoMode() {
         <label className="photo-zoom">
           🔍
           <input
-            type="range" min={0.55} max={1.25} step={0.01} value={2 * 0.9 - zoom}
-            onChange={(e) => {
-              const z = 2 * 0.9 - Number(e.target.value)
-              act.zoom = z
-              setZoom(z)
-            }}
+            type="range" min={-1} max={1} step={0.01} value={zoom} aria-label="鏡頭遠近"
+            onChange={(e) => setZoom('photo', snapZoom(Number(e.target.value)))}
           />
         </label>
         <div className="row">

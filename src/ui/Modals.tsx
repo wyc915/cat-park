@@ -36,6 +36,7 @@ const MerchantSheet = act('MerchantSheet')
 const ExpandSheet = act('ExpandSheet')
 const Gacha = act('Gacha')
 const LibrarySheet = act('LibrarySheet')
+const TownGuide = lazy(() => import('./TownGuide').then((m) => ({ default: m.TownGuide })))
 const Mailbox = act('Mailbox')
 const MuseumSheet = act('MuseumSheet')
 const PostSheet = act('PostSheet')
@@ -119,6 +120,8 @@ function ModalBody() {
       return <CatchGame mode={modal.mode} bug={modal.bug} spot={modal.spot} />
     case 'gacha':
       return <Gacha />
+    case 'guide':
+      return <TownGuide />
     case 'quests':
       return <QuestSheet />
     case 'cook':

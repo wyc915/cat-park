@@ -7,6 +7,7 @@ import { PERIOD_LABEL, formatHour, periodOf } from '../systems/time'
 import { Joystick } from './Joystick'
 import { DecorPanel } from './DecorPanel'
 import { PhotoMode } from './PhotoMode'
+import { ZoomBar } from './ZoomBar'
 import { SEASON_LABEL, WEATHER_LABEL } from '../systems/weather'
 
 function useIsTouch() {
@@ -69,6 +70,7 @@ export function Hud() {
                 <button className="btn round" onClick={() => useUi.getState().setOrbit(true)} title="環繞視角">🔄</button>
               </>
             )}
+            <button className="btn round" onClick={() => useUi.getState().setModal({ kind: 'guide' })} title="小鎮說明">🐱</button>
             <button className="btn round badge-wrap" onClick={() => useUi.getState().setModal({ kind: 'quests' })} title="生活指南">📋{questBadge && <i className="badge" />}</button>
             <button className="btn round badge-wrap" onClick={() => useUi.getState().setModal({ kind: 'mailbox' })} title="信箱">✉️{unread && <i className="badge" />}</button>
             <button className="btn round" onClick={() => useUi.getState().setPhoto(true)} title="拍照">📷</button>
@@ -80,6 +82,7 @@ export function Hud() {
 
       {decor && <DecorPanel />}
 
+      {!modal && !decor && <ZoomBar />}
       {!modal && !decor && touch && <Joystick />}
       {!modal && !decor && nearby && (
         <button className="btn interact" onClick={triggerInteract}>
@@ -129,7 +132,7 @@ function OrbitBar() {
   return (
     <div className="hud">
       <div className="orbit-bar">
-        <span>拖曳旋轉・滾輪縮放</span>
+        <span>拖曳旋轉・滾輪或雙指縮放</span>
         <button className="btn" onClick={() => useUi.getState().setOrbit(false)}>返回</button>
       </div>
     </div>

@@ -18,6 +18,7 @@ export type Modal =
   | { kind: 'catch'; mode: 'fish' | 'bug'; spot: string; bug?: string }
   | { kind: 'gacha' }
   | { kind: 'quests' }
+  | { kind: 'guide' }
   | { kind: 'cook' }
   | { kind: 'craft' }
   | { kind: 'calendar' }
