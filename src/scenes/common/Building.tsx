@@ -730,8 +730,8 @@ function buildMiniature(s: BuildingStyle) {
     shape.closePath()
     k.c(extrude(shape, deep, 0.05), roof, [0, top, f - deep + 0.12], undefined, [1, 0.78, 1])
     k.c(torus(radius, 0.136, pi), trim, [0, top, f + 0.16], undefined, [1, 0.78, 1])
+    if (salon) k.c(torus(radius, 0.1, pi), trim, [0, top, f - deep + 0.12], undefined, [1, 0.78, 1])
     if (salon) {
-      for (let i = 1; i <= 4; i++) k.c(torus(radius + 0.044, 0.035, pi), shade(roof, 0.77), [0, top, f - i], undefined, [1, 0.78, 1])
       k.group([0, top + 0.78, f + 0.22], [0, 0, -0.92], 2.76, () => drawIcon(k, 'scissors'))
       const x = a - 0.11
       for (let j = 0; j < 9; j++)
@@ -897,13 +897,25 @@ export function buildBuilding(s: BuildingStyle) {
       break
     }
     case 'round': {
-      // 圓拱屋頂：半圓筒，上面幾圈飾帶
-      const R = half + 0.35
-      const L = s.w + 0.7
-      k.c(new THREE.CylinderGeometry(R, R, L, 32, 1, false, 0, Math.PI), s.roof, [0, top - 0.05, 0], [0, 0, Math.PI / 2], [1, 1, 0.62])
-      for (const x of [-L / 2 + 0.15, -L / 6, L / 6, L / 2 - 0.15])
-        k.c(new THREE.TorusGeometry(R + 0.03, 0.08, 8, 24, Math.PI), s.trim, [x, top - 0.05, 0], [0, Math.PI / 2, 0], [1, 0.62, 1])
-      sign = { pos: [0, top + R * 0.62 * 0.72 + 0.25, R * 0.62], tilt: -0.9, r: 0.85 }
+      // 圓弧屋頂：像一球冰淇淋蓋在店上，前後屋簷往下滴
+      const H = 1.7 // 屋頂高
+      const Rz = half + 0.3 // 前後剛好蓋過牆
+      const L = s.w + 0.5
+      const y0 = top - 0.05
+      k.c(new THREE.CylinderGeometry(1, 1, L, 40, 1, false, 0, Math.PI), s.roof, [0, y0, 0], [0, 0, Math.PI / 2], [H, 1, Rz])
+      // 屋簷一圈滴落：長短交錯的圓滴，顏色比屋頂淺一點
+      const drip = shade(s.roof, 1.08)
+      const n = Math.round(L / 0.42)
+      for (const sz of [-1, 1]) {
+        k.c(cyl(0.12, 0.12, L, 12), drip, [0, y0 + 0.02, sz * (Rz - 0.02)], [0, 0, Math.PI / 2])
+        for (let i = 0; i < n; i++) {
+          const x = -L / 2 + (i + 0.5) * (L / n)
+          const len = [0.42, 0.24, 0.55, 0.3, 0.2][i % 5]
+          k.c(cyl(0.1, 0.1, len, 10), drip, [x, y0 - len / 2, sz * (Rz - 0.02)])
+          k.c(sphere(0.1), drip, [x, y0 - len, sz * (Rz - 0.02)])
+        }
+      }
+      sign = { pos: [0, y0 + H * 0.66 + 0.18, Rz * 0.75 + 0.15], tilt: -0.85, r: 0.85 }
       break
     }
     case 'barn': {
@@ -1208,9 +1220,8 @@ export function buildBuilding(s: BuildingStyle) {
   }
   if (ex.has('cone')) {
     // 屋頂右側一支大甜筒；門口一組陽傘桌
-    const R = half + 0.35
     const x = s.w / 2 - 0.9
-    const y = top + R * 0.62 - 0.15
+    const y = top + 1.5
     const z = -0.3
     k.c(new THREE.ConeGeometry(0.42, 1.2, 20), '#e3a35e', [x, y + 0.6, z], [Math.PI, 0, 0])
     for (let i = 0; i < 3; i++) k.c(torus(0.3 - i * 0.08, 0.025), '#c98a4e', [x, y + 0.85 - i * 0.22, z], [Math.PI / 2, 0, 0])

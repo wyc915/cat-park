@@ -346,10 +346,10 @@ export function Playground({ slideOnly = false }: { slideOnly?: boolean }) {
           <group position={[1.5, 0, 0.2]}>
             {[-1, 1].map((s) => (
               <group key={s} position-x={s * 0.95}>
-                <mesh position={[0, 0.9, 0.3]} rotation-x={0.3} castShadow material={clay('#9ccc8a')}>
+                <mesh position={[0, 0.9, 0.3]} rotation-x={-0.3} castShadow material={clay('#9ccc8a')}>
                   <cylinderGeometry args={[0.06, 0.06, 1.9, 8]} />
                 </mesh>
-                <mesh position={[0, 0.9, -0.3]} rotation-x={-0.3} castShadow material={clay('#9ccc8a')}>
+                <mesh position={[0, 0.9, -0.3]} rotation-x={0.3} castShadow material={clay('#9ccc8a')}>
                   <cylinderGeometry args={[0.06, 0.06, 1.9, 8]} />
                 </mesh>
               </group>
