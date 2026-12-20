@@ -69,6 +69,8 @@ export function initAudio(hourGetter: () => number) {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
     ctx = new AC()
     if (MUTED) void ctx.suspend()
+    // 分頁切到背景時畫面不再更新，引擎聲要自己熄掉；回來後下一幀會重新發動
+    document.addEventListener('visibilitychange', () => document.hidden && engine(null))
     bgmGain = ctx.createGain()
     sfxGain = ctx.createGain()
     // 簡單殘響：延遲回授
@@ -136,7 +138,7 @@ function noise(t: number, dur: number, gain: number, freq: number, q = 1, dest?:
   src.start(t)
 }
 
-export type Sfx = 'click' | 'coin' | 'buy' | 'splash' | 'bite' | 'catch' | 'fail' | 'meow' | 'door' | 'pour' | 'ding' | 'sparkle' | 'scan' | 'place' | 'rustle' | 'knock' | 'pick' | 'thud' | 'craft' | 'boom'
+export type Sfx = 'click' | 'coin' | 'buy' | 'splash' | 'bite' | 'catch' | 'fail' | 'meow' | 'door' | 'pour' | 'ding' | 'sparkle' | 'scan' | 'place' | 'rustle' | 'knock' | 'pick' | 'thud' | 'craft' | 'boom' | 'beep' | 'go' | 'cheer'
 
 export function sfx(name: Sfx) {
   if (!ctx || vol.sfx <= 0) return
@@ -166,6 +168,16 @@ export function sfx(name: Sfx) {
     case 'pick':
       tone(784, t, 0.07, 'triangle', 0.3, d)
       tone(1175, t + 0.06, 0.12, 'triangle', 0.25, d)
+      break
+    case 'beep': tone(523, t, 0.22, 'triangle', 0.4, d); break
+    case 'go': tone(1047, t, 0.55, 'triangle', 0.4, d); break
+    case 'cheer':
+      // 看台的掌聲和幾聲喵
+      for (let i = 0; i < 14; i++) noise(t + Math.random() * 1.1, 0.05, 0.16, 1400 + Math.random() * 1400, 1.5)
+      for (let i = 0; i < 4; i++) {
+        const f = 560 + Math.random() * 320
+        tone(f, t + i * 0.2, 0.3, 'triangle', 0.09, d, f * 0.7)
+      }
       break
     case 'boom':
       tone(90, t, 0.6, 'sine', 0.7, d, 40)
@@ -256,6 +268,44 @@ export function voice(pitch: number, ch: string) {
 }
 
 // ---------- 腳步聲 ----------
+// ---------- 卡丁車引擎：低沉柔和的嗡嗡聲，跟著車速變高 ----------
+let motor: { a: OscillatorNode; b: OscillatorNode; g: GainNode } | null = null
+/** speed 0～1；null = 熄火 */
+export function engine(speed: number | null) {
+  if (!ctx) return
+  if (speed === null) {
+    if (!motor) return
+    const { a, b, g } = motor
+    motor = null
+    g.gain.setTargetAtTime(0, ctx.currentTime, 0.08)
+    a.stop(ctx.currentTime + 0.5)
+    b.stop(ctx.currentTime + 0.5)
+    return
+  }
+  if (!motor) {
+    const a = ctx.createOscillator()
+    const b = ctx.createOscillator()
+    const f = ctx.createBiquadFilter()
+    const g = ctx.createGain()
+    a.type = 'triangle'
+    b.type = 'sawtooth'
+    f.type = 'lowpass'
+    f.frequency.value = 320
+    g.gain.value = 0
+    a.connect(f)
+    b.connect(f)
+    f.connect(g)
+    g.connect(sfxGain)
+    a.start()
+    b.start()
+    motor = { a, b, g }
+  }
+  const t = ctx.currentTime
+  motor.a.frequency.setTargetAtTime(62 + speed * 70, t, 0.08)
+  motor.b.frequency.setTargetAtTime(31 + speed * 35, t, 0.08)
+  motor.g.gain.setTargetAtTime(0.05 + speed * 0.07, t, 0.1)
+}
+
 export type Surface = 'grass' | 'stone' | 'wood'
 export function footstep(surface: Surface, run: boolean) {
   if (!ctx || vol.sfx <= 0) return

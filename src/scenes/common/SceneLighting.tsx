@@ -42,9 +42,11 @@ interface Props {
   indoor?: boolean
   shadowSize?: number
   far?: boolean // 戶外遠景鏡頭：霧與陰影跟著拉遠
+  /** 陰影範圍的中心（開車時鏡頭角度不同，要自己指定）；回傳 null 就照平常算 */
+  focus?: () => [number, number] | null
 }
 
-export function SceneLighting({ indoor, shadowSize = 22, far = false }: Props) {
+export function SceneLighting({ indoor, shadowSize = 22, far = false, focus }: Props) {
   const sun = useRef<THREE.DirectionalLight>(null)
   const amb = useRef<THREE.HemisphereLight>(null)
   const { scene, camera } = useThree()
@@ -130,8 +132,9 @@ export function SceneLighting({ indoor, shadowSize = 22, far = false }: Props) {
       sun.current.intensity = l.sunI * (indoor ? 1.1 : 0.85)
       // 陰影跟著攝影機看的地方走
       const off = OUT_CAMS[useGame.getState().settings.camView ?? 'diagonal']
-      const fx = camera.position.x - (far ? off[0] : 0)
-      const fz = camera.position.z - (far ? off[2] : 9)
+      const at = focus?.()
+      const fx = at ? at[0] : camera.position.x - (far ? off[0] : 0)
+      const fz = at ? at[1] : camera.position.z - (far ? off[2] : 9)
       sun.current.position.set(fx + l.sunDir[0], l.sunDir[1], fz + l.sunDir[2])
       sun.current.target.position.set(fx, 0, fz)
       sun.current.target.updateMatrixWorld()

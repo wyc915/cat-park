@@ -1,0 +1,205 @@
+// 賽車島：單圈計時與居民大賽的狀態、倒數、名次、獎勵
+import { create } from 'zustand'
+import { NPCS } from '../data/npcs'
+import { RACE_KIOSK } from '../data/raceway'
+import { useGame } from '../store/game'
+import { useUi } from '../store/ui'
+import { engine, sfx } from './audio'
+import { input } from './input'
+import { KART, gridKart, stepKart } from './kart'
+import { createLap, startLap, updateLap } from './lapTimer'
+import { RACE_LAPS, finalTime, lapOf, makeField, rewardOf, standings, stepField, type Racer } from './raceField'
+import { ghostAt, loadGhost, recordGhost, saveGhost, type GhostPath } from './raceGhost'
+import { TRACK } from './raceTrack'
+
+/** 卡丁車顏色：玩家在櫃台選一個，居民用其餘的 */
+export const KART_COLORS = ['#f6a9b8', '#a9cdf0', '#ffd08a', '#a9dcc9', '#cdb4ee', '#f2857c', '#fff0c9', '#9fd47f']
+
+export interface RaceResult {
+  pos: number
+  reward: number
+  trophy: boolean
+  table: { id: string; no: number; time: number }[]
+}
+interface RaceState {
+  driving: boolean
+  mode: 'trial' | 'race'
+  countdown: number // 3、2、1；0 = 已經開跑
+  lap: number // 正在跑第幾圈
+  pos: number // 目前名次（居民大賽）
+  last: number | null // 上一圈（毫秒）
+  diff: number | null // 上一圈和當時最佳紀錄的差距（負 = 破紀錄）
+  brake: boolean // 手機煞車鈕
+  quitting: boolean // 正在問要不要放棄比賽（比賽暫停）
+  done: boolean // 已經衝過終點，等頒獎
+  result: RaceResult | null // 不是 null = 頒獎畫面
+}
+const IDLE: RaceState = { driving: false, mode: 'trial', countdown: 0, lap: 1, pos: 8, last: null, diff: null, brake: false, quitting: false, done: false, result: null }
+export const useRace = create<RaceState>(() => ({ ...IDLE }))
+
+/** 每幀變動的資料（不觸發 React 重繪）；time 是比賽時鐘，開視窗時會暫停 */
+export const race = {
+  kart: gridKart(),
+  lap: createLap(TRACK.length),
+  time: 0,
+  wait: 0,
+  live: false, // 這一幀有沒有在跑（開視窗、詢問放棄時是 false）
+  field: [] as Racer[],
+  ghost: null as GhostPath | null,
+  path: [] as GhostPath,
+  ending: 0,
+  pending: null as RaceResult | null,
+}
+
+/** 會來參賽或看比賽的居民（旅行商人不算） */
+const LOCALS = Object.values(NPCS).filter((n) => !n.visitDays)
+export function pickLocals(n: number, skip: string[] = []) {
+  const pool = LOCALS.filter((r) => !skip.includes(r.id))
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[pool[i], pool[j]] = [pool[j], pool[i]]
+  }
+  return pool.slice(0, n)
+}
+
+function begin(mode: RaceState['mode']) {
+  race.lap = createLap(TRACK.length)
+  race.time = 0
+  race.wait = 3
+  race.path = []
+  race.ending = 0
+  race.pending = null
+  input.target = null
+  useUi.setState({ nearby: null, modal: null })
+  useRace.setState({ ...IDLE, mode, driving: true, countdown: 3 })
+  sfx('beep')
+}
+
+export function startTrial() {
+  const g = useGame.getState()
+  race.kart = gridKart()
+  race.field = []
+  race.ghost = g.settings.raceGhost === false ? null : loadGhost(g.stats.raceBest ?? 0)
+  begin('trial')
+}
+
+export function startRace() {
+  race.field = makeField(pickLocals(7).map(({ id, personality }) => ({ id, personality })))
+  race.kart = race.field[race.field.length - 1].kart
+  race.ghost = null
+  begin('race')
+}
+
+/** 下車（或離開頒獎台），回到報名櫃台前 */
+export function leaveRace() {
+  const s = useRace.getState()
+  if (!s.driving && !s.result) return
+  resetRace()
+  useUi.setState({ spawn: [RACE_KIOSK.x, RACE_KIOSK.z + 2, 0] })
+}
+export function resetRace() {
+  engine(null)
+  useRace.setState({ ...IDLE })
+}
+
+/** 這一圈已經跑多久（毫秒）；居民大賽是總時間 */
+export const lapTime = () => (useRace.getState().mode === 'race' ? (race.pending ? race.pending.table[race.pending.pos - 1].time : race.time * 1000) : race.lap.t0 === null ? 0 : race.time * 1000 - race.lap.t0)
+
+/** 影子車現在的位置 */
+export const ghostPose = () => (race.ghost && race.wait <= 0 ? ghostAt(race.ghost, lapTime()) : null)
+
+function controls(brake: boolean) {
+  const key = input.keys
+  const left = key.has('KeyA') || key.has('ArrowLeft') ? 1 : 0
+  const right = key.has('KeyD') || key.has('ArrowRight') ? 1 : 0
+  return {
+    steer: Math.max(-1, Math.min(1, input.joy.x * 1.25 + right - left)),
+    brake: brake || key.has('KeyS') || key.has('ArrowDown') || key.has('Space'),
+  }
+}
+
+/** 每幀更新 */
+export function tickRace(dt: number) {
+  race.live = false
+  const s = useRace.getState()
+  const ui = useUi.getState()
+  if (!s.driving) return
+  if (ui.modal || ui.fading || s.quitting) return engine(null)
+  race.live = true
+  engine(Math.abs(race.kart.speed) / KART.max)
+  if (race.wait > 0) {
+    race.wait -= dt
+    const c = Math.max(0, Math.ceil(race.wait))
+    if (c !== s.countdown) {
+      useRace.setState({ countdown: c })
+      sfx(c ? 'beep' : 'go')
+    }
+    if (race.wait > 0) return
+    startLap(race.lap, TRACK.pts[race.kart.i].s, 0)
+  }
+  race.time += dt
+  if (s.mode === 'race') tickField(s, dt)
+  else tickTrial(s, dt)
+}
+
+function tickTrial(s: RaceState, dt: number) {
+  const k = race.kart
+  recordGhost(race.path, lapTime(), k)
+  stepKart(k, controls(s.brake), dt)
+  const done = updateLap(race.lap, TRACK.pts[k.i].s, race.time * 1000)
+  if (done === null) return
+  const best = useGame.getState().stats.raceBest ?? 0
+  const cs = Math.round(done / 10)
+  const record = !best || cs < best
+  if (record) {
+    useGame.setState((g) => ({ stats: { ...g.stats, raceBest: cs } }))
+    saveGhost(cs, race.path)
+    if (useGame.getState().settings.raceGhost !== false) race.ghost = race.path
+  }
+  race.path = []
+  useRace.setState({ lap: s.lap + 1, last: done, diff: best ? (cs - best) * 10 : null })
+  sfx(record ? 'catch' : 'ding')
+  useUi.getState().showToast(record ? `🏁 新紀錄！${(cs / 100).toFixed(2)} 秒` : `🏁 這一圈 ${(cs / 100).toFixed(2)} 秒`)
+}
+
+function tickField(s: RaceState, dt: number) {
+  const me = race.field[race.field.length - 1]
+  stepField(race.field, controls(s.brake), race.time, dt)
+  if (race.pending) {
+    // 衝線後讓車子自己滑行一下，再去頒獎台
+    race.ending -= dt
+    if (race.ending > 0) return
+    const result = race.pending
+    resetRace()
+    useUi.setState({ toast: null })
+    useRace.setState({ result })
+    sfx('cheer')
+    return
+  }
+  const order = standings(race.field)
+  const pos = order.indexOf(me) + 1
+  const lap = lapOf(me)
+  if (lap > s.lap) {
+    sfx(lap === RACE_LAPS ? 'catch' : 'ding')
+    sfx('cheer')
+    if (lap === RACE_LAPS) useUi.getState().showToast('🏁 最後一圈！')
+  }
+  if (pos !== s.pos || lap !== s.lap) useRace.setState({ pos, lap })
+  if (me.finish !== null) finishRace(order, pos)
+}
+
+/** 衝線的當下就結算，之後就算提早離開也拿得到獎勵 */
+function finishRace(order: Racer[], pos: number) {
+  const g = useGame.getState()
+  const reward = rewardOf(pos)
+  const trophy = pos === 1 && !g.stats.raceWins
+  g.addMoney(reward)
+  g.bump('raceRuns')
+  if (pos === 1) g.bump('raceWins')
+  if (trophy) g.addFurniture('raceTrophy')
+  race.pending = { pos, reward, trophy, table: order.map((r) => ({ id: r.id, no: r.no, time: finalTime(r, race.time) })) }
+  race.ending = 2.6
+  useRace.setState({ done: true, pos })
+  sfx(pos <= 3 ? 'catch' : 'ding')
+  sfx('cheer')
+}

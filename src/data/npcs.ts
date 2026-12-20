@@ -8,7 +8,7 @@ export type Personality = 'gentle' | 'lazy' | 'peppy' | 'cool' | 'smart'
 export type SceneKey =
   | 'world' | 'cafe' | 'store' | 'home' | 'furniture' | 'boutique' | 'restaurant' | 'bar' | 'supermarket'
   | 'post' | 'library' | 'salon' | 'townhall' | 'museum' | 'visit' | 'florist' | 'bakery' | 'sweets'
-  | 'photo' | 'clinic' | 'observatory' | 'greenhouse' | 'bath' | 'tackle'
+  | 'photo' | 'clinic' | 'observatory' | 'greenhouse' | 'bath' | 'tackle' | 'raceway'
 
 export interface ScheduleEntry {
   from: number

@@ -7,6 +7,7 @@ import { SHOPS, shopToday, shopWeekday, type ShopId } from '../data/shops'
 import { SALE_RATE, WEEKDAYS, dailySale, weeklyPick } from '../systems/daily'
 import { hotPicks, marketRate } from '../systems/market'
 import { PriceTag } from './PriceTag'
+import { RaceMenu } from './RaceMenu'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { setVolumes, sfx, voice } from '../systems/audio'
@@ -122,6 +123,8 @@ function ModalBody() {
       return <Gacha />
     case 'guide':
       return <TownGuide />
+    case 'race':
+      return <RaceMenu />
     case 'quests':
       return <QuestSheet />
     case 'cook':

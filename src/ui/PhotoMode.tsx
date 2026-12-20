@@ -37,7 +37,7 @@ export function PhotoMode() {
   const shoot = () => {
     const name = useGame.getState().profile?.name ?? ''
     const scene = useUi.getState().scene
-    const place = scene === 'world' ? '貓咪小鎮' : buildingOf(scene)?.name ?? '我的家'
+    const place = scene === 'world' ? '貓咪小鎮' : scene === 'raceway' ? '賽車島' : buildingOf(scene)?.name ?? '我的家'
     const d = new Date()
     const date = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`
     const url = capturePhoto(`${name}・${place}・${date}`)

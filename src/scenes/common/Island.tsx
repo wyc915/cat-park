@@ -9,6 +9,8 @@ import type { Season } from '../../systems/weather'
 import { clay } from './Building'
 import { toonMat } from './materials'
 import { Fence, Tree, tm } from './Props'
+import { RaceGate } from '../raceway/TownGate'
+import { TOWN_ARCH } from '../../data/raceway'
 
 const SAND = '#f3e2bd'
 const SAND_WET = '#dcc598'
@@ -501,7 +503,8 @@ function RoadEnds() {
   return (
     <>
       {AVENUES.flatMap(([z, x0, x1]) =>
-        [x0 + 0.55, x1 - 0.55].map((x) => (
+        // 北邊大道的西端是往賽車島的拱門，不放護欄
+        [x0 + 0.55, x1 - 0.55].filter((x) => x > 0 || z !== TOWN_ARCH.z).map((x) => (
           <group key={`${x}${z}`} position={[x, 0, z]}>
             {[-1, 0, 1].map((k) => (
               <RoundedBox key={k} args={[0.24, 0.7, 0.24]} radius={0.06} position={[0, 0.35, k * (ROAD_HALF - 0.1)]} castShadow material={clay('#f8eedb')} />
@@ -528,7 +531,14 @@ export function IslandProps({ season, trees }: { season: Season; trees: string[]
       {/* 東西兩側的圍籬在運河兩岸斷開，不要插在水裡 */}
       {[minX, maxX].map((x) => (
         <group key={x}>
-          <Fence from={[x, minZ]} to={[x, CANAL.z - CANAL.half - 0.45]} />
+          {x === minX ? (
+            <>
+              <Fence from={[x, minZ]} to={[x, TOWN_ARCH.z - 2.3]} />
+              <Fence from={[x, TOWN_ARCH.z + 2.3]} to={[x, CANAL.z - CANAL.half - 0.45]} />
+            </>
+          ) : (
+            <Fence from={[x, minZ]} to={[x, CANAL.z - CANAL.half - 0.45]} />
+          )}
           <Fence from={[x, CANAL.z + CANAL.half + 0.45]} to={[x, maxZ]} />
         </group>
       ))}
@@ -538,6 +548,7 @@ export function IslandProps({ season, trees }: { season: Season; trees: string[]
       <Gate />
       <CanalMouth />
       <RoadEnds />
+      <RaceGate />
       {PALMS.map(([x, z, s], i) => (
         <Palm key={i} x={x} z={z} s={s} />
       ))}

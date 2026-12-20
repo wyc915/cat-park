@@ -2,6 +2,7 @@ import { TUTORIAL } from '../systems/tutorial'
 import { useEffect, useState } from 'react'
 import { MAX_ENERGY, useGame } from '../store/game'
 import { triggerInteract, useUi } from '../store/ui'
+import { useRace } from '../systems/raceway'
 import { useQuestBadge } from './questBadge'
 import { PERIOD_LABEL, formatHour, periodOf } from '../systems/time'
 import { Joystick } from './Joystick'
@@ -10,7 +11,7 @@ import { PhotoMode } from './PhotoMode'
 import { ZoomBar } from './ZoomBar'
 import { SEASON_LABEL, WEATHER_LABEL } from '../systems/weather'
 
-function useIsTouch() {
+export function useIsTouch() {
   const [touch, setTouch] = useState(() => matchMedia('(pointer: coarse)').matches)
   useEffect(() => {
     const on = () => setTouch(true)
@@ -38,8 +39,13 @@ export function Hud() {
   const season = useUi((s) => s.season)
   const photo = useUi((s) => s.photo)
   const orbit = useUi((s) => s.orbit)
+  const driving = useRace((s) => s.driving)
+  const podium = useRace((s) => !!s.result)
   if (photo) return <PhotoMode />
   if (orbit) return <OrbitBar />
+  // 開車時畫面交給 RaceHud，這裡只留搖桿
+  if (podium) return null
+  if (driving) return <div className="hud">{!modal && touch && <Joystick />}</div>
 
   return (
     <div className="hud">

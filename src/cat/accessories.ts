@@ -19,6 +19,15 @@ export function buildAccessory(id: string): { obj: THREE.Object3D; dispose: () =
     return mesh
   }
 
+  // 賽車安全帽（不在衣櫃裡，只有開車時戴）：raceHelmet:#顏色。耳朵會從上面露出來
+  if (id.startsWith('raceHelmet')) {
+    const color = id.split(':')[1] ?? '#f6a9b8'
+    add(new THREE.SphereGeometry(0.34, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), color, [0, -0.13, -0.06], [-0.12, 0, 0], [1.02, 0.72, 1])
+    add(new THREE.TorusGeometry(0.345, 0.03, 8, 32), '#fffaf0', [0, -0.13, -0.06], [Math.PI / 2 - 0.12, 0, 0])
+    add(new THREE.SphereGeometry(0.348, 12, 12, Math.PI / 2 - 0.16, 0.32, 0, Math.PI / 2), '#fffaf0', [0, -0.13, -0.06], [-0.12, 0, 0], [1.02, 0.72, 1])
+    add(new THREE.SphereGeometry(0.348, 12, 12, -Math.PI / 2 - 0.16, 0.32, 0, Math.PI / 2), '#fffaf0', [0, -0.13, -0.06], [-0.12, 0, 0], [1.02, 0.72, 1])
+  }
+
   switch (id) {
     case 'hatStraw':
       add(new THREE.CylinderGeometry(0.34, 0.34, 0.025, 28), '#e9c97a', [0, 0.02, 0])

@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { sfx } from '../systems/audio'
+import { useRace } from '../systems/raceway'
 
 /** 天空的特別景象（固定俯視鏡頭看不到天空，所以畫在畫面上緣） */
 export function SkyFx() {
   const sky = useUi((s) => s.sky)
   const scene = useUi((s) => s.scene)
-  if (scene !== 'world' || !sky) return null
+  if ((scene !== 'world' && scene !== 'raceway') || !sky) return null
   return sky === 'rainbow' ? <div className="sky-rainbow" /> : <Meteors />
 }
 
@@ -16,6 +17,7 @@ const MAX_WISH = 3
 function Meteors() {
   const [stars, setStars] = useState<{ id: number; x: number; y: number }[]>([])
   const [canWish, setCanWish] = useState(false)
+  const racing = useRace((s) => s.driving || !!s.result) // 比賽和頒獎時只看流星，不放按鈕
   useEffect(() => {
     let id = 0
     let timer = 0
@@ -49,7 +51,7 @@ function Meteors() {
           <span key={s.id} className="meteor" style={{ left: `${s.x}%`, top: `${s.y}%` }} />
         ))}
       </div>
-      {canWish && (
+      {canWish && !racing && (
         <button className="btn primary wish-btn" onClick={wish}>
           🌠 許願
         </button>

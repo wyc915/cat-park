@@ -1,7 +1,7 @@
 export type FurnitureId =
   | 'bed' | 'box' | 'rug' | 'tower' | 'sofa' | 'table' | 'chair' | 'plant' | 'lamp' | 'shelf' | 'scratcher' | 'yarn'
   | 'stove' | 'luckycat' | 'fishpillow' | 'catlamp' | 'xmasTree' | 'aquarium'
-  | 'logStool' | 'workbench' | 'fruitBasket' | 'clayPot' | 'sakuraLamp' | 'stoneLantern' | 'pineTree' | 'ironLamp' | 'wreath' | 'cloverFrame'
+  | 'logStool' | 'workbench' | 'fruitBasket' | 'clayPot' | 'sakuraLamp' | 'stoneLantern' | 'pineTree' | 'ironLamp' | 'wreath' | 'cloverFrame' | 'raceTrophy'
   | 'kotatsu' | 'beanbag' | 'hammock' | 'tent' | 'tunnel' | 'bathtub' | 'piano' | 'tv' | 'fireplace' | 'fridge' | 'gramophone' | 'clock' | 'desk' | 'dresser' | 'globe' | 'easel' | 'vase' | 'cactus' | 'rugPaw' | 'rugStripe'
 
 export interface FurnitureDef {
@@ -64,6 +64,7 @@ export const FURNITURE: Record<FurnitureId, FurnitureDef> = {
   pineTree: { id: 'pineTree', name: '松果小樹', icon: '🌲', price: 0, w: 1, d: 1, solid: true },
   ironLamp: { id: 'ironLamp', name: '鐵藝立燈', icon: '🕯️', price: 0, w: 1, d: 1, solid: true },
   wreath: { id: 'wreath', name: '橡實花圈', icon: '🌰', price: 0, w: 1, d: 1, solid: false },
+  raceTrophy: { id: 'raceTrophy', name: '冠軍獎盃', icon: '🏆', price: 0, w: 1, d: 1, solid: true }, // 居民大賽第一次拿第 1 名
   cloverFrame: { id: 'cloverFrame', name: '幸運草相框', icon: '🍀', price: 0, w: 1, d: 1, solid: true },
 }
 

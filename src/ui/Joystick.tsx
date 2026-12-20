@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { input } from '../systems/input'
 
 const R = 52
@@ -28,6 +28,9 @@ export function Joystick() {
     input.joy.x = 0
     input.joy.y = 0
   }
+
+  // 按著搖桿時被收起來（開視窗、上車），方向要歸零，不然會一直走
+  useEffect(() => () => void (input.joy = { x: 0, y: 0 }), [])
 
   return (
     <div

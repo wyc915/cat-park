@@ -1,0 +1,96 @@
+// 賽道幾何：控制點 → 等距取樣的中線（含路面高度），以及「現在在賽道的哪裡」
+import * as THREE from 'three'
+import { RACE_CTRL } from '../data/raceway'
+
+export interface TrackSample {
+  x: number
+  z: number
+  y: number // 路面高度（只有交叉橋那一段大於 0）
+  s: number // 從起點算起的距離
+  tx: number // 行進方向（單位向量）
+  tz: number
+}
+export interface Track {
+  pts: TrackSample[]
+  length: number
+  halfWidth: number
+  crossing: { x: number; z: number; sUnder: number; sOver: number }
+}
+interface Options {
+  step?: number
+  halfWidth?: number
+  bridgeH?: number
+  plateau?: number // 橋面平的那段多長
+  ramp?: number // 兩側斜坡多長
+}
+
+/** 護欄離中線的距離 */
+export const WALL = 3.4
+
+export function buildTrack(ctrl: [number, number][], { step = 0.5, halfWidth = 2.5, bridgeH = 2.4, plateau = 10, ramp = 22 }: Options = {}): Track {
+  const curve = new THREE.CatmullRomCurve3(ctrl.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal')
+  curve.arcLengthDivisions = ctrl.length * 40
+  const length = curve.getLength()
+  const n = Math.round(length / step)
+  const p = curve.getSpacedPoints(n).slice(0, n)
+  const pts = p.map((a, i): TrackSample => {
+    const b = p[(i + 1) % n]
+    const c = p[(i + n - 1) % n]
+    const d = Math.hypot(b.x - c.x, b.z - c.z)
+    return { x: a.x, z: a.z, y: 0, s: (i / n) * length, tx: (b.x - c.x) / d, tz: (b.z - c.z) / d }
+  })
+  const crossing = findCrossing(pts, length)
+  for (const q of pts) {
+    const d = Math.abs(q.s - crossing.sOver) - plateau / 2
+    q.y = bridgeH * (1 - THREE.MathUtils.smoothstep(d, 0, ramp))
+  }
+  return { pts, length, halfWidth, crossing }
+}
+
+/** 8 字形的交叉點：先經過的在橋下，後經過的在橋上 */
+function findCrossing(pts: TrackSample[], length: number) {
+  const n = pts.length
+  const found: Track['crossing'][] = []
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n]
+    for (let j = i + 2; j < n; j++) {
+      const c = pts[j], d = pts[(j + 1) % n]
+      if (d === a || Math.abs(a.x - c.x) > 2 || Math.abs(a.z - c.z) > 2) continue
+      const rx = b.x - a.x, rz = b.z - a.z, sx = d.x - c.x, sz = d.z - c.z
+      const den = rx * sz - rz * sx
+      if (Math.abs(den) < 1e-9) continue
+      const t = ((c.x - a.x) * sz - (c.z - a.z) * sx) / den
+      const u = ((c.x - a.x) * rz - (c.z - a.z) * rx) / den
+      if (t < 0 || t >= 1 || u < 0 || u >= 1) continue
+      found.push({ x: a.x + rx * t, z: a.z + rz * t, sUnder: ((i + t) / n) * length, sOver: ((j + u) / n) * length })
+    }
+  }
+  if (found.length !== 1) throw new Error(`賽道應該剛好交叉一次，現在是 ${found.length} 次`)
+  return found[0]
+}
+
+/** 離 (x, z) 最近的取樣點。只在 hint 前後找，交叉橋上下才不會跳層；hint < 0 時找整條 */
+export function nearestIndex(t: Track, x: number, z: number, hint: number, window = 60) {
+  const n = t.pts.length
+  let best = 0
+  let bestD = Infinity
+  const from = hint < 0 ? 0 : hint - window
+  const to = hint < 0 ? n - 1 : hint + window
+  for (let k = from; k <= to; k++) {
+    const i = ((k % n) + n) % n
+    const d = (t.pts[i].x - x) ** 2 + (t.pts[i].z - z) ** 2
+    if (d < bestD) {
+      bestD = d
+      best = i
+    }
+  }
+  return best
+}
+
+/** 離中線多遠：行進方向的右邊為正 */
+export const lateral = (t: Track, i: number, x: number, z: number) => {
+  const p = t.pts[i]
+  return (x - p.x) * -p.tz + (z - p.z) * p.tx
+}
+
+export const TRACK = buildTrack(RACE_CTRL)

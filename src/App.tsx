@@ -1,4 +1,5 @@
 import { RunHud } from './ui/RunHud'
+import { RaceHud } from './ui/RaceHud'
 import { Suspense, lazy, useEffect, useState, type ComponentType, type JSX } from 'react'
 import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
@@ -50,11 +51,13 @@ const BathScene = more('BathScene')
 const TackleScene = more('TackleScene')
 const VisitScene = lazy(() => import('./scenes/interiors/VisitScene').then((m) => ({ default: m.VisitScene })))
 
+const RacewayScene = lazy(() => import('./scenes/raceway/RacewayScene').then((m) => ({ default: m.RacewayScene })))
+
 const SCENES: Record<Exclude<SceneId, 'creator'>, ComponentType> = {
   world: WorldScene, cafe: CafeScene, store: StoreScene, home: HomeScene, furniture: FurnitureStoreScene, boutique: BoutiqueScene,
   restaurant: RestaurantScene, bar: BarScene, supermarket: SupermarketScene, post: PostScene, library: LibraryScene, salon: SalonScene,
   townhall: TownhallScene, museum: MuseumScene, visit: VisitScene, florist: FloristScene, bakery: BakeryScene, sweets: SweetsScene,
-  photo: PhotoScene, clinic: ClinicScene, observatory: ObservatoryScene, greenhouse: GreenhouseScene, bath: BathScene, tackle: TackleScene,
+  photo: PhotoScene, clinic: ClinicScene, observatory: ObservatoryScene, greenhouse: GreenhouseScene, bath: BathScene, tackle: TackleScene, raceway: RacewayScene,
 }
 
 import { birthdayNpcs } from './systems/residents'
@@ -163,6 +166,7 @@ export default function App() {
       </Canvas>
       {scene === 'creator' ? <CreatorPanel /> : <Hud />}
       {scene === 'world' && <RunHud />}
+      {scene === 'raceway' && <RaceHud />}
       <Modals />
       <SkyFx />
       <Toast />

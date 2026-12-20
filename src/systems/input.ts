@@ -29,7 +29,10 @@ export function installKeyboard() {
   if (installed) return
   installed = true
   window.addEventListener('keydown', (e) => {
-    if ((e.target as HTMLElement)?.tagName === 'INPUT') return
+    const el = e.target as HTMLElement | null
+    if (el?.tagName === 'INPUT') return
+    // 放棄比賽的詢問和成績表：讓 Enter／空白鍵照常按按鈕
+    if (el?.tagName === 'BUTTON' && el.closest('.race-quit, .race-result')) return
     input.keys.add(e.code)
     if (e.code.startsWith('Arrow') || e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD') input.target = null
     if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
