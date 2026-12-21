@@ -10,11 +10,11 @@ describe('raceTrack', () => {
     expect(TRACK.length).toBeLessThan(530)
   })
   it('恰好一個交叉點，橋上那次在後半圈', () => {
-    expect(TRACK.crossing.sOver).toBeGreaterThan(TRACK.length / 2)
-    expect(TRACK.crossing.sUnder).toBeLessThan(TRACK.length / 2)
+    expect(TRACK.crossing!.sOver).toBeGreaterThan(TRACK.length / 2)
+    expect(TRACK.crossing!.sUnder).toBeLessThan(TRACK.length / 2)
   })
   it('交叉點：橋上高 2.4、橋下高 0，而且不會跳層', () => {
-    const { x, z, sUnder, sOver } = TRACK.crossing
+    const { x, z, sUnder, sOver } = TRACK.crossing!
     const u = TRACK.pts[nearestIndex(TRACK, x, z, at(sUnder))]
     const o = TRACK.pts[nearestIndex(TRACK, x, z, at(sOver))]
     expect(u.y).toBe(0)
@@ -24,7 +24,7 @@ describe('raceTrack', () => {
   })
   it('不同路段中線至少相距 7（交叉點附近除外）', () => {
     const P = TRACK.pts.filter((_, k) => k % 4 === 0)
-    const far = (p: { x: number; z: number }) => Math.hypot(p.x - TRACK.crossing.x, p.z - TRACK.crossing.z) > 12
+    const far = (p: { x: number; z: number }) => Math.hypot(p.x - TRACK.crossing!.x, p.z - TRACK.crossing!.z) > 12
     let min = Infinity
     for (const a of P)
       for (const b of P) {

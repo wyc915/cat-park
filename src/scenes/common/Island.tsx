@@ -29,11 +29,13 @@ export interface ShoreSpec {
   center?: [number, number]
   /** 形狀不規則、不能從中心往外找時，直接給算好的海岸線 */
   line?: { x: number; z: number; nx: number; nz: number }[]
+  /** 地面另外上色（例如內陸鋪草地）：d 是離岸距離，直接改 c */
+  paint?: (x: number, z: number, d: number, c: THREE.Color) => void
 }
 const TOWN_SHORE: ShoreSpec = { dist: shoreDist, ground: groundY, box: [-78, 78, -74, 84], step: 1, glints: 70 }
 
 /** 沙灘＋海底：顏色依離岸距離漸層，越遠越深 */
-function terrainGeometry({ dist: shoreDist, ground: groundY, box, step }: ShoreSpec) {
+function terrainGeometry({ dist: shoreDist, ground: groundY, box, step, paint }: ShoreSpec) {
   const [x0, x1, z0, z1] = box
   const nx = (x1 - x0) / step
   const nz = (z1 - z0) / step
@@ -49,6 +51,7 @@ function terrainGeometry({ dist: shoreDist, ground: groundY, box, step }: ShoreS
     const d = shoreDist(x, z)
     pos.setY(i, groundY(x, z) - 0.03)
     c.copy(sand).lerp(wet, step01(d, -2.4, -0.6)).lerp(shallow, step01(d, 0, 2.6)).lerp(deep, step01(d, 2.5, 15))
+    paint?.(x, z, d, c)
     c.toArray(col, i * 3)
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3))

@@ -76,6 +76,17 @@ function Ghost() {
   return <group ref={ref} visible={false}><GhostKart /></group>
 }
 
+/** 離「頭上有東西」的路段多遠：交叉橋下、隧道裡是 0 */
+function toCover(s: number) {
+  let d = Infinity
+  if (TRACK.crossing) d = Math.abs(s - 2 - TRACK.crossing.sUnder)
+  if (TRACK.tunnel) {
+    const [a, b] = TRACK.tunnel
+    d = Math.min(d, s < a ? a - s : s > b ? s - b : 0)
+  }
+  return d
+}
+
 export function KartDriver() {
   const look = useGame((s) => s.profile?.look)
   const wear = useGame((s) => s.profile?.wear)
@@ -98,9 +109,8 @@ export function KartDriver() {
     d = Math.atan2(Math.sin(d), Math.cos(d))
     c.yaw += d * Math.min(1, dt * 4)
     c.y += (k.y - c.y) * Math.min(1, dt * 6)
-    // 鑽過交叉橋時鏡頭壓低貼近，才不會被橋面擋住
-    const toBridge = Math.abs(TRACK.pts[k.i].s - 2 - TRACK.crossing.sUnder)
-    const low = 1 - THREE.MathUtils.smoothstep(toBridge, 9, 17)
+    // 鑽過交叉橋、開進隧道時鏡頭壓低貼近，才不會被橋面、隧道頂擋住
+    const low = 1 - THREE.MathUtils.smoothstep(toCover(TRACK.pts[k.i].s), 9, 17)
     c.low += (low - c.low) * Math.min(1, dt * 7)
     const tall = size.width < size.height ? 1.35 : 1
     const back = THREE.MathUtils.lerp(7 * tall, 4.6, c.low)

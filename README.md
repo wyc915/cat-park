@@ -36,7 +36,7 @@ src/
 
 ## 賽車島
 
-小鎮北邊大道最西邊（照相館旁）的貓耳拱門通往賽車島，在報名櫃台選「居民大賽」（8 台、3 圈）或「單圈計時」，再選賽道（目前有「海風賽道」），就會進到獨立的比賽空間：只有賽道、看台和沙灘，四周是海。居民大賽跑完回到賽車島的頒獎台頒獎。
+小鎮北邊大道最西邊（照相館旁）的貓耳拱門通往賽車島，在報名櫃台選「居民大賽」（8 台、3 圈）或「單圈計時」，再選賽道（「海風賽道」或「蒙地貓羅賽道」），就會進到獨立的比賽空間：只有賽道、看台和沙灘，四周是海。居民大賽跑完回到賽車島的頒獎台頒獎。
 
 - 賽車島上有等候廣場（報名櫃台、頒獎台）、小樂園和沙灘；長椅、躺椅、海釣、搖樹、抓蟲和小鎮一樣能玩
 - 最佳單圈和影子車每條賽道各存一份；新增賽道時在 `src/data/tracks.ts` 加一筆，報名選單會自動多一張卡片
@@ -45,4 +45,5 @@ src/
 - 電腦：油門自動，A／D 或 ←／→ 轉彎，S／↓／空白鍵煞車，邊轉彎邊煞車會甩尾
 - 手機：左下搖桿轉彎、右下煞車鈕
 - 賽道形狀改編自 [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database)（LGPL-3.0），出處、修改內容與改編後的控制點見 `public/licenses/race-track.txt`
+- 蒙地貓羅賽道改編自 F1 摩納哥賽道：爬坡到賭場、髮夾彎、沿海隧道、泳池彎，四周是港灣小鎮與遊艇；形狀改編自 [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits)（MIT），出處與控制點見 `public/licenses/monaco-track.txt`
 - 邏輯在 `src/systems/`（`raceTrack` 賽道、`kart` 手感、`lapTimer` 計圈、`raceField` 居民對手、`raceGhost` 影子車、`raceway` 流程），畫面在 `src/scenes/raceway/`（`RacewayScene` 賽車島、`CircuitScene` 比賽空間）；`npm test` 會跑這些邏輯的測試

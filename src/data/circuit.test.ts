@@ -29,4 +29,12 @@ describe('比賽空間的陸地', () => {
     const a = loop[0], b = loop[loop.length - 1]
     expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(2)
   })
+  it('取樣點是奇數個的賽道（蒙地貓羅）也算得對：起跑線左右兩邊遠處不是賽道內側', () => {
+    const M = trackOf('monaco')
+    expect(M.pts.length % 2).toBe(1)
+    const z = M.pts[0].z
+    const xs = M.pts.map((p) => p.x)
+    expect(insideTrack(M, Math.min(...xs) - 30, z)).toBe(false)
+    expect(insideTrack(M, Math.max(...xs) + 30, z)).toBe(false)
+  })
 })

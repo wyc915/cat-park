@@ -1,5 +1,5 @@
-// 賽道：路面、紅白路緣、虛線、起跑線、甜甜圈輪胎牆，以及立體交叉橋的橋體
-import { useLayoutEffect, useMemo, useRef } from 'react'
+// 賽道：路面、紅白路緣、虛線、起跑線、甜甜圈輪胎牆，以及立體交叉橋的橋體、隧道
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { TRACK, WALL, type Track, type TrackSample } from '../../systems/raceTrack'
@@ -50,24 +50,27 @@ function build(T: Track) {
   }
   const flat = (l: number, dy: number): Edge => (p) => [l, p.y + dy]
   const every = (n: number, a: string, b: string | null) => (i: number) => (Math.floor(i / n) % 2 ? b : a)
-  const nearBridge = (p: TrackSample) => Math.abs(p.s - T.crossing.sOver) < OPEN
+  const X = T.crossing
+  const nearBridge = (p: TrackSample) => !!X && Math.abs(p.s - X.sOver) < OPEN
+  /** 架空的橋面（爬坡的賽道路面也會高於 0，但那是地形，不是橋） */
+  const deck = (p: TrackSample) => !!X && p.y > 0.02
   /** 這一小段是不是在橋洞上（任一端在淨空範圍內就算） */
   const openSeg = (i: number) => nearBridge(P[i]) || nearBridge(P[(i + 1) % N])
   /** 橋體側面：斜坡是實心的，跨過橋下賽道的那段只有橋板。
    *  以「段」判斷，開口兩端才是垂直的；用點判斷的話，交界那段會斜成一片尖尖的三角形垂在橋下 */
   const bottom = (p: TrackSample, seg: number) => (openSeg(seg) ? p.y - DECK : -0.1)
-  const raised = (c: string) => (i: number) => (P[i].y > 0.02 ? c : null)
+  const raised = (c: string) => (i: number) => (deck(P[i]) ? c : null)
   const OUTER = WALL + 0.5
 
   const ROAD = [
     // 橋上路面兩側是奶油色橋面（平地的緩衝區是 VERGE，跟著季節換色）
-    strip(flat(-OUTER, 0.03), flat(OUTER, 0.03), (i) => (P[i].y > 0.02 ? '#f3e6cf' : null)),
+    strip(flat(-OUTER, 0.03), flat(OUTER, 0.03), (i) => (deck(P[i]) ? '#f3e6cf' : null)),
     strip(flat(-HW, 0.05), flat(HW, 0.05), () => '#a9a5ab'),
     ...[-1, 1].map((s) => strip(flat(s * HW - 0.22, 0.07), flat(s * HW + 0.22, 0.07), every(4, '#f2857c', '#fffaf0'))),
     strip(flat(-0.07, 0.065), flat(0.07, 0.065), every(3, '#fffaf0', null)),
   ]
-  const VERGE = strip(flat(-OUTER, 0.03), flat(OUTER, 0.03), (i) => (P[i].y > 0.02 ? null : '#ffffff'))
-  const BRIDGE = [
+  const VERGE = strip(flat(-OUTER, 0.03), flat(OUTER, 0.03), (i) => (deck(P[i]) ? null : '#ffffff'))
+  const BRIDGE = !X ? [] : [
     strip((p) => [-OUTER, p.y + 0.03], (p, i) => [-OUTER, bottom(p, i)], raised('#eadcc4')),
     strip((p, i) => [OUTER, bottom(p, i)], (p) => [OUTER, p.y + 0.03], raised('#eadcc4')),
     strip((p) => [OUTER, p.y - DECK], (p) => [-OUTER, p.y - DECK], (i) => (openSeg(i) ? '#d8c8ae' : null)), // 橋板底面
@@ -88,8 +91,41 @@ function build(T: Track) {
   })
   /** 斜坡在橋洞兩邊的端面：放在開口的第一段起點與最後一段終點，剛好接在實心側面結束的地方 */
   const OPEN_SEGS = P.map((_, i) => i).filter(openSeg)
-  const ENDS = [P[OPEN_SEGS[0]], P[(OPEN_SEGS[OPEN_SEGS.length - 1] + 1) % N]]
-  return { P, ROAD, VERGE, BRIDGE, TIRES, ENDS, OUTER }
+  const ENDS = X ? [P[OPEN_SEGS[0]], P[(OPEN_SEGS[OPEN_SEGS.length - 1] + 1) % N]] : []
+  return { P, ROAD, VERGE, BRIDGE, TIRES, ENDS, OUTER, TUNNEL: T.tunnel ? tunnelOf(T, OUTER + 0.35) : null }
+}
+
+/** 隧道：沿著路面拉一個半橢圓的拱殼（內外兩層），兩頭加一圈粉紅色的洞口，頂上每隔一段一盞燈 */
+function tunnelOf(T: Track, R: number) {
+  const H = 4.3 // 拱頂高
+  const RING = 14
+  const P = T.pts.filter((p) => p.s >= T.tunnel![0] && p.s <= T.tunnel![1])
+  const shell = (r: number, h: number, inner: boolean) => {
+    const pos: number[] = []
+    const ring = (p: TrackSample) =>
+      Array.from({ length: RING + 1 }, (_, k) => {
+        const a = (k / RING) * Math.PI
+        const l = Math.cos(a) * r
+        return [p.x - p.tz * l, p.y + Math.sin(a) * h, p.z + p.tx * l]
+      })
+    for (let i = 0; i + 1 < P.length; i++) {
+      const A = ring(P[i]), B = ring(P[i + 1])
+      for (let k = 0; k < RING; k++) {
+        const q = [A[k], A[k + 1], B[k], A[k + 1], B[k + 1], B[k]]
+        if (inner) [q[1], q[2]] = [q[2], q[1]], [q[4], q[5]] = [q[5], q[4]]
+        for (const v of q) pos.push(...v)
+      }
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    const smooth = mergeVertices(g)
+    g.dispose()
+    smooth.computeVertexNormals()
+    return smooth
+  }
+  const portals = [P[0], P[P.length - 1]].map((p) => ({ p, yaw: Math.atan2(p.tx, p.tz) }))
+  const lamps = P.filter((_, i) => i % 14 === 7).map((p) => [p.x, p.y + H - 0.25, p.z] as [number, number, number])
+  return { outer: shell(R + 0.45, H + 0.45, false), inner: shell(R, H, true), portals, lamps, R, H }
 }
 const cache = new Map<Track, ReturnType<typeof build>>()
 const geoOf = (T: Track) => cache.get(T) ?? cache.set(T, build(T)).get(T)!
@@ -125,8 +161,31 @@ function TireChunk({ tires, from }: { tires: [number, number, number][]; from: n
   )
 }
 
+/** 隧道內壁：自己帶一點暖光（燈照著的感覺），不然頂上朝下的那面只會是暗棕色 */
+const TUNNEL_IN = new THREE.MeshStandardMaterial({ color: '#f7ead6', emissive: '#c9a27a', emissiveIntensity: 0.55, roughness: 0.95 })
+const LAMP = new THREE.SphereGeometry(0.22, 10, 8)
+const LAMP_MAT = new THREE.MeshStandardMaterial({ color: '#fff1c4', emissive: '#ffd98a', emissiveIntensity: 1.4 })
+function Tunnel({ t }: { t: NonNullable<ReturnType<typeof tunnelOf>> }) {
+  const arch = useMemo(() => new THREE.TorusGeometry(t.R + 0.25, 0.42, 8, 20, Math.PI), [t])
+  useEffect(() => () => arch.dispose(), [arch])
+  return (
+    <>
+      <mesh geometry={t.outer} material={clay('#f6dcc8')} castShadow receiveShadow />
+      {/* 內壁不吃陰影：不然整段隧道黑成一片，看不清楚彎道 */}
+      <mesh geometry={t.inner} material={TUNNEL_IN} />
+      {t.portals.map(({ p, yaw }, i) => (
+        <group key={i} position={[p.x, p.y, p.z]} rotation-y={yaw}>
+          {/* 洞口：粉紅拱圈，壓扁成跟拱殼一樣的高度 */}
+          <mesh geometry={arch} material={clay('#f2a7b8')} scale={[1, t.H / t.R, 1]} castShadow />
+        </group>
+      ))}
+      {t.lamps.map((p, i) => <mesh key={i} geometry={LAMP} material={LAMP_MAT} position={p} />)}
+    </>
+  )
+}
+
 export function TrackMesh({ verge }: { verge: string }) {
-  const { P, ROAD, VERGE, BRIDGE, TIRES, ENDS, OUTER } = geoOf(TRACK)
+  const { P, ROAD, VERGE, BRIDGE, TIRES, ENDS, OUTER, TUNNEL } = geoOf(TRACK)
   const a = P[0]
   const cell = 0.5
   return (
@@ -141,6 +200,7 @@ export function TrackMesh({ verge }: { verge: string }) {
         </mesh>
       ))}
       <Tires tires={TIRES} />
+      {TUNNEL && <Tunnel t={TUNNEL} />}
       <group position={[a.x, 0, a.z]} rotation-y={Math.atan2(a.tx, a.tz)}>
         {Array.from({ length: 30 }, (_, i) => (
           <mesh key={i} position={[((i % 10) - 4.5) * cell, 0.08, (Math.floor(i / 10) - 1) * cell]} rotation-x={-Math.PI / 2} receiveShadow material={clay((i + Math.floor(i / 10)) % 2 ? '#5f5a63' : '#fffaf0')}>

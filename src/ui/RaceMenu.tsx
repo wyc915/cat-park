@@ -48,10 +48,6 @@ function ModePick({ pick }: { pick: (m: Mode) => void }) {
         <input type="checkbox" checked={ghost} onChange={(e) => set({ raceGhost: e.target.checked })} />
         單圈計時時顯示影子車（重播你的最佳單圈）
       </label>
-      <p className="race-credit">
-        賽道形狀改編自 TUMFTM racetrack-database（LGPL-3.0）・
-        <a href="/licenses/race-track.txt" target="_blank" rel="noopener">出處與授權</a>
-      </p>
     </Sheet>
   )
 }
@@ -76,6 +72,14 @@ function TrackPick({ mode, back }: { mode: Mode; back: () => void }) {
           </button>
         )
       })}
+      <p className="race-credit">
+        {TRACKS.map((t) => (
+          <span key={t.id}>
+            {t.name}：{t.credit.text}・<a href={t.credit.href} target="_blank" rel="noopener">出處與授權</a>
+            <br />
+          </span>
+        ))}
+      </p>
     </Sheet>
   )
 }
