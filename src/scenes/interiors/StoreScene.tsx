@@ -22,7 +22,7 @@ export function StoreScene() {
     () => [
       { id: 'shelf-a', label: '逛逛貨架', pos: { x: -2.4, z: 0.2 }, r: 1.4, action: () => useUi.getState().setModal({ kind: 'shop', shopId: 'store' }) },
       { id: 'fridge', label: '看看冷藏櫃', pos: { x: -1, z: -2.6 }, r: 1.2, action: () => useUi.getState().setModal({ kind: 'shop', shopId: 'store' }) },
-      { id: 'gacha', label: '轉扭蛋（🐟100）', pos: { x: 3.6, z: -2.2 }, r: 1.0, action: () => useUi.getState().setModal({ kind: 'gacha' }) },
+      { id: 'gacha', label: '轉扭蛋（🐟100）', pos: { x: 3.6, z: -2.2 }, r: 1.5, action: () => useUi.getState().setModal({ kind: 'gacha' }) },
     ],
     [],
   )

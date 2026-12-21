@@ -216,8 +216,9 @@ export function RacewayScene() {
       ...BENCHES.map(([x, z, rot], i): Interactable => ({
         id: `race-bench-${i}`,
         label: '坐下來曬太陽',
-        pos: at(x, z, rot, 1.0 * K),
-        r: 0.9 * K,
+        // 以長椅中心算：前後左右靠近都能坐，不用對準正前方
+        pos: { x, z },
+        r: 1.75 * K,
         action: () => {
           sitAt({ ...at(x, z, rot, 0.05 * K), y: (0.42 * BENCH_SCALE + 0.03) * K, yaw: rot, pose: 'sit', back: at(x, z, rot, 1.05 * K) })
           sunbathe('看著摩天輪曬太陽……呼嚕～ 體力 +8', '晚上的廣場靜悄悄的，你望著摩天輪的燈發呆。')

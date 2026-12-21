@@ -40,7 +40,8 @@ import { LAPS, startRun } from '../systems/track'
 import { Gathering, ROCKS, gatherInteractables } from './common/Gathering'
 import { SEASON_LOOK } from '../systems/seasonLook'
 import { fadeUniforms } from '../systems/occlusionFade'
-import { resolveCollisions, type Collider, type Interactable, type Trigger } from './common/types'
+import { PLAYER_R, resolveCollisions, type Collider, type Interactable, type Trigger } from './common/types'
+import { wishReturn } from '../systems/wish'
 
 /** 每棟建築門口到人行道的小路 */
 function doorPaths() {
@@ -159,7 +160,8 @@ export function WorldScene() {
   const interactables = useMemo<Interactable[]>(() => {
     const ui = () => useUi.getState()
     const list: Interactable[] = [
-      { id: 'fountain', label: '丟幣許願', pos: { x: FOUNTAIN.x, z: FOUNTAIN.z + 1.9 }, r: 1.2, action: () => {
+      // 噴水池是圓的：繞著池邊哪個位置都可以許願
+      { id: 'fountain', label: '丟幣許願', pos: { x: FOUNTAIN.x, z: FOUNTAIN.z }, ring: FOUNTAIN.r + PLAYER_R + 0.05, r: 1.1, action: () => {
         // 面向噴水池伸爪丟一枚魚乾幣，硬幣飛進水裡濺起水花
         if (!useGame.getState().spend(1)) return ui().showToast('身上一枚魚乾幣都沒有……')
         const px = playerPos.x
@@ -170,12 +172,18 @@ export function WorldScene() {
         wish.z = pz
         sfx('coin')
         setTimeout(() => sfx('splash'), 750)
+        const back = wishReturn()
         setTimeout(() => {
           emote('player', '✨')
-          ui().showToast(`你許了願：「${WISHES[Math.floor(Math.random() * WISHES.length)]}」（-🐟1）`)
+          const said = `你許了願：「${WISHES[Math.floor(Math.random() * WISHES.length)]}」`
+          if (!back) return ui().showToast(`${said}（-🐟1）`)
+          // 池子回禮：水面閃一下，撈到幾枚魚乾幣
+          useGame.getState().addMoney(back)
+          sfx('coin')
+          ui().showToast(back >= 20 ? `${said}……池底亮晶晶的，撈到一小袋魚乾幣！（+🐟${back}）` : `${said}……水面閃了一下，池子回了禮！（+🐟${back}）`)
         }, 1100)
       } },
-      { id: 'mailbox', label: '看信箱', pos: { x: MAILBOX.x, z: MAILBOX.z + 0.3 }, r: 1.0, action: () => ui().setModal({ kind: 'mailbox' }) },
+      { id: 'mailbox', label: '看信箱', pos: { x: MAILBOX.x, z: MAILBOX.z + 0.3 }, r: 1.4, action: () => ui().setModal({ kind: 'mailbox' }) },
       // 運河南北兩岸都可以釣（同一段河共用魚）
       ...PONDS.flatMap((p) => ([-1, 1] as const).map((side) => ({ id: side < 0 ? p.id : `${p.id}-s`, label: '🎣 釣魚', pos: fishSpot(p, side), r: 2.2, action: () => {
           act.focus = { x: p.x, z: p.z, r: p.r }
@@ -184,8 +192,9 @@ export function WorldScene() {
       ...BENCHES.map(([x, z, r], i) => ({
         id: `bench-${i}`,
         label: '坐下來曬太陽',
-        pos: { x: x + Math.sin(r) * 1.0, z: z + Math.cos(r) * 1.0 },
-        r: 0.9,
+        // 以長椅中心算：前後左右靠近都能坐（有的長椅正對運河，前面只剩一條窄窄的路）
+        pos: { x, z },
+        r: 1.75,
         action: () => {
           sitAt({ x: x + Math.sin(r) * 0.05, z: z + Math.cos(r) * 0.05, y: 0.42 * BENCH_SCALE + 0.03, yaw: r, pose: 'sit', back: { x: x + Math.sin(r) * 1.05, z: z + Math.cos(r) * 1.05 } })
           sunbathe('暖暖的陽光灑在背上……呼嚕～ 體力 +8', '晚上的風涼涼的，你望著星星發呆。')

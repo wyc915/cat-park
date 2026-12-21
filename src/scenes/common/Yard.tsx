@@ -28,7 +28,8 @@ export function Yard() {
         if (stageOf(s) < BLOOM && s.last !== today) (label = '💧 澆水'), (action = () => water(i))
         else label = stageOf(s) >= BLOOM ? '🌸 看花' : '🌱 看看花'
       } else if (s?.kind === 'furniture') label = '🛠️ 整理'
-      return { id: `yard-${i}`, label, pos: { x, z: z + 0.15 }, r: 0.55, action }
+      // 範圍比格距的一半大：站在花圃外框邊上也點得到最外圈那格（重疊的地方挑最近的那格）
+      return { id: `yard-${i}`, label, pos: { x, z: z + 0.15 }, r: 0.8, action }
     })
     return registerInteractables(list, true)
   }, [yard])

@@ -202,7 +202,7 @@ function ScheduledNpc({ npc, entry }: { npc: NpcDef; entry: ScheduleEntry }) {
       id: `npc-${npc.id}`,
       label: entry.pose === 'sleep' ? `叫醒${npc.name}` : `和${npc.name}說話`,
       pos: pos.current,
-      r: entry.y ? 2.1 : 1.4,
+      r: entry.y ? 3.2 : 1.4, // 櫃台後的：站在櫃台前面哪裡都能說話，不用擠到正前方那一小格
       action: () => openNpcDialog(npc.id, entry.note),
     }
     return registerInteractables([it], true)

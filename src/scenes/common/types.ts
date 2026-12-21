@@ -14,7 +14,15 @@ export interface Interactable {
   label: string
   pos: { x: number; z: number } // 可變物件（NPC 會移動）
   r: number
+  /** 圓環形的互動（像許願池）：pos 是圓心，站在離圓心 ring 的那一圈附近都算，r 是離那一圈多遠內 */
+  ring?: number
   action: () => void
+}
+
+/** 玩家離這個互動點多遠（圓環形的算到那一圈） */
+export function reachDist(it: { pos: { x: number; z: number }; ring?: number }, x: number, z: number) {
+  const d = Math.hypot(it.pos.x - x, it.pos.z - z)
+  return it.ring ? Math.abs(d - it.ring) : d
 }
 
 export interface Trigger {

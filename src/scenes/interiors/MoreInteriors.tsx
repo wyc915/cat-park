@@ -184,7 +184,7 @@ export function BarScene() {
   const inter = useMemo<Interactable[]>(
     () => [
       {
-        id: 'bar-juke', label: '點唱機換歌', pos: { x: -4, z: -2.8 }, r: 1.2,
+        id: 'bar-juke', label: '點唱機換歌', pos: { x: -4, z: -2.8 }, r: 1.6,
         action: () => {
           // 伸爪按點唱機，輪流切換：慵懶版 → 原曲 → 安靜
           playAnim('paw', -4, -2.55, Math.PI, 1.0)
@@ -500,7 +500,7 @@ export function MuseumScene() {
         id: 'ms-plaque',
         label: '看收藏進度',
         pos: { x: 1.9, z: 3 },
-        r: 1,
+        r: 1.4,
         action: () => {
           const m = useGame.getState().museum
           const f = m.filter((id) => RIVER_FISH_IDS.includes(id)).length
@@ -1087,7 +1087,7 @@ function BathSteam() {
 export function BathScene() {
   const inter = useMemo<Interactable[]>(
     () => [
-      { id: 'bt-soak', label: '♨️ 泡湯（60 小魚乾，體力回滿）', pos: { x: 1.2, z: 1.6 }, r: 1.7, action: healFull(60, '暖暖澡堂', '你泡進熱呼呼的湯裡……呼——全身都放鬆了。體力回滿了！', '阿暖：「你看起來精神很好呢！累了再來泡吧～」') },
+      { id: 'bt-soak', label: '♨️ 泡湯（60 小魚乾，體力回滿）', pos: { x: 1.2, z: 1.6 }, r: 2.0, action: healFull(60, '暖暖澡堂', '你泡進熱呼呼的湯裡……呼——全身都放鬆了。體力回滿了！', '阿暖：「你看起來精神很好呢！累了再來泡吧～」') },
       { id: 'bt-fridge', label: '看看牛奶冰箱', pos: { x: 3.6, z: -1.6 }, r: 1.3, action: open({ kind: 'shop', shopId: 'bath' }) },
     ],
     [],

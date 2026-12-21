@@ -9,7 +9,7 @@ import { act, standUp } from '../../systems/playerAction'
 import { footstep, type Surface } from '../../systems/audio'
 import { Emote } from './Emote'
 import { pinch, scaleZoom, useZoom, zoomToScale } from '../../systems/zoom'
-import { PLAYER_R, resolveCollisions, type Bounds, type Collider, type Interactable, type Trigger } from './types'
+import { PLAYER_R, reachDist, resolveCollisions, type Bounds, type Collider, type Interactable, type Trigger } from './types'
 
 /** 玩家目前位置（給居民轉頭、蝴蝶逃跑等使用） */
 export const playerPos = { x: 0, z: 0, yaw: 0 } // yaw：面向（小地圖用）
@@ -35,6 +35,8 @@ const RUN = 1.7 // 跑步倍率
 const STRIDE = 0.62 // 每走多遠一聲腳步
 
 export function Player({ colliders, bounds, interactables, triggers = [], camOffset = [0, 12, 12.5], camClamp, frozen, surface, groundY, terrain, catScale = 1, speed = 1 }: Props) {
+  // 開發模式：把目前場景的互動點與障礙物掛在 window 上，給檢查互動範圍的腳本用
+  if (import.meta.env.DEV) Object.assign(window, { __catScene: { interactables, colliders, bounds } })
   const footY = useRef(0)
   const look = useGame((s) => s.profile?.look)
   const wear = useGame((s) => s.profile?.wear)
@@ -341,7 +343,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
     let best: Interactable | null = null
     let bestD = Infinity
     const check = (it: Interactable) => {
-      const d = Math.hypot(it.pos.x - pos.current.x, it.pos.z - pos.current.z)
+      const d = reachDist(it, pos.current.x, pos.current.z)
       if (d < it.r && d < bestD) {
         best = it
         bestD = d
