@@ -21,6 +21,7 @@ export type Modal =
   | { kind: 'quests' }
   | { kind: 'race' }
   | { kind: 'guide' }
+  | { kind: 'catCard'; npcId: string }
   | { kind: 'cook' }
   | { kind: 'craft' }
   | { kind: 'calendar' }

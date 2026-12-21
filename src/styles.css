@@ -558,3 +558,25 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
   .minimap.tall svg { height: clamp(110px, 34vh, 150px); height: clamp(110px, 34dvh, 150px); }
   .minimap.wide svg { width: clamp(150px, 26vw, 220px); }
 }
+
+/* ---------- 點貓跳出的角色卡 ---------- */
+.catcard { position: relative; display: flex; gap: 18px; width: min(760px, 94vw); max-height: 90vh; background: var(--cream); border: 3px solid var(--line); border-radius: 26px; padding: 18px; box-shadow: 0 14px 40px rgba(90, 60, 40, 0.25); overflow: auto; }
+.catcard-x { position: absolute; top: 12px; right: 12px; z-index: 2; }
+.catcard-stage { position: relative; flex: 0 0 300px; height: 360px; border-radius: 20px; background: radial-gradient(circle at 50% 38%, #fff6e6 0%, #ffe3dc 55%, #f9cfc7 100%); overflow: hidden; touch-action: none; cursor: grab; }
+.catcard-stage:active { cursor: grabbing; }
+.catcard-hint { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #a57d6c; background: rgba(255, 255, 255, 0.7); border-radius: 999px; padding: 2px 10px; pointer-events: none; }
+.catcard-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding-right: 26px; }
+.catcard-name { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.catcard-name b { font-size: 26px; }
+.catcard-hearts { color: var(--muted); font-size: 15px; letter-spacing: 1px; }
+.catcard-hearts.pal { color: #e8707f; }
+.catcard-stats { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 4px 0; background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+.catcard-stats dt { color: var(--muted); font-size: 13px; }
+.catcard-stats dd { margin: 0; font-weight: 600; font-size: 14px; }
+.catcard-bio { margin: 0; font-size: 14px; line-height: 1.6; }
+.catcard-btns { margin-top: auto; padding-top: 6px; }
+@media (max-width: 640px) {
+  .catcard { flex-direction: column; }
+  .catcard-stage { flex: none; height: 260px; }
+  .catcard-info { padding-right: 0; }
+}

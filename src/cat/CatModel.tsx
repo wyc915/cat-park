@@ -30,7 +30,7 @@ interface Props {
 }
 
 export function CatModel({ look, wear, motion, scale = 1 }: Props) {
-  const rig = useMemo(() => buildCat(look), [look.breed, look.pattern, look.color1, look.color2, look.tuft])
+  const rig = useMemo(() => buildCat(look), [look.breed, look.pattern, look.color1, look.color2, look.tuft, look.eyeL, look.eyeR])
   useEffect(() => () => rig.dispose(), [rig])
 
   // 中低畫質時貓不投射即時陰影（地上有圓形陰影代替），省下大量繪製
@@ -101,7 +101,12 @@ export function CatModel({ look, wear, motion, scale = 1 }: Props) {
 
     const baseY = rig.body.userData.baseY ?? (rig.body.userData.baseY = rig.body.position.y)
     const breath = Math.sin(t * (sleep > 0.5 ? 1.2 : 2)) * (sleep > 0.5 ? 0.008 : 0.004)
-    rig.body.position.y = baseY + Math.abs(Math.cos(phase.current)) * 0.03 * m.speed + breath - 0.05 * sit - (rig.legH + 0.06) * 0.75 * sleep
+    rig.body.position.y = baseY + breath - 0.05 * sit - (rig.legH + 0.06) * 0.75 * sleep
+    // 走路彈彈的：每一步整隻貓輕輕跳起來，落地時身體壓扁、騰空時拉長（麻糬感）
+    const air = Math.abs(Math.sin(phase.current)) // 0 = 腳剛落地，1 = 跳到最高
+    const hop = air * 0.075 * amp
+    const sq = (air - 0.45) * 2 * amp // 落地 -0.9（壓扁）～ 最高 +1.1（拉長）
+    rig.body.scale.set(1 - sq * 0.045, 1 + sq * 0.075, 1 - sq * 0.045)
     rig.body.rotation.x = -0.38 * sit
     rig.tail.rotation.z = Math.sin(t * (sleep > 0.5 ? 0.6 : 2.2)) * 0.35 * (1 - m.speed * 0.5) * (1 - sleep * 0.7)
     rig.tail.rotation.x = -0.1 + Math.sin(t * 1.3) * 0.08 + 0.9 * sleep
@@ -114,7 +119,8 @@ export function CatModel({ look, wear, motion, scale = 1 }: Props) {
     // 一次性動作
     const root = rig.root
     root.rotation.set(0, 0, 0)
-    root.position.set(0, 0, 0)
+    root.position.set(0, hop, 0)
+    root.rotation.x = -Math.cos(phase.current * 2) * 0.04 * amp // 跳起來時頭微微往上、落地往前點一下
     const an = m.anim
     if (an) {
       const at = m.animT ?? 0

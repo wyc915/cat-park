@@ -17,7 +17,7 @@ import { PriceTag } from './PriceTag'
 import { BLOOM, FLOWER_OF, STAGE_NAME, outdoorOk, pick, plant, stageOf, water } from '../systems/yard'
 import { todayKey } from '../systems/time'
 import { shiftForExpand } from '../scenes/home/homeGrid'
-import { Swatches, TuftToggle } from './CreatorPanel'
+import { Swatches, EyePicker, TuftToggle } from './CreatorPanel'
 import { RECIPES } from '../data/crafting'
 import { craft, learn, recipeIcon, recipeName } from '../systems/crafting'
 import { Sheet } from './Modals'
@@ -379,6 +379,7 @@ export function SalonSheet() {
       )}
       <div className="field-label">小記號</div>
       <TuftToggle on={!!look.tuft} onChange={(tuft) => set({ tuft })} />
+      <EyePicker look={look} onChange={set} />
       <div className="row">
         <button className="btn grow" onClick={cancel}>不用了</button>
         <button className="btn primary grow" disabled={money < SALON_COST} onClick={apply}>就這樣！（🐟{SALON_COST}）</button>

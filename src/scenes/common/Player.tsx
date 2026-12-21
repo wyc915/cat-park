@@ -438,6 +438,18 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
     <>
       <group ref={group} scale={catScale}>
         <CatModel look={look} wear={wear} motion={motion} />
+        {/* 點自己也能看角色卡 */}
+        <mesh
+          position-y={0.45}
+          onClick={(e) => {
+            if (e.delta > 6) return
+            e.stopPropagation()
+            if (!useUi.getState().modal) useUi.getState().setModal({ kind: 'catCard', npcId: 'player' })
+          }}
+        >
+          <sphereGeometry args={[0.45, 10, 8]} />
+          <meshBasicMaterial visible={false} />
+        </mesh>
         <Emote id="player" y={1.55} />
         <mesh ref={shadow} rotation-x={-Math.PI / 2} position-y={0.01}>
           <circleGeometry args={[0.38, 20]} />

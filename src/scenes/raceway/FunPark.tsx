@@ -24,7 +24,7 @@ const wheelAt = (side: number, front: number) => ({
   z: WHEEL.z - Math.sin(WHEEL_YAW) * side + Math.cos(WHEEL_YAW) * front,
 })
 /** 樂園的石板廣場（圓） */
-export const BOOTH = wheelAt(-5.4, 3.4)
+export const BOOTH = wheelAt(5.4, 3.4) // 售票亭在摩天輪右前方（往樂園中間）
 const GATE = wheelAt(0, 3.6) // 下摩天輪站的地方
 const PRICE = { wheel: 20, carousel: 10 }
 
@@ -88,7 +88,7 @@ function startCarousel() {
 export function funInteractables(): Interactable[] {
   const toCarousel = Math.atan2(CAROUSEL.x - FUN_PLAZA.x, CAROUSEL.z - FUN_PLAZA.z)
   return [
-    { id: 'fun-wheel', label: `🎡 搭摩天輪（🐟${PRICE.wheel}）`, pos: wheelAt(-5.4, 4.8), r: 1.4, action: startWheel },
+    { id: 'fun-wheel', label: `🎡 搭摩天輪（🐟${PRICE.wheel}）`, pos: wheelAt(5.4, 4.8), r: 1.4, action: startWheel },
     {
       id: 'fun-carousel',
       label: `🎠 坐旋轉木馬（🐟${PRICE.carousel}）`,

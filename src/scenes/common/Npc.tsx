@@ -163,6 +163,20 @@ export function Npc({ def, pos, yaw = 0, waypoints, loop, roam, y: baseY = 0, po
   return (
     <group ref={g} position={[pos.x, y, pos.z]} scale={outdoor ? OUT_CAT : 1}>
       <CatModel look={def.look} wear={def.wear} motion={motion} />
+      {/* 點一下貓就跳出角色卡（看不見的大一點的點擊範圍，比較好點；也擋住點地板走路） */}
+      <mesh
+        position-y={0.45}
+        onPointerDown={(e) => e.button === 0 && e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (!useUi.getState().modal) useUi.getState().setModal({ kind: 'catCard', npcId: def.id })
+        }}
+        onPointerOver={() => (document.body.style.cursor = 'pointer')}
+        onPointerOut={() => (document.body.style.cursor = '')}
+      >
+        <sphereGeometry args={[0.55, 10, 8]} />
+        <meshBasicMaterial visible={false} />
+      </mesh>
       <NameTag text={def.name} y={pose === 'sleep' ? 0.9 : 1.35} />
       <Emote id={def.id} y={pose === 'sleep' ? 1.35 : 1.85} />
       {y === 0 && (

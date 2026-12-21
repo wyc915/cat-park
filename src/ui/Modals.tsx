@@ -39,6 +39,7 @@ const ExpandSheet = act('ExpandSheet')
 const Gacha = act('Gacha')
 const LibrarySheet = act('LibrarySheet')
 const TownGuide = lazy(() => import('./TownGuide').then((m) => ({ default: m.TownGuide })))
+const CatCard = lazy(() => import('./CatCard').then((m) => ({ default: m.CatCard })))
 const Mailbox = act('Mailbox')
 const MuseumSheet = act('MuseumSheet')
 const PostSheet = act('PostSheet')
@@ -126,6 +127,8 @@ function ModalBody() {
       return <RingToss />
     case 'guide':
       return <TownGuide />
+    case 'catCard':
+      return <CatCard npcId={modal.npcId} />
     case 'race':
       return <RaceMenu />
     case 'quests':

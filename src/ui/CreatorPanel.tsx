@@ -1,5 +1,5 @@
 import { CAT_PRESETS } from '../data/catPresets'
-import { BREEDS, FUR_COLORS, PATTERNS, randomName } from '../data/cat'
+import { BEAN_EYE, BREEDS, EYE_COLORS, FUR_COLORS, PATTERNS, eyesOf, randomName, type CatLook } from '../data/cat'
 import { doorSpawn } from '../data/buildings'
 import { useCreator } from '../store/creator'
 import { useGame } from '../store/game'
@@ -81,6 +81,7 @@ export function CreatorPanel() {
         )}
         <label className="field-label">小記號</label>
         <TuftToggle on={!!look.tuft} onChange={(tuft) => setLook({ tuft })} />
+        <EyePicker look={look} onChange={setLook} />
       </section>
 
       <button className="btn primary big" onClick={start}>開始生活 →</button>
@@ -105,5 +106,38 @@ export function Swatches({ value, options, onPick }: { value: string; options: {
         <button key={o.hex} className={`swatch ${value === o.hex ? 'on' : ''}`} style={{ background: o.hex }} title={o.name} aria-label={o.name} onClick={() => onPick(o.hex)} />
       ))}
     </div>
+  )
+}
+
+const GOLD = '#f2cf3c'
+const BLUE = '#6fb4ef'
+/** 剛打開異色瞳：經典的一金一藍（原本是豆豆眼就從金色開始） */
+function oddPair(l: string) {
+  const eyeL = l === BEAN_EYE ? GOLD : l
+  return { eyeL, eyeR: eyeL === BLUE ? GOLD : BLUE }
+}
+/** 眼睛顏色：兩眼同色，或打開異色瞳分別挑左右眼 */
+export function EyePicker({ look, onChange }: { look: CatLook; onChange: (p: Partial<CatLook>) => void }) {
+  const [l, r] = eyesOf(look)
+  const odd = l !== r
+  const both = (hex: string) => onChange({ eyeL: hex === BEAN_EYE ? undefined : hex, eyeR: hex === BEAN_EYE ? undefined : hex })
+  return (
+    <>
+      <div className="field-label">眼睛</div>
+      <div className="chips row">
+        <button className={`chip small ${!odd ? 'on' : ''}`} onClick={() => both(l)}>兩眼同色</button>
+        <button className={`chip small ${odd ? 'on' : ''}`} onClick={() => !odd && onChange(oddPair(l))}>異色瞳</button>
+      </div>
+      {odd ? (
+        <>
+          <div className="field-label">左眼</div>
+          <Swatches value={l} options={EYE_COLORS} onPick={(hex) => onChange({ eyeL: hex, eyeR: r })} />
+          <div className="field-label">右眼</div>
+          <Swatches value={r} options={EYE_COLORS} onPick={(hex) => onChange({ eyeL: l, eyeR: hex })} />
+        </>
+      ) : (
+        <Swatches value={l} options={EYE_COLORS} onPick={both} />
+      )}
+    </>
   )
 }

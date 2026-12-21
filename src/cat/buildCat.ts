@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeRigid } from './mergeRigid'
-import { BREEDS, CREAM_FUR, type CatLook } from '../data/cat'
+import { BEAN_EYE, BREEDS, CREAM_FUR, eyesOf, type CatLook } from '../data/cat'
 import { clayMat } from '../scenes/common/materials'
 
 type Part = 'body' | 'head' | 'ear' | 'leg' | 'tail' | 'fluff'
@@ -382,7 +382,9 @@ export function buildCat(look: CatLook): CatRig {
 
   // 豆豆眼（每隻眼睛一個 group，方便眨眼）
   const eyes: THREE.Object3D[] = []
+  const eyeColor = eyesOf(look)
   for (const sx of [-1, 1]) {
+    const iris = eyeColor[sx < 0 ? 0 : 1]
     const center = head.front(sx * 0.133 * hs, faceY, -0.005)
     const eg = new THREE.Group()
     eg.position.copy(center).sub(neck)
@@ -390,8 +392,14 @@ export function buildCat(look: CatLook): CatRig {
     headHolder.add(eg)
     eyes.push(eg)
     const zero = new THREE.Vector3()
-    const eye = solid(sphere(0.036, 18, 14), '#3a2420', zero, eg, zero)
+    const eye = solid(sphere(0.036, 18, 14), iris, zero, eg, zero)
     eye.scale.set(0.92, 1.08, 0.55)
+    if (iris !== BEAN_EYE) {
+      // 有顏色的眼睛：整顆彩色豆豆眼 + 一點反光（不畫黑瞳孔）。
+      // 淺色在毛上對比低、看起來會比深色豆豆眼小，所以放大一點，看起來才一樣大
+      eye.scale.multiplyScalar(1.15)
+      solid(sphere(0.01, 10, 8), '#ffffff', new THREE.Vector3(0.012, 0.016, 0.022), eg, zero)
+    }
   }
 
   // W 嘴：兩段小弧線

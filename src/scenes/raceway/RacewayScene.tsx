@@ -29,7 +29,7 @@ import type { Collider, Interactable, Trigger } from '../common/types'
 import { Podium, PodiumCam } from './Podium'
 import { Kart } from './Kart'
 import { BuoyRing, Checker, Pier } from './parts'
-import { WHEEL } from './layout'
+import { PHOTO_BOARD, WHEEL } from './layout'
 import { GAME_COLLIDERS, PATH_COLLIDERS, FunGamesStatic, PathLights, gameInteractables, nearPath } from './FunGames'
 import { FUN_COLLIDERS, FUN_PLAZA, FunPark, FunParkStatic, funInteractables } from './FunPark'
 
@@ -103,6 +103,7 @@ const PLANTS = (() => {
     if (nearPlaza(x, z, 3)) continue
     if (raceShoreDist(x, z) > RACE_LAWN - 2.5) continue
     if (inFun(x, z, 2.5) || nearPath(x, z, 1.8)) continue
+    if (Math.hypot(x - PHOTO_BOARD.x, z - PHOTO_BOARD.z) < 7) continue // 拍照板旁邊留空，拍照時不會被樹擋住
     if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 4.2)) continue
     out.push({ x, z, k: rnd(), s: 1 + rnd() * 0.6 })
   }

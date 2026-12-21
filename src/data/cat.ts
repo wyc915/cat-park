@@ -8,7 +8,27 @@ export interface CatLook {
   color2: string // 副色（花紋 / 重點色 / 斑塊）
   eye: string // 舊存檔欄位；麻糬造型一律是深色豆豆眼
   tuft?: boolean // 額頭一小撮白毛（茶茶）
+  /** 眼睛顏色（從正面看過去的左眼、右眼）；沒設定 = 深色豆豆眼。兩眼不同色就是異色瞳 */
+  eyeL?: string
+  eyeR?: string
 }
+
+/** 深色豆豆眼（預設） */
+export const BEAN_EYE = '#3a2420'
+export const EYE_COLORS: { name: string; hex: string }[] = [
+  { name: '豆豆眼', hex: BEAN_EYE },
+  { name: '琥珀', hex: '#e0a030' },
+  { name: '金黃', hex: '#f2cf3c' },
+  { name: '銅橘', hex: '#d8783a' },
+  { name: '翠綠', hex: '#6cc06a' },
+  { name: '青綠', hex: '#5fc2b0' },
+  { name: '天藍', hex: '#6fb4ef' },
+  { name: '深藍', hex: '#3f6fd0' },
+  { name: '紫', hex: '#a07ad8' },
+  { name: '榛褐', hex: '#a7793f' },
+]
+/** 這隻貓兩隻眼睛的顏色 */
+export const eyesOf = (look: CatLook): [string, string] => [look.eyeL ?? BEAN_EYE, look.eyeR ?? look.eyeL ?? BEAN_EYE]
 
 export interface BreedDef {
   id: BreedId
@@ -57,14 +77,6 @@ export const FUR_COLORS: { name: string; hex: string }[] = [
   { name: '棕', hex: '#8a5634' },
   { name: '巧克力', hex: '#5b3a2e' },
   { name: '黑', hex: '#2e2a2b' },
-]
-
-export const EYE_COLORS: { name: string; hex: string }[] = [
-  { name: '琥珀', hex: '#e0a526' },
-  { name: '綠', hex: '#6cbf5a' },
-  { name: '藍', hex: '#58a6e0' },
-  { name: '銅', hex: '#c46d2c' },
-  { name: '灰綠', hex: '#a3b86c' },
 ]
 
 export const WHITE_FUR = '#f7f3ec'
