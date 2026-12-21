@@ -53,7 +53,7 @@ export const RACE_ARRIVE: [number, number, number] = [88, 17, -Math.PI / 2]
 export const RACE_EXIT = { x: 95.2, z: 17, w: 5.8, d: 2.6 } // 走出等候區東邊的柵欄口、踏上棧橋就回小鎮
 /** 等候區（石板廣場）的範圍；四周圍柵欄，西邊朝賽道留出口，東邊接棧橋 */
 export const RACE_PLAZA = { x0: 81.8, x1: 92, z0: 1.8, z1: 22.2 }
-export const PLAZA_GATE = { z0: 10, z1: 14 } // 西邊出口
+export const PLAZA_GATE = { z0: 11.45, z1: 13.45 } // 西邊出口：寬度對齊往樂園的花圃步道，柵欄兩頭貼著步道邊
 export const PIER_GAP = { z0: 15.6, z1: 18.4 } // 東邊接棧橋的開口
 /** 報名櫃台 */
 export const RACE_KIOSK = { x: 85, z: 10 }
