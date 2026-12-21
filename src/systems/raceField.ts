@@ -3,7 +3,7 @@ import type { Personality } from '../data/npcs'
 import { gridKart, stepKart, turnTo, type Kart } from './kart'
 import { TRACK, lateral } from './raceTrack'
 
-export const RACE_LAPS = 5
+export const RACE_LAPS = 3
 export const RACE_REWARD = [300, 150, 80]
 export const RACE_CONSOLATION = 30
 export const rewardOf = (pos: number) => RACE_REWARD[pos - 1] ?? RACE_CONSOLATION

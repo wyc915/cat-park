@@ -25,6 +25,8 @@ interface Props {
   camClamp?: Bounds // 攝影機跟隨範圍
   frozen?: boolean
   groundY?: (x: number, z: number) => number // 地面高度（沙灘的斜坡）
+  /** 有高低層的地形：回傳走到 (x, z) 的高度，走不過去回傳 null（會沿著牆滑） */
+  terrain?: (x: number, z: number, prevY: number) => number | null
   surface?: (x: number, z: number) => Surface // 腳下的地面（決定腳步聲）
 }
 
@@ -32,7 +34,8 @@ const SPEED = 3.4
 const RUN = 1.7 // 跑步倍率
 const STRIDE = 0.62 // 每走多遠一聲腳步
 
-export function Player({ colliders, bounds, interactables, triggers = [], camOffset = [0, 12, 12.5], camClamp, frozen, surface, groundY, catScale = 1, speed = 1 }: Props) {
+export function Player({ colliders, bounds, interactables, triggers = [], camOffset = [0, 12, 12.5], camClamp, frozen, surface, groundY, terrain, catScale = 1, speed = 1 }: Props) {
+  const footY = useRef(0)
   const look = useGame((s) => s.profile?.look)
   const wear = useGame((s) => s.profile?.wear)
   const idle = useRef(0)
@@ -53,6 +56,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
   // 進場：放在出生點，並把出生點上的觸發區標記為「已在裡面」，避免一進來就又被送走
   useEffect(() => {
     pos.current = { x: spawn[0], z: spawn[1] }
+    footY.current = terrain?.(spawn[0], spawn[1], 0) ?? 0 // 瞬移後從地面算起
     act.anim = null // 換場景或瞬移時中斷動作
     yaw.current = spawn[2]
     input.target = null
@@ -250,6 +254,13 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
       pos.current.x += mx * SPEED * speed * spd * dt
       pos.current.z += mz * SPEED * speed * spd * dt
       resolveCollisions(pos.current, colliders, bounds, PLAYER_R * (1 + (catScale - 1) * 0.6))
+      if (terrain) {
+        // 走不過去時試試只走 x 或只走 z，才會沿著牆滑過去
+        const tries = [pos.current, { x: pos.current.x, z: prev.z }, { x: prev.x, z: pos.current.z }]
+        const ok = tries.map((q) => ({ q, h: terrain(q.x, q.z, footY.current) })).find((t) => t.h !== null)
+        pos.current = ok ? { ...ok.q } : prev
+        if (ok) footY.current = ok.h!
+      }
       const moved = Math.hypot(pos.current.x - prev.x, pos.current.z - prev.z)
       // 被卡住時取消點擊目標
       if (input.target && moved < SPEED * spd * dt * 0.15) input.target = null
@@ -299,7 +310,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
 
     const g = group.current
     if (g) {
-      g.position.set(pos.current.x, (sitting ? sitting.y : groundY?.(pos.current.x, pos.current.z) ?? 0) + hop, pos.current.z)
+      g.position.set(pos.current.x, (sitting ? sitting.y : terrain ? footY.current : groundY?.(pos.current.x, pos.current.z) ?? 0) + hop, pos.current.z)
       g.rotation.y = yaw.current
     }
     if (shadow.current) shadow.current.visible = !sitting

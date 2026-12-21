@@ -31,7 +31,7 @@ describe('居民大賽', () => {
     expect(standings(f)[7].id).toBe('player')
     for (const a of f) for (const b of f) if (a !== b) expect(Math.hypot(a.kart.x - b.kart.x, a.kart.z - b.kart.z)).toBeGreaterThan(2)
   })
-  it('跑滿 5 圈才算完賽；途中沒有車出界、卡住或疊在一起', () => {
+  it('跑滿 3 圈才算完賽；途中沒有車出界、卡住或疊在一起', () => {
     const moved = new Map<string, number>()
     let overlap = 0
     const { f, me, t } = runRace(1, (field, now) => {
@@ -45,10 +45,11 @@ describe('居民大賽', () => {
     })
     expect(me.finish).not.toBeNull()
     expect(me.dist).toBeGreaterThanOrEqual(RACE_LAPS * TRACK.length)
-    expect(t).toBeGreaterThan(150)
-    expect(t).toBeLessThan(260)
+    // 一圈約 36～40 秒
+    expect(t).toBeGreaterThan(RACE_LAPS * 30)
+    expect(t).toBeLessThan(RACE_LAPS * 52)
     expect(overlap).toBeLessThan(30)
-    for (const r of f) expect(r.dist).toBeGreaterThan(3.5 * TRACK.length)
+    for (const r of f) expect(r.dist).toBeGreaterThan((RACE_LAPS - 1.5) * TRACK.length)
   })
   it('開得好可以上頒獎台，常常踩煞車就會落後，但不會差到天邊', () => {
     const pos = (k: number) => {
@@ -67,11 +68,11 @@ describe('居民大賽', () => {
     const times = s.map((r) => finalTime(r, t))
     for (let i = 1; i < s.length; i++) expect(times[i]).toBeGreaterThanOrEqual(times[i - 1])
   })
-  it('圈數顯示在 1～5 之間', () => {
+  it('圈數顯示在 1～RACE_LAPS 之間', () => {
     const r = makeField(npcs, rnd)[0]
     expect(lapOf(r)).toBe(1)
     expect(lapOf({ ...r, dist: TRACK.length * 1.5 })).toBe(2)
-    expect(lapOf({ ...r, dist: TRACK.length * 5.2 })).toBe(5)
+    expect(lapOf({ ...r, dist: TRACK.length * (RACE_LAPS + 0.2) })).toBe(RACE_LAPS)
   })
   it('獎金：前三名 300、150、80，其餘 30', () => {
     expect([1, 2, 3, 4, 8].map(rewardOf)).toEqual([300, 150, 80, 30, 30])

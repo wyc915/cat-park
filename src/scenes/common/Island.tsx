@@ -1,5 +1,5 @@
 // 小島外圍：沙灘、海、浪花、北邊的山、南邊入口與沙灘上的東西
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
@@ -18,9 +18,19 @@ const SHALLOW = '#9fdcd6'
 const DEEP = '#4fa3bd'
 
 // ======================= 地形與海 =======================
+/** 一座島的海岸：離岸距離（負 = 岸上）、地面高度、要鋪沙灘與海底的範圍。小鎮和賽車島共用 */
+export interface ShoreSpec {
+  dist: (x: number, z: number) => number
+  ground: (x: number, z: number) => number
+  box: [x0: number, x1: number, z0: number, z1: number]
+  step: number
+  glints: number
+}
+const TOWN_SHORE: ShoreSpec = { dist: shoreDist, ground: groundY, box: [-78, 78, -74, 84], step: 1, glints: 70 }
+
 /** 沙灘＋海底：顏色依離岸距離漸層，越遠越深 */
-function terrainGeometry() {
-  const x0 = -78, x1 = 78, z0 = -74, z1 = 84, step = 1
+function terrainGeometry({ dist: shoreDist, ground: groundY, box, step }: ShoreSpec) {
+  const [x0, x1, z0, z1] = box
   const nx = (x1 - x0) / step
   const nz = (z1 - z0) / step
   const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2)
@@ -42,18 +52,18 @@ function terrainGeometry() {
   return geo
 }
 
-/** 沿著海岸線取樣（每個方向找 shoreDist = 0 的點與朝外的法線） */
-function shoreLine(n: number) {
+/** 沿著海岸線取樣（從原點往每個方向找 dist = level 的點與朝外的法線）；島要大致是凸的 */
+export function shoreLine(n: number, shoreDist: (x: number, z: number) => number = TOWN_SHORE.dist, level = 0) {
   const out: { x: number; z: number; nx: number; nz: number }[] = []
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2
     const dx = Math.cos(a)
     const dz = Math.sin(a)
     let lo = 0
-    let hi = 120
-    for (let k = 0; k < 24; k++) {
+    let hi = 200
+    for (let k = 0; k < 26; k++) {
       const m = (lo + hi) / 2
-      if (shoreDist(dx * m, dz * m) < 0) lo = m
+      if (shoreDist(dx * m, dz * m) < level) lo = m
       else hi = m
     }
     const x = dx * lo
@@ -107,8 +117,8 @@ function Foam({ line, phase, base, width, opacity }: { line: ReturnType<typeof s
 }
 
 /** 海面上一閃一閃的小波紋 */
-const GLINTS = 70
-function Glints() {
+function Glints({ spec }: { spec: ShoreSpec }) {
+  const { dist: shoreDist, box, glints: GLINTS } = spec
   const mesh = useRef<THREE.InstancedMesh>(null)
   const list = useMemo(() => {
     const out: { x: number; z: number; p: number; s: number }[] = []
@@ -117,13 +127,13 @@ function Glints() {
         const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453
         return v - Math.floor(v)
       }
-      const x = -62 + r(1) * 124
-      const z = -50 + r(2) * 118
+      const x = box[0] + r(1) * (box[1] - box[0])
+      const z = box[2] + r(2) * (box[3] - box[2])
       const d = shoreDist(x, z)
       if (d > 4.5 && d < 24) out.push({ x, z, p: r(3) * 6.28, s: 0.7 + r(4) * 0.8 })
     }
     return out
-  }, [])
+  }, [shoreDist, box, GLINTS])
   const m4 = useMemo(() => new THREE.Matrix4(), [])
   useFrame(({ clock }) => {
     const m = mesh.current
@@ -157,11 +167,22 @@ function grassGeometry() {
 }
 
 export function IslandGround({ grass }: { grass: string }) {
-  const terrain = useMemo(terrainGeometry, [])
   const lawn = useMemo(grassGeometry, [])
-  const line = useMemo(() => shoreLine(SHORE_N), [])
+  return (
+    <>
+      <Shore spec={TOWN_SHORE} />
+      <mesh geometry={lawn} material={tm(grass)} receiveShadow />
+    </>
+  )
+}
+
+/** 漸層沙灘、海、兩道浪花和海面波光 */
+export function Shore({ spec, n = SHORE_N }: { spec: ShoreSpec; n?: number }) {
+  const terrain = useMemo(() => terrainGeometry(spec), [spec])
+  const line = useMemo(() => shoreLine(n, spec.dist), [n, spec])
   const sandMat = useMemo(() => toonMat('#ffffff', { vertexColors: true }), [])
   const sea = useMemo(() => new THREE.MeshLambertMaterial({ color: '#8fdce0', transparent: true, opacity: 0.42, depthWrite: false }), [])
+  useEffect(() => () => terrain.dispose(), [terrain])
   return (
     <>
       <mesh geometry={terrain} material={sandMat} receiveShadow />
@@ -172,10 +193,9 @@ export function IslandGround({ grass }: { grass: string }) {
       <mesh rotation-x={-Math.PI / 2} position-y={SEA_Y} material={sea} renderOrder={-1}>
         <planeGeometry args={[500, 500]} />
       </mesh>
-      <mesh geometry={lawn} material={tm(grass)} receiveShadow />
       <Foam line={line} phase={0} base={-0.2} width={0.75} opacity={0.85} />
       <Foam line={line} phase={2.4} base={2.3} width={0.35} opacity={0.5} />
-      <Glints />
+      <Glints spec={spec} />
     </>
   )
 }
@@ -253,11 +273,11 @@ export function Mountains({ season, trees }: { season: Season; trees: string[] }
 }
 
 // ======================= 沙灘上的東西 =======================
-function Palm({ x, z, s }: { x: number; z: number; s: number }) {
+export function Palm({ x, z, s, y }: { x: number; z: number; s: number; y?: number }) {
   const lean = Math.sin(x * 3.1 + z) * 0.5
   const leaves = 7
   return (
-    <group position={[x, groundY(x, z) - 0.05, z]} scale={s} rotation-y={x * 1.3 + z}>
+    <group position={[x, (y ?? groundY(x, z)) - 0.05, z]} scale={s} rotation-y={x * 1.3 + z}>
       {/* 一節一節、微微彎的樹幹 */}
       {Array.from({ length: 7 }, (_, i) => {
         const k = i / 6
@@ -291,9 +311,9 @@ function Palm({ x, z, s }: { x: number; z: number; s: number }) {
 /** 躺椅的座面高度與放大倍率（配合戶外放大的貓） */
 export const LOUNGER_S = 1.5
 export const LOUNGER_Y = 0.3 * LOUNGER_S
-function Lounger({ x, z, color }: { x: number; z: number; color: string }) {
+export function Lounger({ x, z, color, rot = 0 }: { x: number; z: number; color: string; rot?: number }) {
   return (
-    <group position={[x, 0, z]} scale={LOUNGER_S}>
+    <group position={[x, 0, z]} rotation-y={rot} scale={LOUNGER_S}>
       {/* 椅面、斜斜的椅背（頭朝北、腳朝海） */}
       <RoundedBox args={[0.86, 0.09, 1.25]} radius={0.04} position={[0, 0.25, 0.28]} castShadow material={clay('#fbf5ea')} />
       <RoundedBox args={[0.7, 0.06, 1.18]} radius={0.03} position={[0, 0.31, 0.28]} material={clay(color)} />

@@ -1,5 +1,6 @@
 // 賽車島配置：以島中心為原點，x 往東、z 往南（靠鏡頭）。小鎮在東邊
 import type { Bounds } from '../scenes/common/types'
+import { SEA_Y } from './island'
 
 /**
  * 賽道中線的控制點（封閉曲線，順著陣列方向跑）：8 字形，中間有一座立體交叉橋。
@@ -27,16 +28,35 @@ export const RACE_CTRL: [number, number][] = [
 /** 島的半寬、半深（圓角矩形） */
 export const RACE_ISLAND = { hx: 96, hz: 53, r: 25 }
 
+/** 離賽車島海岸線的距離：負的在岸上，正的在海裡（圓角長方形，邊緣微微起伏，和小鎮一樣） */
+export function raceShoreDist(x: number, z: number) {
+  const { hx, hz, r } = RACE_ISLAND
+  const qx = Math.abs(x) - hx + r
+  const qz = Math.abs(z) - hz + r
+  const d = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r
+  return d + Math.sin(x * 0.21 + 2) * 0.45 + Math.sin(z * 0.27 + 1) * 0.4 + Math.sin((x - z) * 0.11) * 0.4
+}
+/** 地面高度：靠海的沙灘慢慢往下斜，進到水裡更深 */
+export function raceGroundY(x: number, z: number) {
+  const d = raceShoreDist(x, z)
+  if (d < -3.5) return 0
+  return d < 0 ? SEA_Y * ((d + 3.5) / 3.5) : Math.max(-2.4, SEA_Y - d * 0.13)
+}
+/** 草地的邊界（離岸距離）；再往外是沙灘 */
+export const RACE_LAWN = -6.5
+/** 可以踩進水裡多遠 */
+export const RACE_WADE = 1.2
+
 /** 從小鎮過來時站的位置（橋頭旁，面向賽道） */
 export const RACE_ARRIVE: [number, number, number] = [88, 17, -Math.PI / 2]
 /** 走回小鎮的觸發區 */
-export const RACE_EXIT = { x: 91.5, z: 17, w: 1, d: 3 }
+export const RACE_EXIT = { x: 94.6, z: 17, w: 7, d: 3.4 } // 整段棧橋上岸的地方都算
 /** 報名櫃台 */
 export const RACE_KIOSK = { x: 85, z: 10 }
 /** 頒獎台：背對大海、面向賽道（-x） */
 export const RACE_PODIUM = { x: 90, z: 5 }
-/** 走路範圍：賽道外側的小廣場 */
-export const RACE_WALK: Bounds = { minX: 82, maxX: 92, minZ: 2, maxZ: 22 }
+/** 走路範圍：整座島（實際邊界由海岸線決定，見 systems/racewayWalk.ts） */
+export const RACE_WALK: Bounds = { minX: -RACE_ISLAND.hx - 2, maxX: RACE_ISLAND.hx + 2, minZ: -RACE_ISLAND.hz - 2, maxZ: RACE_ISLAND.hz + 2 }
 
 /** 小鎮這一側：北邊大道盡頭的拱門，以及回來時站的位置 */
 export const TOWN_ARCH = { x: -27.6, z: -10 }
