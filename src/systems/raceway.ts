@@ -1,7 +1,8 @@
 // 賽車島：單圈計時與居民大賽的狀態、倒數、名次、獎勵
 import { create } from 'zustand'
 import { NPCS } from '../data/npcs'
-import { RACE_KIOSK } from '../data/raceway'
+import { RACE_KIOSK, RACE_PODIUM } from '../data/raceway'
+import { bestKey, bestOf } from '../data/tracks'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { engine, sfx } from './audio'
@@ -10,7 +11,7 @@ import { KART, gridKart, stepKart } from './kart'
 import { createLap, startLap, updateLap } from './lapTimer'
 import { RACE_LAPS, finalTime, lapOf, makeField, rewardOf, standings, stepField, type Racer } from './raceField'
 import { ghostAt, loadGhost, recordGhost, saveGhost, type GhostPath } from './raceGhost'
-import { TRACK } from './raceTrack'
+import { TRACK, TRACK_ID, setTrack } from './raceTrack'
 
 /** 卡丁車顏色：玩家在櫃台選一個，居民用其餘的 */
 export const KART_COLORS = ['#f6a9b8', '#a9cdf0', '#ffd08a', '#a9dcc9', '#cdb4ee', '#f2857c', '#fff0c9', '#9fd47f']
@@ -24,6 +25,7 @@ export interface RaceResult {
 interface RaceState {
   driving: boolean
   mode: 'trial' | 'race'
+  track: string // 這場（或上一場）比賽的賽道 id
   countdown: number // 3、2、1；0 = 已經開跑
   lap: number // 正在跑第幾圈
   pos: number // 目前名次（居民大賽）
@@ -34,8 +36,8 @@ interface RaceState {
   done: boolean // 已經衝過終點，等頒獎
   result: RaceResult | null // 不是 null = 頒獎畫面
 }
-const IDLE: RaceState = { driving: false, mode: 'trial', countdown: 0, lap: 1, pos: 8, last: null, diff: null, brake: false, quitting: false, done: false, result: null }
-export const useRace = create<RaceState>(() => ({ ...IDLE }))
+const IDLE: Omit<RaceState, 'track'> = { driving: false, mode: 'trial', countdown: 0, lap: 1, pos: 8, last: null, diff: null, brake: false, quitting: false, done: false, result: null }
+export const useRace = create<RaceState>(() => ({ ...IDLE, track: TRACK_ID }))
 
 /** 每幀變動的資料（不觸發 React 重繪）；time 是比賽時鐘，開視窗時會暫停 */
 export const race = {
@@ -62,6 +64,9 @@ export function pickLocals(n: number, skip: string[] = []) {
   return pool.slice(0, n)
 }
 
+/** 進比賽空間時車子停的位置（場景切換用；實際位置由 race.kart 決定） */
+const gridSpawn = (): [number, number, number] => [race.kart.x, race.kart.z, race.kart.yaw]
+
 function begin(mode: RaceState['mode']) {
   race.lap = createLap(TRACK.length)
   race.time = 0
@@ -71,35 +76,43 @@ function begin(mode: RaceState['mode']) {
   race.pending = null
   input.target = null
   useUi.setState({ nearby: null, modal: null })
-  useRace.setState({ ...IDLE, mode, driving: true, countdown: 3 })
+  useRace.setState({ ...IDLE, mode, track: TRACK_ID, driving: true, countdown: 3 })
   sfx('beep')
+  // 已經在比賽空間（再跑一次）就不用換場景；倒數會等淡入完成才開始
+  if (useUi.getState().scene !== 'circuit') useUi.getState().goTo('circuit', gridSpawn())
 }
 
-export function startTrial() {
+export function startTrial(track: string) {
   const g = useGame.getState()
+  setTrack(track)
   race.kart = gridKart()
   race.field = []
-  race.ghost = g.settings.raceGhost === false ? null : loadGhost(g.stats.raceBest ?? 0)
+  race.ghost = g.settings.raceGhost === false ? null : loadGhost(TRACK_ID, bestOf(g.stats, TRACK_ID))
   begin('trial')
 }
 
-export function startRace() {
+export function startRace(track: string) {
+  setTrack(track)
   race.field = makeField(pickLocals(7).map(({ id, personality }) => ({ id, personality })))
   race.kart = race.field[race.field.length - 1].kart
   race.ghost = null
   begin('race')
 }
 
-/** 下車（或離開頒獎台），回到報名櫃台前 */
+/** 回賽車島時站的地方：報名櫃台前 */
+export const KIOSK_SPAWN: [number, number, number] = [RACE_KIOSK.x, RACE_KIOSK.z + 2, 0]
+/** 下車（或離開頒獎台），回到賽車島的報名櫃台前 */
 export function leaveRace() {
   const s = useRace.getState()
   if (!s.driving && !s.result) return
   resetRace()
-  useUi.setState({ spawn: [RACE_KIOSK.x, RACE_KIOSK.z + 2, 0] })
+  const ui = useUi.getState()
+  if (ui.scene === 'raceway') useUi.setState({ spawn: KIOSK_SPAWN })
+  else ui.goTo('raceway', KIOSK_SPAWN)
 }
 export function resetRace() {
   engine(null)
-  useRace.setState({ ...IDLE })
+  useRace.setState({ ...IDLE, track: useRace.getState().track })
 }
 
 /** 這一圈已經跑多久（毫秒）；居民大賽是總時間 */
@@ -148,12 +161,12 @@ function tickTrial(s: RaceState, dt: number) {
   stepKart(k, controls(s.brake), dt)
   const done = updateLap(race.lap, TRACK.pts[k.i].s, race.time * 1000)
   if (done === null) return
-  const best = useGame.getState().stats.raceBest ?? 0
+  const best = bestOf(useGame.getState().stats, TRACK_ID)
   const cs = Math.round(done / 10)
   const record = !best || cs < best
   if (record) {
-    useGame.setState((g) => ({ stats: { ...g.stats, raceBest: cs } }))
-    saveGhost(cs, race.path)
+    useGame.setState((g) => ({ stats: { ...g.stats, [bestKey(TRACK_ID)]: cs } }))
+    saveGhost(TRACK_ID, cs, race.path)
     if (useGame.getState().settings.raceGhost !== false) race.ghost = race.path
   }
   race.path = []
@@ -166,13 +179,14 @@ function tickField(s: RaceState, dt: number) {
   const me = race.field[race.field.length - 1]
   stepField(race.field, controls(s.brake), race.time, dt)
   if (race.pending) {
-    // 衝線後讓車子自己滑行一下，再去頒獎台
+    // 衝線後讓車子自己滑行一下，再回賽車島上頒獎
     race.ending -= dt
     if (race.ending > 0) return
     const result = race.pending
     resetRace()
     useUi.setState({ toast: null })
     useRace.setState({ result })
+    useUi.getState().goTo('raceway', [RACE_PODIUM.x - 3, RACE_PODIUM.z, Math.PI / 2])
     sfx('cheer')
     return
   }

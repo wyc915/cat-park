@@ -1,24 +1,29 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { NPCS } from '../data/npcs'
-import { RACE_ISLAND } from '../data/raceway'
+import { bestOf } from '../data/tracks'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { RACE_LAPS } from '../systems/raceField'
-import { TRACK } from '../systems/raceTrack'
+import { trackOf } from '../systems/raceTrack'
 import { KART_COLORS, lapTime, leaveRace, race, startRace, useRace, type RaceResult } from '../systems/raceway'
 import { useIsTouch } from './Hud'
 
 const sec = (ms: number) => (ms / 1000).toFixed(2)
 /** 總時間：1:23.45 */
 const clock = (ms: number) => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(2).padStart(5, '0')}`
-const { hx, hz } = RACE_ISLAND
-const LINE = TRACK.pts.filter((_, i) => i % 8 === 0).map((p) => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(' ')
-const START = TRACK.pts[0]
+/** 小地圖：賽道線、起點、範圍（外框多留一點邊） */
+function mapOf(id: string) {
+  const pts = trackOf(id).pts
+  const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z)
+  const [x0, x1, z0, z1] = [Math.min(...xs) - 9, Math.max(...xs) + 9, Math.min(...zs) - 9, Math.max(...zs) + 9]
+  return { line: pts.filter((_, i) => i % 8 === 0).map((p) => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(' '), start: pts[0], box: `${x0} ${z0} ${x1 - x0} ${z1 - z0}` }
+}
 
 /** 開車時的畫面：小地圖、計時與名次、倒數、煞車鈕；比完後是成績表 */
 export function RaceHud() {
-  const { driving, mode, countdown, lap, pos, last, diff, quitting, done, result } = useRace()
-  const best = useGame((s) => s.stats.raceBest ?? 0)
+  const { driving, mode, track, countdown, lap, pos, last, diff, quitting, done, result } = useRace()
+  const best = useGame((s) => bestOf(s.stats, track))
+  const map = useMemo(() => mapOf(track), [track])
   const color = useGame((s) => s.settings.raceColor ?? KART_COLORS[0])
   const modal = useUi((s) => !!s.modal)
   const touch = useIsTouch()
@@ -53,10 +58,10 @@ export function RaceHud() {
 
   return (
     <div className="race-hud">
-      <svg className="race-map card" viewBox={`${-hx} ${-hz} ${hx * 2} ${hz * 2}`} role="img" aria-label="賽道小地圖">
-        <polygon points={LINE} fill="none" stroke="#8d8693" strokeWidth={7} strokeLinejoin="round" />
-        <polygon points={LINE} fill="none" stroke="#fffaf0" strokeWidth={3.4} strokeLinejoin="round" />
-        <circle cx={START.x} cy={START.z} r={3.4} fill="#5a4636" />
+      <svg className="race-map card" viewBox={map.box} role="img" aria-label="賽道小地圖">
+        <polygon points={map.line} fill="none" stroke="#8d8693" strokeWidth={7} strokeLinejoin="round" />
+        <polygon points={map.line} fill="none" stroke="#fffaf0" strokeWidth={3.4} strokeLinejoin="round" />
+        <circle cx={map.start.x} cy={map.start.z} r={3.4} fill="#5a4636" />
         {isRace && race.field.slice(0, -1).map((r, i) => <circle key={r.id} ref={(e) => void (dots.current[i] = e)} r={4.2} fill={rivals[i % rivals.length]} stroke="#5a4636" strokeWidth={1.4} />)}
         <circle ref={(e) => void (dots.current[isRace ? race.field.length - 1 : 0] = e)} r={6.4} fill="#ef6f87" stroke="#fff" strokeWidth={2.6} />
       </svg>
@@ -128,7 +133,7 @@ function Result({ r }: { r: RaceResult }) {
           ))}
         </ol>
         <div className="row">
-          <button className="btn primary" onClick={startRace}>再比一場</button>
+          <button className="btn primary" onClick={() => startRace(useRace.getState().track)}>再比一場</button>
           <button className="btn" onClick={leaveRace}>回到櫃台</button>
         </div>
       </div>

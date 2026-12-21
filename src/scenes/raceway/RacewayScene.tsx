@@ -1,9 +1,9 @@
-// 賽車島：單獨一個戶外場景。整座島都能走（賽道、交叉橋上下、沙灘），在報名櫃台上車
-import { useEffect, useMemo, useRef } from 'react'
+// 賽車島：單獨一個戶外場景。廣場（報名櫃台、頒獎台）、小樂園、沙灘。賽道在比賽空間（CircuitScene），從報名櫃台出發
+import { useEffect, useMemo } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import { PIER_GAP, PLAZA_GATE, RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, RACE_WALK, TOWN_RETURN, raceGroundY, raceShoreDist } from '../../data/raceway'
+import { PIER_GAP, PLAZA_GATE, RACE_CENTER, RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, RACE_WALK, TOWN_RETURN, raceGroundY, raceShoreDist, rehomeDrops } from '../../data/raceway'
 import { SEA_Y } from '../../data/island'
 import { useGame } from '../../store/game'
 import { registerInteractables, useUi } from '../../store/ui'
@@ -12,9 +12,8 @@ import { act, emote, sitAt } from '../../systems/playerAction'
 import { fadeUniforms } from '../../systems/occlusionFade'
 import { sunbathe } from '../../systems/sunbathe'
 import { input } from '../../systems/input'
-import { TRACK, WALL } from '../../systems/raceTrack'
-import { onRoad, walkHeight } from '../../systems/racewayWalk'
-import { KART_COLORS, race, resetRace, useRace } from '../../systems/raceway'
+import { walkHeight } from '../../systems/racewayWalk'
+import { KART_COLORS, useRace } from '../../systems/raceway'
 import { SEASON_LOOK } from '../../systems/seasonLook'
 import { clay } from '../common/Building'
 import { Merged } from '../common/Merged'
@@ -27,30 +26,27 @@ import { BugSpot, FishShadows, type Pond } from '../common/Wildlife'
 import { SceneLighting } from '../common/SceneLighting'
 import { WeatherFx } from '../common/WeatherFx'
 import type { Collider, Interactable, Trigger } from '../common/types'
-import { Crowd, Podium, PodiumCam } from './Podium'
+import { Podium, PodiumCam } from './Podium'
 import { Kart } from './Kart'
-import { KartDriver } from './KartDriver'
-import { TrackMesh } from './TrackMesh'
-import { Checker, Pier } from './parts'
-import { STAND, STAND_L, WHEEL } from './layout'
+import { BuoyRing, Checker, Pier } from './parts'
+import { WHEEL } from './layout'
 import { GAME_COLLIDERS, PATH_COLLIDERS, FunGamesStatic, PathLights, gameInteractables, nearPath } from './FunGames'
 import { FUN_COLLIDERS, FUN_PLAZA, FunPark, FunParkStatic, funInteractables } from './FunPark'
 
-const { hx, hz } = RACE_ISLAND
-const PASTEL = ['#f6a9b8', '#ffd08a', '#a9dcc9', '#a9cdf0', '#d6bdf0']
+const { cx, cz, hx, hz } = RACE_ISLAND
 
 /** 沙灘、海、浪花：和小鎮同一套 */
-const SHORE: ShoreSpec = { dist: raceShoreDist, ground: raceGroundY, box: [-hx - 22, hx + 22, -hz - 22, hz + 22], step: 1.25, glints: 150 }
+const SHORE: ShoreSpec = { dist: raceShoreDist, ground: raceGroundY, box: [cx - hx - 22, cx + hx + 22, cz - hz - 22, cz + hz + 22], step: 1.25, glints: 90, center: RACE_CENTER }
 /** 草地：沿著海岸往內縮，邊緣跟著海岸彎彎的 */
-const LAWN = new THREE.ShapeGeometry(new THREE.Shape(shoreLine(300, raceShoreDist, RACE_LAWN).map((p) => new THREE.Vector2(p.x, -p.z)))).rotateX(-Math.PI / 2)
+const LAWN = new THREE.ShapeGeometry(new THREE.Shape(shoreLine(300, raceShoreDist, RACE_LAWN, RACE_CENTER).map((p) => new THREE.Vector2(p.x, -p.z)))).rotateX(-Math.PI / 2)
 
 /** 廣場、棧橋上岸處、摩天輪附近不放沙灘上的東西 */
 const inFun = (x: number, z: number, m: number) => Math.hypot(x - FUN_PLAZA.x, z - FUN_PLAZA.z) < FUN_PLAZA.r + m || Math.hypot(x - WHEEL.x, z - WHEEL.z) < 12
-const busy = (x: number, z: number) =>
-  (x > 78 && z > -4 && z < 28) || inFun(x, z, 1) || nearPath(x, z, 1.2) || TRACK.pts.some((p) => Math.hypot(p.x - x, p.z - z) < WALL + 3)
+const nearPlaza = (x: number, z: number, m: number) => x > RACE_PLAZA.x0 - m && z > RACE_PLAZA.z0 - m && z < RACE_PLAZA.z1 + m
+const busy = (x: number, z: number) => nearPlaza(x, z, 4) || inFun(x, z, 1) || nearPath(x, z, 1.2)
 /** 沿著海岸線每隔 gap 取一個點（level 是離岸距離），回傳位置與面向大海的角度 */
 function along(level: number, gap: number, from = 0) {
-  const line = shoreLine(900, raceShoreDist, level)
+  const line = shoreLine(900, raceShoreDist, level, RACE_CENTER)
   const out: { x: number; z: number; rot: number }[] = []
   let run = from
   line.forEach((p, i) => {
@@ -62,15 +58,17 @@ function along(level: number, gap: number, from = 0) {
   })
   return out
 }
-const PALMS = along(-4.2, 15, 6).filter((p) => !busy(p.x, p.z)).map((p, i) => ({ ...p, s: (0.95 + ((i * 7) % 5) * 0.06) * RACE_K }))
-/** 躺椅：南北兩邊的沙灘各兩組，面向大海 */
+const PALMS = along(-4.2, 9, 4).filter((p) => !busy(p.x, p.z)).map((p, i) => ({ ...p, s: (0.95 + ((i * 7) % 5) * 0.06) * RACE_K }))
+/** 海釣的位置：北邊、南邊沙灘各兩段 */
+const FISH_X = [cx - 14, cx - 4]
+/** 躺椅：西邊沙灘兩組，面向大海（避開海釣的地方） */
 const LOUNGERS = along(-2.4, 4)
-  .filter((p) => Math.abs(p.x) < 50 && Math.abs(p.z) > 40 && !busy(p.x, p.z) && Math.abs(p.x - 30) > 9 && Math.abs(p.x + 30) > 9)
-  .filter((_, i) => i % 9 < 2)
+  .filter((p) => p.x < cx - hx + 5 && Math.abs(p.z - cz) < hz - 10 && !busy(p.x, p.z))
+  .filter((_, i) => i % 5 < 2)
 const CHAIR = ['#ee8a78', '#f5c84f', '#8fd3c0', '#8fb4dc']
-/** 四個角落的礁石 */
+/** 四個角落的礁石（棧橋那邊不放） */
 const ROCKS = along(0.4, 2.2)
-  .filter((p) => Math.abs(p.x) > 72 && Math.abs(p.z) > 30 && !busy(p.x, p.z))
+  .filter((p) => Math.abs(p.x - cx) > hx - 7 && Math.abs(p.z - cz) > hz - 9 && !busy(p.x, p.z) && !(p.x > cx && Math.abs(p.z - RACE_EXIT.z) < 10))
   .filter((_, i) => i % 3 !== 2)
   .map((p, i) => ({ ...p, r: 0.9 + ((i * 5) % 4) * 0.18 }))
 const ROCK_C = ['#b9b2a8', '#a9a299', '#c6bfb4']
@@ -79,8 +77,8 @@ const BUOYS = along(6.5, 1.6).filter((p) => !(p.x > 80 && Math.abs(p.z - 17) < 4
 
 /** 海釣：南北沙灘各兩段，站在濕沙上往海裡甩竿 */
 function shoreZ(x: number, sign: 1 | -1) {
-  let a = 0
-  let b = sign * (hz + 20)
+  let a = cz
+  let b = cz + sign * (hz + 20)
   for (let i = 0; i < 30; i++) {
     const m = (a + b) / 2
     if (raceShoreDist(x, m) > 0) b = m
@@ -88,48 +86,23 @@ function shoreZ(x: number, sign: 1 | -1) {
   }
   return (a + b) / 2
 }
-const SEA: (Pond & { stand: number; side: 1 | -1 })[] = ([[-30, 1], [30, 1], [-30, -1], [30, -1]] as const).map(([x, side], i) => {
+const SEA: (Pond & { stand: number; side: 1 | -1 })[] = ([[FISH_X[0], 1], [FISH_X[1], 1], [FISH_X[0], -1], [FISH_X[1], -1]] as const).map(([x, side], i) => {
   const z = shoreZ(x, side)
   return { id: `race-sea${i + 1}`, x, z: z + side * 2.4, r: 1.3, sx: 3, y: SEA_Y, sea: true, stand: z - side * 0.7, side }
 })
 const SEA_STANDS = [-3, -1, 1, 3]
 
-function Buoys() {
-  const ref = useRef<THREE.InstancedMesh>(null)
-  const m4 = useMemo(() => new THREE.Matrix4(), [])
-  useEffect(() => {
-    const c = new THREE.Color()
-    BUOYS.forEach((_, i) => ref.current!.setColorAt(i, c.set(i % 4 ? '#fffaf0' : '#ee8a78')))
-  }, [])
-  useFrame(({ clock }) => {
-    const m = ref.current
-    if (!m) return
-    BUOYS.forEach((b, i) => {
-      const s = i % 4 ? 0.13 : 0.26
-      m.setMatrixAt(i, m4.makeScale(s, s, s).setPosition(b.x, -0.16 + Math.sin(clock.elapsedTime * 1.4 + i * 0.6) * 0.05, b.z))
-    })
-    m.instanceMatrix.needsUpdate = true
-  })
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, BUOYS.length]} castShadow frustumCulled={false}>
-      <sphereGeometry args={[1, 14, 10]} />
-      <meshStandardMaterial roughness={0.9} />
-    </instancedMesh>
-  )
-}
-
-/** 花草樹木：固定亂數，離賽道、廣場、看台、摩天輪遠一點的地方才種 */
+/** 花草樹木：固定亂數，離廣場、步道、小樂園遠一點的地方才種 */
 const PLANTS = (() => {
   let seed = 7
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const out: { x: number; z: number; k: number; s: number }[] = []
-  for (let i = 0; i < 1600 && out.length < 120; i++) {
-    const x = (rnd() * 2 - 1) * (hx - 12)
-    const z = (rnd() * 2 - 1) * (hz - 10)
-    if (x > 66 && z > -8 && z < 30) continue
+  for (let i = 0; i < 1600 && out.length < 60; i++) {
+    const x = cx + (rnd() * 2 - 1) * (hx - 6)
+    const z = cz + (rnd() * 2 - 1) * (hz - 6)
+    if (nearPlaza(x, z, 3)) continue
     if (raceShoreDist(x, z) > RACE_LAWN - 2.5) continue
     if (inFun(x, z, 2.5) || nearPath(x, z, 1.8)) continue
-    if (TRACK.pts.some((p) => Math.hypot(p.x - x, p.z - z) < WALL + 2.6)) continue
     if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 4.2)) continue
     out.push({ x, z, k: rnd(), s: 1 + rnd() * 0.6 })
   }
@@ -139,9 +112,9 @@ const PLANTS = (() => {
 /** 可以搖的樹、蟲出沒的花叢 */
 const TREES = PLANTS.filter((p) => p.k < 0.62).map((p): [number, number, number] => [p.x, p.z, p.s])
 const BUGS = PLANTS.filter((p) => p.k >= 0.8).slice(0, 6)
-/** 等候區的長椅（面向賽道） */
+/** 等候區的長椅（面向西邊的小樂園） */
 const BENCHES: [number, number, number][] = [[83.6, 17.6, -Math.PI / 2], [83.6, 6.4, -Math.PI / 2]]
-/** 等候區四周的柵欄：西邊留出口通往賽道，東邊接棧橋 */
+/** 等候區四周的柵欄：西邊留出口通往小樂園，東邊接棧橋 */
 const { x0: PX0, x1: PX1, z0: PZ0, z1: PZ1 } = RACE_PLAZA
 const FENCES: [[number, number], [number, number]][] = [
   [[PX0, PZ0], [PX1, PZ0]],
@@ -154,32 +127,6 @@ const FENCES: [[number, number], [number, number]][] = [
 /** 把小鎮的東西縮成賽車島的比例，放在 (x, z) */
 function Small({ x = 0, z = 0, children }: { x?: number; z?: number; children: React.ReactNode }) {
   return <group position={[x, 0, z]} scale={RACE_K}>{children}</group>
-}
-
-function GrandStand() {
-  const L = STAND_L
-  return (
-    <group position={STAND.position} rotation-y={STAND.yaw}>
-      {[0, 1, 2, 3].map((i) => (
-        <group key={i} position={[0, 0, -i * 1.15]}>
-          <RoundedBox args={[L, 0.5 + i * 0.6, 1.15]} radius={0.08} position-y={(0.5 + i * 0.6) / 2} castShadow receiveShadow material={clay(i % 2 ? '#ffd9e0' : '#fff3e2')} />
-          <RoundedBox args={[L - 0.6, 0.14, 0.5]} radius={0.06} position={[0, 0.57 + i * 0.6, -0.2]} castShadow material={clay(PASTEL[i])} />
-        </group>
-      ))}
-      {[-1, 0, 1].map((x) => (
-        <mesh key={x} position={[x * (L / 2 - 0.4), 2.6, -4.1]} castShadow material={clay('#fff3e2')}><cylinderGeometry args={[0.14, 0.16, 5.2, 10]} /></mesh>
-      ))}
-      {Array.from({ length: 10 }, (_, i) => (
-        <RoundedBox key={i} args={[L / 10 + 0.02, 0.18, 5]} radius={0.07} position={[(i - 4.5) * (L / 10), 5, -2.2]} rotation-x={-0.14} castShadow material={clay(i % 2 ? '#fffaf0' : '#f6a9b8')} />
-      ))}
-      {Array.from({ length: 5 }, (_, i) => (
-        <group key={i} position={[(i - 2) * 3.9, 5.3, -4.2]}>
-          <mesh position-y={0.6} material={clay('#fff3e2')}><cylinderGeometry args={[0.05, 0.05, 1.6, 6]} /></mesh>
-          <RoundedBox args={[0.9, 0.55, 0.05]} radius={0.02} position={[0.47, 1.1, 0]} material={clay(PASTEL[i])} />
-        </group>
-      ))}
-    </group>
-  )
 }
 
 /** 報名櫃台：條紋遮陽棚的小攤，招牌是方格旗 */
@@ -209,7 +156,6 @@ function row(x: number, z: number, yaw: number, from: number, to: number, depth:
   for (let u = from; u <= to + 1e-6; u += r) out.push({ kind: 'circle', x: x + Math.cos(yaw) * u + Math.sin(yaw) * depth, z: z - Math.sin(yaw) * u + Math.cos(yaw) * depth, r })
   return out
 }
-const ARCH = TRACK.pts[0]
 const COLLIDERS: Collider[] = [
   ...PLANTS.filter((p) => p.k < 0.8).map((p): Collider => ({ kind: 'circle', x: p.x, z: p.z, r: p.k < 0.62 ? 0.45 * p.s : 0.45 })),
   ...PALMS.map((p): Collider => ({ kind: 'circle', x: p.x, z: p.z, r: 0.3 * p.s })),
@@ -221,8 +167,6 @@ const COLLIDERS: Collider[] = [
   ...FUN_COLLIDERS,
   ...GAME_COLLIDERS,
   ...PATH_COLLIDERS,
-  ...row(STAND.position[0], STAND.position[2], STAND.yaw, -7.5, 7.5, -1.9, 2.3),
-  ...[-1, 1].map((e): Collider => ({ kind: 'circle', x: ARCH.x - ARCH.tz * 4.8 * e, z: ARCH.z + ARCH.tx * 4.8 * e, r: 0.45 })),
   { kind: 'circle', x: 83, z: 20.8, r: 0.12 },
   { kind: 'circle', x: 85.6, z: 2.6, r: 0.12 },
   { kind: 'box', x: RACE_KIOSK.x, z: RACE_KIOSK.z, w: 3.2, d: 1.3 },
@@ -230,14 +174,10 @@ const COLLIDERS: Collider[] = [
   { kind: 'box', ...SHOW, w: 1.5, d: 2.2 },
 ]
 
-/** 開車時陰影範圍放在車子前方，平常照鏡頭算 */
-const shadowFocus = (): [number, number] | null =>
-  useRace.getState().driving ? [race.kart.x + Math.sin(race.kart.yaw) * 22, race.kart.z + Math.cos(race.kart.yaw) * 22] : null
-
 /** 腳步聲 */
 function surfaceAt(x: number, z: number): Surface {
   if (x > PX1 - 0.6 && Math.abs(z - RACE_EXIT.z) < 1.3) return 'wood'
-  if ((x > PX0 && x < PX1 && z > PZ0 && z < PZ1) || onRoad(x, z) || Math.hypot(x - FUN_PLAZA.x, z - FUN_PLAZA.z) < FUN_PLAZA.r || nearPath(x, z, 0)) return 'stone'
+  if ((x > PX0 && x < PX1 && z > PZ0 && z < PZ1) || Math.hypot(x - FUN_PLAZA.x, z - FUN_PLAZA.z) < FUN_PLAZA.r || nearPath(x, z, 0)) return 'stone'
   return 'grass'
 }
 
@@ -259,7 +199,6 @@ function RaceFade() {
 }
 
 export function RacewayScene() {
-  const driving = useRace((s) => s.driving)
   const result = useRace((s) => s.result)
   const camView = useGame((s) => s.settings.camView ?? 'diagonal')
   const color = useGame((s) => s.settings.raceColor ?? KART_COLORS[0])
@@ -281,7 +220,7 @@ export function RacewayScene() {
         r: 0.9 * K,
         action: () => {
           sitAt({ ...at(x, z, rot, 0.05 * K), y: (0.42 * BENCH_SCALE + 0.03) * K, yaw: rot, pose: 'sit', back: at(x, z, rot, 1.05 * K) })
-          sunbathe('看著賽道曬太陽……呼嚕～ 體力 +8', '晚上的賽道靜悄悄的，你望著星星發呆。')
+          sunbathe('看著摩天輪曬太陽……呼嚕～ 體力 +8', '晚上的廣場靜悄悄的，你望著摩天輪的燈發呆。')
         },
       })),
       ...LOUNGERS.map((p, i): Interactable => ({
@@ -326,9 +265,13 @@ export function RacewayScene() {
   useEffect(() => registerInteractables(interactables), [interactables])
   useEffect(() => {
     ambient.outdoor = true
+    // 舊存檔：島縮小以前掉在地上的東西，搬回廣場
+    const ground = useGame.getState().ground
+    const moved = rehomeDrops(ground)
+    if (moved !== ground) useGame.setState({ ground: moved })
+    // 比賽的開始、結束都由 systems/raceway 處理；這裡離開時不動比賽狀態（頒獎結果要帶回島上）
     return () => {
       ambient.outdoor = false
-      resetRace()
     }
   }, [])
 
@@ -340,18 +283,17 @@ export function RacewayScene() {
 
   return (
     <>
-      <SceneLighting shadowSize={OUT_SHADOW} far focus={shadowFocus} />
+      <SceneLighting shadowSize={OUT_SHADOW} far />
       <WeatherFx />
       <Shore spec={SHORE} n={560} />
       <mesh geometry={LAWN} material={tm(look.grass)} receiveShadow />
-      <Buoys />
+      <BuoyRing pts={BUOYS} />
       {/* 看不見的平面：接收點擊移動 */}
       <mesh rotation-x={-Math.PI / 2} onPointerDown={onGround}>
         <planeGeometry args={[400, 400]} />
         <meshBasicMaterial colorWrite={false} depthWrite={false} />
       </mesh>
       <RaceFade />
-      <TrackMesh verge={look.park} />
       <FunPark />
       <PathLights />
       <Merged key={season} cell={32} fade>
@@ -364,7 +306,6 @@ export function RacewayScene() {
             <Flowers key={i} x={p.x} z={p.z} n={8} seed={i + 1} />
           ),
         )}
-        <GrandStand />
         <FunParkStatic />
         <FunGamesStatic />
         <Kiosk />
@@ -390,10 +331,7 @@ export function RacewayScene() {
       {SEA.map((p) => <FishShadows key={p.id} p={p} cat={RACE_CAT} />)}
       {BUGS.map((b, i) => <BugSpot key={i} id={`race-bug${i + 1}`} x={b.x} z={b.z} cat={RACE_CAT} />)}
       <Podium table={result?.table} />
-      <group position={STAND.position} rotation-y={STAND.yaw}><Crowd /></group>
-      {driving ? (
-        <KartDriver />
-      ) : result ? (
+      {result ? (
         <PodiumCam />
       ) : (
         <Player catScale={RACE_CAT} speed={1.2} camOffset={camOffset} colliders={COLLIDERS} bounds={RACE_WALK} interactables={interactables} triggers={triggers} surface={surfaceAt} terrain={walkHeight} />

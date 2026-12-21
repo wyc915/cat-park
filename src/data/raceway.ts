@@ -1,4 +1,4 @@
-// 賽車島配置：以島中心為原點，x 往東、z 往南（靠鏡頭）。小鎮在東邊
+// 賽車島配置：x 往東、z 往南（靠鏡頭）。小鎮在東邊。賽道在另一個場景（比賽空間），島上只有廣場和小樂園
 import type { Bounds } from '../scenes/common/types'
 import { SEA_Y } from './island'
 
@@ -25,14 +25,14 @@ export const RACE_CTRL: [number, number][] = [
   [35.9, -20.4], [39.3, -18.3], [42.2, -15.6],
 ]
 
-/** 島的半寬、半深（圓角矩形） */
-export const RACE_ISLAND = { hx: 96, hz: 53, r: 25 }
+/** 島的中心、半寬、半深（圓角矩形）。東岸在 x ≈ 96，棧橋從那裡接回小鎮 */
+export const RACE_ISLAND = { cx: 72, cz: 20, hx: 24, hz: 30, r: 14 }
 
 /** 離賽車島海岸線的距離：負的在岸上，正的在海裡（圓角長方形，邊緣微微起伏，和小鎮一樣） */
 export function raceShoreDist(x: number, z: number) {
-  const { hx, hz, r } = RACE_ISLAND
-  const qx = Math.abs(x) - hx + r
-  const qz = Math.abs(z) - hz + r
+  const { cx, cz, hx, hz, r } = RACE_ISLAND
+  const qx = Math.abs(x - cx) - hx + r
+  const qz = Math.abs(z - cz) - hz + r
   const d = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r
   return d + Math.sin(x * 0.21 + 2) * 0.45 + Math.sin(z * 0.27 + 1) * 0.4 + Math.sin((x - z) * 0.11) * 0.4
 }
@@ -47,20 +47,39 @@ export const RACE_LAWN = -6.5
 /** 可以踩進水裡多遠 */
 export const RACE_WADE = 1.2
 
-/** 從小鎮過來時站的位置（橋頭旁，面向賽道） */
+/** 從小鎮過來時站的位置（橋頭旁，面向廣場） */
 export const RACE_ARRIVE: [number, number, number] = [88, 17, -Math.PI / 2]
 /** 走回小鎮的觸發區 */
 export const RACE_EXIT = { x: 95.2, z: 17, w: 5.8, d: 2.6 } // 走出等候區東邊的柵欄口、踏上棧橋就回小鎮
-/** 等候區（石板廣場）的範圍；四周圍柵欄，西邊朝賽道留出口，東邊接棧橋 */
+/** 等候區（石板廣場）的範圍；四周圍柵欄，西邊留出口通往小樂園，東邊接棧橋 */
 export const RACE_PLAZA = { x0: 81.8, x1: 92, z0: 1.8, z1: 22.2 }
 export const PLAZA_GATE = { z0: 11.45, z1: 13.45 } // 西邊出口：寬度對齊往樂園的花圃步道，柵欄兩頭貼著步道邊
 export const PIER_GAP = { z0: 15.6, z1: 18.4 } // 東邊接棧橋的開口
 /** 報名櫃台 */
 export const RACE_KIOSK = { x: 85, z: 10 }
-/** 頒獎台：背對大海、面向賽道（-x） */
+/** 頒獎台：背對大海、面向西邊 */
 export const RACE_PODIUM = { x: 90, z: 5 }
 /** 走路範圍：整座島（實際邊界由海岸線決定，見 systems/racewayWalk.ts） */
-export const RACE_WALK: Bounds = { minX: -RACE_ISLAND.hx - 2, maxX: RACE_ISLAND.hx + 2, minZ: -RACE_ISLAND.hz - 2, maxZ: RACE_ISLAND.hz + 2 }
+const { cx: ICX, cz: ICZ, hx: IHX, hz: IHZ } = RACE_ISLAND
+export const RACE_WALK: Bounds = { minX: ICX - IHX - 2, maxX: ICX + IHX + 2, minZ: ICZ - IHZ - 2, maxZ: ICZ + IHZ + 2 }
+/** 島的中心（從這裡往外找海岸線） */
+export const RACE_CENTER: [number, number] = [ICX, ICZ]
+
+/**
+ * 舊存檔：島縮小以前掉在地上的東西，現在可能在海裡。搬到廣場上（排成一排，不疊在一起）。
+ * 只動 scene 是 'raceway' 的；回傳新的陣列（沒有要搬的就回傳原本那個）
+ */
+export function rehomeDrops<T extends { x: number; z: number; scene?: string }>(ground: T[]): T[] {
+  let n = 0
+  let moved = false
+  const out = ground.map((g) => {
+    if (g.scene !== 'raceway' || raceShoreDist(g.x, g.z) < RACE_LAWN) return g
+    moved = true
+    const k = n++
+    return { ...g, x: RACE_PLAZA.x0 + 2 + (k % 6) * 1.1, z: RACE_PLAZA.z1 - 2 - Math.floor(k / 6) * 1.1 }
+  })
+  return moved ? out : ground
+}
 
 /** 小鎮這一側：北邊大道盡頭的拱門，以及回來時站的位置 */
 export const TOWN_ARCH = { x: -27.6, z: -10 }

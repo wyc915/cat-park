@@ -1,6 +1,6 @@
 // 賽道幾何：控制點 → 等距取樣的中線（含路面高度），以及「現在在賽道的哪裡」
 import * as THREE from 'three'
-import { RACE_CTRL } from '../data/raceway'
+import { DEFAULT_TRACK, trackDef } from '../data/tracks'
 
 export interface TrackSample {
   x: number
@@ -93,4 +93,17 @@ export const lateral = (t: Track, i: number, x: number, z: number) => {
   return (x - p.x) * -p.tz + (z - p.z) * p.tx
 }
 
-export const TRACK = buildTrack(RACE_CTRL)
+const built = new Map<string, Track>()
+/** 依賽道 id 建好幾何資料（建一次就快取起來） */
+export function trackOf(id: string): Track {
+  let t = built.get(id)
+  if (!t) built.set(id, (t = buildTrack(trackDef(id).ctrl)))
+  return t
+}
+/** 目前這場比賽的賽道（live binding：setTrack 之後，import 的地方讀到的就是新的） */
+export let TRACK = trackOf(DEFAULT_TRACK)
+export let TRACK_ID = DEFAULT_TRACK
+export function setTrack(id: string) {
+  TRACK_ID = trackDef(id).id
+  TRACK = trackOf(TRACK_ID)
+}

@@ -11,7 +11,8 @@ import { clay } from '../common/Building'
 import { playerPos } from '../common/Player'
 import { glowMats } from '../common/SceneLighting'
 import type { Collider, Interactable } from '../common/types'
-import { WHEEL } from './layout'
+import { CAROUSEL, CART, FUN_PLAZA, WHEEL } from './layout'
+export { CAROUSEL, CART, FUN_PLAZA }
 
 const PASTEL = ['#f6a9b8', '#ffd08a', '#a9dcc9', '#a9cdf0', '#d6bdf0']
 
@@ -23,11 +24,8 @@ const wheelAt = (side: number, front: number) => ({
   z: WHEEL.z - Math.sin(WHEEL_YAW) * side + Math.cos(WHEEL_YAW) * front,
 })
 /** 樂園的石板廣場（圓） */
-export const FUN_PLAZA = { x: 6, z: 33.5, r: 10 }
 export const BOOTH = wheelAt(-5.4, 3.4)
 const GATE = wheelAt(0, 3.6) // 下摩天輪站的地方
-export const CAROUSEL = { x: -1.5, z: 34.2, r: 3.3 }
-export const CART = { x: 2.2, z: 40.3 }
 const PRICE = { wheel: 20, carousel: 10 }
 
 export const FUN_COLLIDERS: Collider[] = [

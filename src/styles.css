@@ -519,6 +519,10 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 .race-pick:hover { background: #fff1dc; }
 .race-pick b { font-size: 17px; }
 .race-pick small { color: var(--muted); }
+.race-back { margin-bottom: 10px; }
+.race-track { grid-template-columns: 112px 1fr; align-items: center; gap: 14px; }
+.race-thumb { width: 112px; height: 68px; border-radius: 12px; background: #f6e7c6; padding: 4px; box-sizing: border-box; }
+.race-track-info { display: grid; gap: 3px; }
 .race-colors { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .race-colors button { width: 40px; height: 40px; border-radius: 50%; border: 3px solid #fff; box-shadow: var(--shadow); cursor: pointer; }
 .race-colors button.on { outline: 3px solid #d9566f; }

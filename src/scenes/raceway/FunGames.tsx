@@ -5,18 +5,15 @@ import * as THREE from 'three'
 import { useUi } from '../../store/ui'
 import { sfx } from '../../systems/audio'
 import { act, sitAt } from '../../systems/playerAction'
-import { TRACK, WALL } from '../../systems/raceTrack'
 import { clay } from '../common/Building'
 import { glowMats } from '../common/SceneLighting'
 import type { Collider, Interactable } from '../common/types'
-import { STAND, STAND_L } from './layout'
+import { PHOTO_BOARD, RINGTOSS, funAt } from './layout'
+export { PHOTO_BOARD, RINGTOSS }
 
 const PASTEL = ['#f6a9b8', '#ffd08a', '#a9dcc9', '#a9cdf0', '#d6bdf0']
 
 // ---------- 位置 ----------
-export const RINGTOSS = { x: 3.6, z: 25.4 }
-/** 拍照板在摩天輪東南邊，正面朝鏡頭（斜角視角從東南往西北看），拍起來背景就是摩天輪 */
-export const PHOTO_BOARD = { x: 12.2, z: 43.2 }
 const PHOTO_YAW = 0.72
 /** 板子自己座標的 (lx, lz) 轉成世界座標 */
 const boardAt = (lx: number, lz: number) => ({
@@ -53,31 +50,19 @@ export function gameInteractables(): Interactable[] {
 }
 
 // ---------- 花圃步道 ----------
-/** 從等候區西門，穿過主直線、繞過看台、再穿過彎道，走到小樂園北邊 */
-const WAY: [number, number][] = [
-  [82.6, 12.2], [75.5, 14.6], [66, 14.4], [57.5, 12.6], [50, 13.2], [43.5, 17.8], [36, 22.2], [26, 24.4], [17, 24.6], [12, 25.6], [9.8, 27.2],
-]
+/** 從等候區西門往西走出來，再轉往西南，從東北角走進小樂園 */
+const WAY: [number, number][] = [[82.6, 12.45], [79.4, 12.7], [77.1, 15.2], [76.1, 18.8], [funAt(9.8, 27.2).x, funAt(9.8, 27.2).z]]
 const CURVE = new THREE.CatmullRomCurve3(WAY.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal')
 const PATH_W = 1.7
 const SAMPLES = CURVE.getSpacedPoints(Math.round(CURVE.getLength() / 0.5))
-const nearTrack = (x: number, z: number, m: number) => TRACK.pts.some((p) => Math.hypot(p.x - x, p.z - z) < WALL + m)
-/** 看台一帶不擺東西 */
-const nearStand = (x: number, z: number) => {
-  const [sx, , sz] = STAND.position
-  const c = Math.cos(STAND.yaw), s = Math.sin(STAND.yaw)
-  const dx = x - sx, dz = z - sz
-  return Math.abs(c * dx - s * dz) < STAND_L / 2 + 1.5 && Math.abs(s * dx + c * dz) < 5
-}
-/** 步道每一小段要不要鋪（穿過賽道的地方留空，賽道本身就能走） */
-const PAVED = SAMPLES.map((p) => !nearTrack(p.x, p.z, 0.4))
 /** 小地圖用的步道折線 */
 export const PATH_LINE = SAMPLES.filter((_, i) => i % 3 === 0 || i === SAMPLES.length - 1).map((p) => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(' ')
 /** 離步道多遠（給種樹、腳步聲用） */
 export function nearPath(x: number, z: number, m: number) {
-  return SAMPLES.some((p, i) => PAVED[i] && Math.hypot(p.x - x, p.z - z) < PATH_W / 2 + m)
+  return SAMPLES.some((p) => Math.hypot(p.x - x, p.z - z) < PATH_W / 2 + m)
 }
 
-/** 步道的燈柱：每隔幾公尺一根，左右交錯；賽道旁和看台旁不放 */
+/** 步道的燈柱：每隔幾公尺一根，左右交錯 */
 const POSTS = (() => {
   const out: { x: number; z: number; i: number }[] = []
   const step = 14 // 取樣間隔（0.5m × 14 = 7m）
@@ -87,13 +72,12 @@ const POSTS = (() => {
     const side = (out.length % 2 ? 1 : -1) * (PATH_W / 2 + 0.8)
     const x = p.x - t.z * side
     const z = p.z + t.x * side
-    if (nearTrack(x, z, 1.6) || nearStand(x, z)) continue
     out.push({ x, z, i })
   }
   return out
 })()
 const POST_H = 2.6
-/** 相鄰兩根燈柱之間掛一串垂下來的小燈泡（中間跨過賽道的不掛） */
+/** 相鄰兩根燈柱之間掛一串垂下來的小燈泡 */
 const BULBS = (() => {
   const out: THREE.Vector3[] = []
   for (let k = 0; k + 1 < POSTS.length; k++) {
@@ -104,7 +88,6 @@ const BULBS = (() => {
       const t = j / n
       const x = a.x + (b.x - a.x) * t
       const z = a.z + (b.z - a.z) * t
-      if (nearTrack(x, z, 0.8)) continue
       out.push(new THREE.Vector3(x, POST_H - 0.08 - Math.sin(t * Math.PI) * 0.55, z))
     }
   }
@@ -130,14 +113,13 @@ const WIRES = (() => {
 const BEDS = (() => {
   const out: { x: number; z: number; c: string }[] = []
   for (let i = 2; i < SAMPLES.length - 1; i += 3) {
-    if (!PAVED[i]) continue
     const p = SAMPLES[i]
     const t = CURVE.getTangentAt(i / (SAMPLES.length - 1))
     for (const s of [-1, 1]) {
       const side = s * (PATH_W / 2 + 0.3 + ((i * 7 + s * 3) % 5) * 0.06)
       const x = p.x - t.z * side
       const z = p.z + t.x * side
-      if (nearTrack(x, z, 0.8) || nearStand(x, z) || POSTS.some((q) => Math.hypot(q.x - x, q.z - z) < 0.5)) continue
+      if (POSTS.some((q) => Math.hypot(q.x - x, q.z - z) < 0.5)) continue
       out.push({ x, z, c: PASTEL[(i + (s > 0 ? 2 : 0)) % 5] })
     }
   }
@@ -154,7 +136,7 @@ function pathGeometry() {
     const t = CURVE.getTangentAt(i / (n - 1))
     const p = SAMPLES[i]
     pos.push(p.x - t.z * (PATH_W / 2), 0.03, p.z + t.x * (PATH_W / 2), p.x + t.z * (PATH_W / 2), 0.03, p.z - t.x * (PATH_W / 2))
-    if (i && PAVED[i] && PAVED[i - 1]) {
+    if (i) {
       const a = (i - 1) * 2
       idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3)
     }
@@ -174,7 +156,7 @@ export function FunGamesStatic() {
       <mesh geometry={path} receiveShadow material={clay('#f6dcc4')} />
       {/* 步道上一格一格的石板花紋 */}
       {SAMPLES.map((p, i) =>
-        i % 4 === 2 && PAVED[i] && PAVED[i - 1] && PAVED[i + 1] ? (
+        i % 4 === 2 && i + 1 < SAMPLES.length ? (
           <mesh key={i} position={[p.x, 0.04, p.z]} rotation-x={-Math.PI / 2} receiveShadow material={clay('#fbe8d6')}>
             <circleGeometry args={[0.55, 12]} />
           </mesh>

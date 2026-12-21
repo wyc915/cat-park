@@ -13,7 +13,6 @@ import { useUi } from '../../store/ui'
 import { playerPos } from '../common/Player'
 import { GhostKart, Kart } from './Kart'
 
-const N = TRACK.pts.length
 const PUFFS = 10
 const SPARKS = 18
 const SPARK = ['#8fd0ff', '#ffb45e', '#ff8fb5'] // 甩尾越久，火花顏色越暖
@@ -23,6 +22,7 @@ const tint = new THREE.Color()
 /** 把車擺到賽道上：上下坡時車身跟著路面傾斜 */
 function place(g: THREE.Group, k: KartState) {
   g.position.set(k.x, k.y + 0.05, k.z)
+  const N = TRACK.pts.length
   const a = TRACK.pts[(k.i + N - 2) % N], b = TRACK.pts[(k.i + 2) % N]
   g.rotation.set(-Math.atan2(b.y - a.y, 2) * (Math.sin(k.yaw) * b.tx + Math.cos(k.yaw) * b.tz), k.yaw, 0, 'YXZ')
 }

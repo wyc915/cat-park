@@ -1,5 +1,8 @@
 // 小鎮拱門與賽車島共用的小零件
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
+import * as THREE from 'three'
 import { clay } from '../common/Building'
 
 /** 黑白方格（w × h 格，面向 +z） */
@@ -66,5 +69,30 @@ export function Pier({ length, y = 0.12, width = 3.4 }: { length: number; y?: nu
         </mesh>
       ))}
     </group>
+  )
+}
+
+/** 浮球繩：沿著外海圍一圈，提醒不能再往外游；每 4 顆一顆大的紅球 */
+export function BuoyRing({ pts }: { pts: { x: number; z: number }[] }) {
+  const ref = useRef<THREE.InstancedMesh>(null)
+  const m4 = useMemo(() => new THREE.Matrix4(), [])
+  useEffect(() => {
+    const c = new THREE.Color()
+    pts.forEach((_, i) => ref.current!.setColorAt(i, c.set(i % 4 ? '#fffaf0' : '#ee8a78')))
+  }, [pts])
+  useFrame(({ clock }) => {
+    const m = ref.current
+    if (!m) return
+    pts.forEach((b, i) => {
+      const s = i % 4 ? 0.13 : 0.26
+      m.setMatrixAt(i, m4.makeScale(s, s, s).setPosition(b.x, -0.16 + Math.sin(clock.elapsedTime * 1.4 + i * 0.6) * 0.05, b.z))
+    })
+    m.instanceMatrix.needsUpdate = true
+  })
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, pts.length]} castShadow frustumCulled={false}>
+      <sphereGeometry args={[1, 14, 10]} />
+      <meshStandardMaterial roughness={0.9} />
+    </instancedMesh>
   )
 }

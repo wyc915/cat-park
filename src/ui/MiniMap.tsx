@@ -2,16 +2,15 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { BUILDINGS, footD, footW } from '../data/buildings'
 import { PLAY_BOUNDS, shoreDist } from '../data/island'
-import { PIER_GAP, PLAZA_GATE, RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, TOWN_ARCH, raceShoreDist } from '../data/raceway'
+import { PIER_GAP, PLAZA_GATE, RACE_CENTER, RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, TOWN_ARCH, raceShoreDist } from '../data/raceway'
 import { AVENUES, BRIDGES, BRIDGE_HALF, CANAL, FOUNTAIN, PATHS, PLAYGROUND, PLAZA, ROAD_HALF, STREETS, TRACK as FIELD } from '../data/townMap'
 import { shoreLine } from '../scenes/common/Island'
 import { playerPos } from '../scenes/common/Player'
 import { RACE_K } from '../scenes/common/outdoor'
-import { STAND, STAND_L, WHEEL } from '../scenes/raceway/layout'
+import { WHEEL } from '../scenes/raceway/layout'
 import { BOOTH, CAROUSEL, CART, FUN_PLAZA } from '../scenes/raceway/FunPark'
 import { PATH_LINE, PHOTO_BOARD, RINGTOSS } from '../scenes/raceway/FunGames'
 import { useGame } from '../store/game'
-import { TRACK } from '../systems/raceTrack'
 
 type MapScene = 'world' | 'raceway'
 
@@ -21,7 +20,7 @@ const C = { sea: '#a9d8ec', sand: '#f6e3bd', grass: '#bfe39a', road: '#9c97a3', 
 /** 每個場景的地圖範圍（世界座標）與畫面上的貓箭頭大小 */
 const VIEW: Record<MapScene, { x0: number; z0: number; x1: number; z1: number; mark: number }> = {
   world: { x0: PLAY_BOUNDS.minX - 3, z0: PLAY_BOUNDS.minZ - 3, x1: PLAY_BOUNDS.maxX + 3, z1: PLAY_BOUNDS.maxZ + 3, mark: 3.2 },
-  raceway: { x0: -RACE_ISLAND.hx - 4, z0: -RACE_ISLAND.hz - 4, x1: RACE_ISLAND.hx + 4, z1: RACE_ISLAND.hz + 4, mark: 7 },
+  raceway: { x0: RACE_ISLAND.cx - RACE_ISLAND.hx - 4, z0: RACE_ISLAND.cz - RACE_ISLAND.hz - 4, x1: RACE_ISLAND.cx + RACE_ISLAND.hx + 4, z1: RACE_ISLAND.cz + RACE_ISLAND.hz + 4, mark: 3.2 },
 }
 
 function TownMap() {
@@ -53,29 +52,22 @@ function TownMap() {
 }
 
 function RaceMap() {
-  const land = useMemo(() => poly(shoreLine(220, raceShoreDist, 0)), [])
-  const lawn = useMemo(() => poly(shoreLine(220, raceShoreDist, RACE_LAWN)), [])
-  const track = useMemo(() => poly(TRACK.pts.filter((_, i) => i % 6 === 0)), [])
+  const land = useMemo(() => poly(shoreLine(220, raceShoreDist, 0, RACE_CENTER)), [])
+  const lawn = useMemo(() => poly(shoreLine(220, raceShoreDist, RACE_LAWN, RACE_CENTER)), [])
   const { x0, x1, z0, z1 } = RACE_PLAZA
   const pierW = 3.4 * RACE_K
-  const sd = STAND.yaw * (180 / Math.PI)
   return (
     <>
       <polygon points={land} fill={C.sand} />
       <polygon points={lawn} fill={C.grass} />
-      <rect x={x1 - 0.6} y={RACE_EXIT.z - pierW / 2} width={RACE_ISLAND.hx + 6 - x1} height={pierW} fill={C.wood} />
+      <rect x={x1 - 0.6} y={RACE_EXIT.z - pierW / 2} width={RACE_ISLAND.cx + RACE_ISLAND.hx + 6 - x1} height={pierW} fill={C.wood} />
       <polyline points={PATH_LINE} fill="none" stroke={C.stone} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-      <polygon points={track} fill="none" stroke={C.road} strokeWidth={8} strokeLinejoin="round" />
-      <polygon points={track} fill="none" stroke="#fffaf0" strokeWidth={2.4} strokeLinejoin="round" strokeDasharray="5 4" />
       <rect x={x0} y={z0} width={x1 - x0} height={z1 - z0} fill={C.stone} stroke={C.line} strokeWidth={0.5} />
-      {/* 柵欄的出口：西邊往賽道、東邊往棧橋 */}
+      {/* 柵欄的出口：西邊往小樂園、東邊往棧橋 */}
       <rect x={x0 - 0.5} y={PLAZA_GATE.z0} width={1} height={PLAZA_GATE.z1 - PLAZA_GATE.z0} fill={C.stone} />
       <rect x={x1 - 0.5} y={PIER_GAP.z0} width={1} height={PIER_GAP.z1 - PIER_GAP.z0} fill={C.stone} />
       <rect x={RACE_KIOSK.x - 1.6} y={RACE_KIOSK.z - 0.7} width={3.2} height={1.4} rx={0.4} fill={C.home} />
       <rect x={RACE_PODIUM.x - 0.95} y={RACE_PODIUM.z - 2.5} width={1.9} height={5} rx={0.4} fill="#ffd08a" />
-      <g transform={`translate(${STAND.position[0]} ${STAND.position[2]}) rotate(${-sd}) translate(0 -2.3)`}>
-        <rect x={-STAND_L / 2} y={-2.4} width={STAND_L} height={4.8} rx={0.8} fill={C.house} stroke={C.line} strokeWidth={0.5} />
-      </g>
       <circle cx={FUN_PLAZA.x} cy={FUN_PLAZA.z} r={FUN_PLAZA.r} fill={C.stone} />
       <circle cx={CAROUSEL.x} cy={CAROUSEL.z} r={CAROUSEL.r} fill="#ffd9e0" stroke={C.line} strokeWidth={0.5} />
       <rect x={BOOTH.x - 1} y={BOOTH.z - 1} width={2} height={2} rx={0.5} fill={C.home} />

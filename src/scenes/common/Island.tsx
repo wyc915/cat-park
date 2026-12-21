@@ -25,6 +25,10 @@ export interface ShoreSpec {
   box: [x0: number, x1: number, z0: number, z1: number]
   step: number
   glints: number
+  /** 海岸線從哪裡往外找（島不在原點時要給） */
+  center?: [number, number]
+  /** 形狀不規則、不能從中心往外找時，直接給算好的海岸線 */
+  line?: { x: number; z: number; nx: number; nz: number }[]
 }
 const TOWN_SHORE: ShoreSpec = { dist: shoreDist, ground: groundY, box: [-78, 78, -74, 84], step: 1, glints: 70 }
 
@@ -53,7 +57,7 @@ function terrainGeometry({ dist: shoreDist, ground: groundY, box, step }: ShoreS
 }
 
 /** 沿著海岸線取樣（從原點往每個方向找 dist = level 的點與朝外的法線）；島要大致是凸的 */
-export function shoreLine(n: number, shoreDist: (x: number, z: number) => number = TOWN_SHORE.dist, level = 0) {
+export function shoreLine(n: number, shoreDist: (x: number, z: number) => number = TOWN_SHORE.dist, level = 0, [cx, cz]: [number, number] = [0, 0]) {
   const out: { x: number; z: number; nx: number; nz: number }[] = []
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2
@@ -63,11 +67,11 @@ export function shoreLine(n: number, shoreDist: (x: number, z: number) => number
     let hi = 200
     for (let k = 0; k < 26; k++) {
       const m = (lo + hi) / 2
-      if (shoreDist(dx * m, dz * m) < level) lo = m
+      if (shoreDist(cx + dx * m, cz + dz * m) < level) lo = m
       else hi = m
     }
-    const x = dx * lo
-    const z = dz * lo
+    const x = cx + dx * lo
+    const z = cz + dz * lo
     const e = 0.2
     const gx = shoreDist(x + e, z) - shoreDist(x - e, z)
     const gz = shoreDist(x, z + e) - shoreDist(x, z - e)
@@ -179,7 +183,7 @@ export function IslandGround({ grass }: { grass: string }) {
 /** 漸層沙灘、海、兩道浪花和海面波光 */
 export function Shore({ spec, n = SHORE_N }: { spec: ShoreSpec; n?: number }) {
   const terrain = useMemo(() => terrainGeometry(spec), [spec])
-  const line = useMemo(() => shoreLine(n, spec.dist), [n, spec])
+  const line = useMemo(() => spec.line ?? shoreLine(n, spec.dist, 0, spec.center), [n, spec])
   const sandMat = useMemo(() => toonMat('#ffffff', { vertexColors: true }), [])
   const sea = useMemo(() => new THREE.MeshLambertMaterial({ color: '#8fdce0', transparent: true, opacity: 0.42, depthWrite: false }), [])
   useEffect(() => () => terrain.dispose(), [terrain])

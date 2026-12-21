@@ -52,12 +52,13 @@ const TackleScene = more('TackleScene')
 const VisitScene = lazy(() => import('./scenes/interiors/VisitScene').then((m) => ({ default: m.VisitScene })))
 
 const RacewayScene = lazy(() => import('./scenes/raceway/RacewayScene').then((m) => ({ default: m.RacewayScene })))
+const CircuitScene = lazy(() => import('./scenes/raceway/CircuitScene').then((m) => ({ default: m.CircuitScene })))
 
 const SCENES: Record<Exclude<SceneId, 'creator'>, ComponentType> = {
   world: WorldScene, cafe: CafeScene, store: StoreScene, home: HomeScene, furniture: FurnitureStoreScene, boutique: BoutiqueScene,
   restaurant: RestaurantScene, bar: BarScene, supermarket: SupermarketScene, post: PostScene, library: LibraryScene, salon: SalonScene,
   townhall: TownhallScene, museum: MuseumScene, visit: VisitScene, florist: FloristScene, bakery: BakeryScene, sweets: SweetsScene,
-  photo: PhotoScene, clinic: ClinicScene, observatory: ObservatoryScene, greenhouse: GreenhouseScene, bath: BathScene, tackle: TackleScene, raceway: RacewayScene,
+  photo: PhotoScene, clinic: ClinicScene, observatory: ObservatoryScene, greenhouse: GreenhouseScene, bath: BathScene, tackle: TackleScene, raceway: RacewayScene, circuit: CircuitScene,
 }
 
 import { birthdayNpcs } from './systems/residents'
@@ -166,7 +167,7 @@ export default function App() {
       </Canvas>
       {scene === 'creator' ? <CreatorPanel /> : <Hud />}
       {scene === 'world' && <RunHud />}
-      {scene === 'raceway' && <RaceHud />}
+      {(scene === 'raceway' || scene === 'circuit') && <RaceHud />}
       <Modals />
       <SkyFx />
       <Toast />
