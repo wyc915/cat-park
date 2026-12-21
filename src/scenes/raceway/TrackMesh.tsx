@@ -1,6 +1,7 @@
 // 賽道：路面、紅白路緣、虛線、起跑線、甜甜圈輪胎牆，以及立體交叉橋的橋體
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { TRACK, WALL, type TrackSample } from '../../systems/raceTrack'
 import { clay } from '../common/Building'
 import { CatArch } from './parts'
@@ -12,21 +13,22 @@ const HW = TRACK.halfWidth
 const OPEN = 5.2
 const DECK = 0.32
 
-type Edge = (p: TrackSample) => [lat: number, y: number]
+/** seg：這一小段的編號（從 P[seg] 到 P[seg+1]），兩端用同一個 seg，橋洞的開口才會是垂直切齊的 */
+type Edge = (p: TrackSample, seg: number) => [lat: number, y: number]
 /** 沿著賽道拉一條帶子：a、b 是兩側（右邊為正）；pick 決定這一段的顏色，null = 不畫 */
 function strip(a: Edge, b: Edge, pick: (i: number) => string | null) {
   const pos: number[] = []
   const col: number[] = []
   const c = new THREE.Color()
-  const at = (p: TrackSample, e: Edge) => {
-    const [l, y] = e(p)
+  const at = (p: TrackSample, e: Edge, seg: number) => {
+    const [l, y] = e(p, seg)
     return [p.x - p.tz * l, y, p.z + p.tx * l]
   }
   for (let i = 0; i < N; i++) {
     const k = pick(i)
     if (!k) continue
     const p = P[i], q = P[(i + 1) % N]
-    const A = at(p, a), B = at(p, b), C = at(q, a), D = at(q, b)
+    const A = at(p, a, i), B = at(p, b, i), C = at(q, a, i), D = at(q, b, i)
     pos.push(...A, ...B, ...C, ...B, ...D, ...C)
     c.set(k)
     for (let j = 0; j < 6; j++) col.push(c.r, c.g, c.b)
@@ -34,14 +36,20 @@ function strip(a: Edge, b: Edge, pick: (i: number) => string | null) {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
-  g.computeVertexNormals()
-  return g
+  // 共用頂點再算法線：斜坡又轉彎時每個三角形不是同一個平面，各算各的會看到一條條斜線
+  const smooth = mergeVertices(g)
+  g.dispose()
+  smooth.computeVertexNormals()
+  return smooth
 }
 const flat = (l: number, dy: number): Edge => (p) => [l, p.y + dy]
 const every = (n: number, a: string, b: string | null) => (i: number) => (Math.floor(i / n) % 2 ? b : a)
 const nearBridge = (p: TrackSample) => Math.abs(p.s - TRACK.crossing.sOver) < OPEN
-/** 橋體側面：斜坡是實心的，跨過橋下賽道的那段只有橋板 */
-const bottom = (p: TrackSample) => (nearBridge(p) ? p.y - DECK : -0.1)
+/** 這一小段是不是在橋洞上（任一端在淨空範圍內就算） */
+const openSeg = (i: number) => nearBridge(P[i]) || nearBridge(P[(i + 1) % N])
+/** 橋體側面：斜坡是實心的，跨過橋下賽道的那段只有橋板。
+ *  以「段」判斷，開口兩端才是垂直的；用點判斷的話，交界那段會斜成一片尖尖的三角形垂在橋下 */
+const bottom = (p: TrackSample, seg: number) => (openSeg(seg) ? p.y - DECK : -0.1)
 const raised = (c: string) => (i: number) => (P[i].y > 0.02 ? c : null)
 const OUTER = WALL + 0.5
 
@@ -54,9 +62,9 @@ const ROAD = [
 ]
 const VERGE = strip(flat(-OUTER, 0.03), flat(OUTER, 0.03), (i) => (P[i].y > 0.02 ? null : '#ffffff'))
 const BRIDGE = [
-  strip((p) => [-OUTER, p.y + 0.03], (p) => [-OUTER, bottom(p)], raised('#eadcc4')),
-  strip((p) => [OUTER, bottom(p)], (p) => [OUTER, p.y + 0.03], raised('#eadcc4')),
-  strip((p) => [OUTER, p.y - DECK], (p) => [-OUTER, p.y - DECK], (i) => (nearBridge(P[i]) ? '#d8c8ae' : null)), // 橋板底面
+  strip((p) => [-OUTER, p.y + 0.03], (p, i) => [-OUTER, bottom(p, i)], raised('#eadcc4')),
+  strip((p, i) => [OUTER, bottom(p, i)], (p) => [OUTER, p.y + 0.03], raised('#eadcc4')),
+  strip((p) => [OUTER, p.y - DECK], (p) => [-OUTER, p.y - DECK], (i) => (openSeg(i) ? '#d8c8ae' : null)), // 橋板底面
 ]
 const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
 
@@ -107,9 +115,9 @@ function TireChunk({ from }: { from: number }) {
   )
 }
 
-/** 斜坡在橋洞兩邊的端面：要剛好接在實心側面開始的地方，不然會有縫 */
-const OVER = P.findIndex(nearBridge)
-const ENDS = [P[OVER], P[OVER + P.filter(nearBridge).length]]
+/** 斜坡在橋洞兩邊的端面：放在開口的第一段起點與最後一段終點，剛好接在實心側面結束的地方 */
+const OPEN_SEGS = P.map((_, i) => i).filter(openSeg)
+const ENDS = [P[OPEN_SEGS[0]], P[(OPEN_SEGS[OPEN_SEGS.length - 1] + 1) % N]]
 
 export function TrackMesh({ verge }: { verge: string }) {
   const a = P[0]
@@ -117,7 +125,8 @@ export function TrackMesh({ verge }: { verge: string }) {
   return (
     <>
       <mesh geometry={VERGE} material={clay(verge)} receiveShadow />
-      {ROAD.map((g, i) => <mesh key={i} geometry={g} material={MAT} receiveShadow />)}
+      {/* 第一條是整個橋面：也要投影，不然斜坡的影子只有兩道側牆，中間會漏光成一條條的 */}
+      {ROAD.map((g, i) => <mesh key={i} geometry={g} material={MAT} receiveShadow castShadow={i === 0} />)}
       {BRIDGE.map((g, i) => <mesh key={i} geometry={g} material={MAT} receiveShadow castShadow />)}
       {ENDS.map((p, i) => (
         <mesh key={i} position={[p.x, (p.y - 0.1) / 2, p.z]} rotation-y={Math.atan2(p.tx, p.tz)} receiveShadow castShadow material={clay('#eadcc4')}>

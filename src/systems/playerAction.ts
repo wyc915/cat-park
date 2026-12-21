@@ -15,6 +15,7 @@ export interface Seat {
   yaw: number
   pose: SeatPose
   back: { x: number; z: number } // 站起來時回到的位置
+  lock?: boolean // 搭摩天輪：轉完一圈才下得來，鏡頭也跟著升高
 }
 
 /** 一次性的貓咪動作：打滾、磨爪、撲、伸爪 */
@@ -31,6 +32,7 @@ export interface AnimState {
 
 export const act = {
   seat: null as Seat | null,
+  exitTo: null as null | { x: number; z: number; yaw: number }, // 遊樂設施結束後把貓放到這裡
   anim: null as AnimState | null,
   tool: null as ToolKind | null,
   phase: 'hold' as ToolPhase,

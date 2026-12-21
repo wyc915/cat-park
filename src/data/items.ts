@@ -50,6 +50,7 @@ const list: ItemDef[] = [
   { id: 'cupNoodle', name: '杯麵', icon: '🍜', cat: 'food', price: 50, energy: 32, desc: '等三分鐘，貓舌頭再等十分鐘' },
   { id: 'bento', name: '日式便當', icon: '🍱', cat: 'food', price: 95, energy: 50, desc: '小小一格一格，每格都有驚喜' },
   { id: 'chips', name: '薯條', icon: '🍟', cat: 'food', price: 45, energy: 22, desc: '剛炸好的，記得趁熱' },
+  { id: 'cottonCandy', name: '彩虹棉花糖', icon: '☁️', cat: 'food', price: 35, energy: 12, desc: '賽車島點心車現做的，粉紅、黃、藍三種顏色捲在一起' },
   { id: 'popcorn', name: '爆米花', icon: '🍿', cat: 'food', price: 40, energy: 18, desc: '邊走邊吃會掉一路' },
   { id: 'lollipop', name: '棒棒糖', icon: '🍭', cat: 'food', price: 25, energy: 8, desc: '轉啊轉的彩色糖果' },
   { id: 'chocoBar', name: '巧克力棒', icon: '🍫', cat: 'food', price: 40, energy: 18, desc: '貓咪專用、不含可可的巧克力' },

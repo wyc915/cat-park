@@ -167,8 +167,9 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
       cx = Math.max(camClamp.minX, Math.min(camClamp.maxX, cx))
       cz = Math.max(camClamp.minZ, Math.min(camClamp.maxZ, cz))
     }
-    camTarget.current.set(cx, 0.5, cz)
-    return out.set(cx + camOffset[0] * k, 0.5 + camOffset[1] * k, cz + camOffset[2] * k)
+    const lift = act.seat?.lock ? act.seat.y : 0 // 搭摩天輪時鏡頭跟著升高
+    camTarget.current.set(cx, 0.5 + lift, cz)
+    return out.set(cx + camOffset[0] * k, 0.5 + lift + camOffset[1] * k, cz + camOffset[2] * k)
   }
   function snapCamera() {
     camPos(camera.position)
@@ -216,11 +217,21 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
 
     // 坐著時：一移動就站起來
     const seat = act.seat
-    if (seat && mag > 0) {
+    if (seat?.lock) {
+      // 摩天輪上：不能走，轉完一圈才下來
+      mag = 0
+      input.target = null
+    } else if (seat && mag > 0) {
       pos.current = { ...seat.back }
       standUp()
     }
     const sitting = act.seat
+    if (act.exitTo) {
+      // 遊樂設施結束：放到出口（鏡頭會慢慢跟過去）
+      pos.current = { x: act.exitTo.x, z: act.exitTo.z }
+      yaw.current = act.exitTo.yaw
+      act.exitTo = null
+    }
 
     // 一次性動作：移動就中斷，做完就結束（撲過去的會停在落點）
     let anim = act.anim

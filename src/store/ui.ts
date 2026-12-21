@@ -17,6 +17,7 @@ export type Modal =
   | { kind: 'catalog'; store?: boolean }
   | { kind: 'catch'; mode: 'fish' | 'bug'; spot: string; bug?: string }
   | { kind: 'gacha' }
+  | { kind: 'ringtoss' }
   | { kind: 'quests' }
   | { kind: 'race' }
   | { kind: 'guide' }

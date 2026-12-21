@@ -8,6 +8,8 @@ import { shoreLine } from '../scenes/common/Island'
 import { playerPos } from '../scenes/common/Player'
 import { RACE_K } from '../scenes/common/outdoor'
 import { STAND, STAND_L, WHEEL } from '../scenes/raceway/layout'
+import { BOOTH, CAROUSEL, CART, FUN_PLAZA } from '../scenes/raceway/FunPark'
+import { PATH_LINE, PHOTO_BOARD, RINGTOSS } from '../scenes/raceway/FunGames'
 import { useGame } from '../store/game'
 import { TRACK } from '../systems/raceTrack'
 
@@ -62,6 +64,7 @@ function RaceMap() {
       <polygon points={land} fill={C.sand} />
       <polygon points={lawn} fill={C.grass} />
       <rect x={x1 - 0.6} y={RACE_EXIT.z - pierW / 2} width={RACE_ISLAND.hx + 6 - x1} height={pierW} fill={C.wood} />
+      <polyline points={PATH_LINE} fill="none" stroke={C.stone} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
       <polygon points={track} fill="none" stroke={C.road} strokeWidth={8} strokeLinejoin="round" />
       <polygon points={track} fill="none" stroke="#fffaf0" strokeWidth={2.4} strokeLinejoin="round" strokeDasharray="5 4" />
       <rect x={x0} y={z0} width={x1 - x0} height={z1 - z0} fill={C.stone} stroke={C.line} strokeWidth={0.5} />
@@ -73,6 +76,12 @@ function RaceMap() {
       <g transform={`translate(${STAND.position[0]} ${STAND.position[2]}) rotate(${-sd}) translate(0 -2.3)`}>
         <rect x={-STAND_L / 2} y={-2.4} width={STAND_L} height={4.8} rx={0.8} fill={C.house} stroke={C.line} strokeWidth={0.5} />
       </g>
+      <circle cx={FUN_PLAZA.x} cy={FUN_PLAZA.z} r={FUN_PLAZA.r} fill={C.stone} />
+      <circle cx={CAROUSEL.x} cy={CAROUSEL.z} r={CAROUSEL.r} fill="#ffd9e0" stroke={C.line} strokeWidth={0.5} />
+      <rect x={BOOTH.x - 1} y={BOOTH.z - 1} width={2} height={2} rx={0.5} fill={C.home} />
+      <rect x={RINGTOSS.x - 1.7} y={RINGTOSS.z - 1} width={3.4} height={1.8} rx={0.5} fill="#a9cdf0" />
+      <rect x={-1.3} y={-0.4} width={2.6} height={0.8} rx={0.3} fill="#ffd08a" transform={`translate(${PHOTO_BOARD.x} ${PHOTO_BOARD.z}) rotate(${(-0.72 * 180) / Math.PI})`} />
+      <rect x={CART.x - 1.4} y={CART.z - 0.7} width={2.8} height={1.4} rx={0.5} fill="#a9dcc9" />
       <circle cx={WHEEL.x} cy={WHEEL.z} r={5} fill="none" stroke="#f6a9b8" strokeWidth={1.8} />
       <circle cx={WHEEL.x} cy={WHEEL.z} r={1.2} fill="#f6a9b8" />
     </>

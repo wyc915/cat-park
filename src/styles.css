@@ -253,6 +253,19 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 .gacha.spin span { animation: gacha-shake 0.25s infinite; }
 @keyframes gacha-shake { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } }
 
+/* 套圈圈：上面一排柱子與獎品，下面是左右擺動的圈 */
+.ringtoss { position: relative; height: 150px; margin: 8px 12px 4px; }
+.ringtoss-lane { position: absolute; inset: 0 0 40px; border-radius: 14px; background: linear-gradient(#fff6e8, #ffe3e8); }
+.ringtoss-peg { position: absolute; bottom: 8px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
+.ringtoss-prize { font-size: 30px; line-height: 1; }
+.ringtoss-stick { width: 6px; height: 34px; border-radius: 3px; background: #e7b779; }
+.ringtoss-peg.won .ringtoss-prize { animation: gacha-shake 0.3s 3; }
+.ringtoss-ring { position: absolute; width: 34px; height: 12px; border: 5px solid #f2857c; border-radius: 50%; transform: translateX(-50%); box-sizing: border-box; }
+.ringtoss-ring.aim { bottom: 4px; transition: bottom 0.4s ease-in; }
+.ringtoss-ring.aim.fly { bottom: 70px; }
+.ringtoss-ring.landed.hit { bottom: 56px; border-color: #ffb84d; }
+.ringtoss-ring.landed.miss { bottom: 46px; opacity: 0.45; transform: translateX(-50%) rotate(30deg); }
+
 .scan-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
 .scan-item { display: flex; flex-direction: column; align-items: center; min-width: 64px; padding: 8px; }
 .scan-item.done { background: #e6f6ea; }

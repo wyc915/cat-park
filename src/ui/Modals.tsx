@@ -8,6 +8,7 @@ import { SALE_RATE, WEEKDAYS, dailySale, weeklyPick } from '../systems/daily'
 import { hotPicks, marketRate } from '../systems/market'
 import { PriceTag } from './PriceTag'
 import { RaceMenu } from './RaceMenu'
+import { RingToss } from './RingToss'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { setVolumes, sfx, voice } from '../systems/audio'
@@ -121,6 +122,8 @@ function ModalBody() {
       return <CatchGame mode={modal.mode} bug={modal.bug} spot={modal.spot} />
     case 'gacha':
       return <Gacha />
+    case 'ringtoss':
+      return <RingToss />
     case 'guide':
       return <TownGuide />
     case 'race':

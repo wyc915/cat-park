@@ -33,6 +33,8 @@ import { KartDriver } from './KartDriver'
 import { TrackMesh } from './TrackMesh'
 import { Checker, Pier } from './parts'
 import { STAND, STAND_L, WHEEL } from './layout'
+import { GAME_COLLIDERS, PATH_COLLIDERS, FunGamesStatic, PathLights, gameInteractables, nearPath } from './FunGames'
+import { FUN_COLLIDERS, FUN_PLAZA, FunPark, FunParkStatic, funInteractables } from './FunPark'
 
 const { hx, hz } = RACE_ISLAND
 const PASTEL = ['#f6a9b8', '#ffd08a', '#a9dcc9', '#a9cdf0', '#d6bdf0']
@@ -43,8 +45,9 @@ const SHORE: ShoreSpec = { dist: raceShoreDist, ground: raceGroundY, box: [-hx -
 const LAWN = new THREE.ShapeGeometry(new THREE.Shape(shoreLine(300, raceShoreDist, RACE_LAWN).map((p) => new THREE.Vector2(p.x, -p.z)))).rotateX(-Math.PI / 2)
 
 /** 廣場、棧橋上岸處、摩天輪附近不放沙灘上的東西 */
+const inFun = (x: number, z: number, m: number) => Math.hypot(x - FUN_PLAZA.x, z - FUN_PLAZA.z) < FUN_PLAZA.r + m || Math.hypot(x - WHEEL.x, z - WHEEL.z) < 12
 const busy = (x: number, z: number) =>
-  (x > 78 && z > -4 && z < 28) || Math.hypot(x - WHEEL.x, z - WHEEL.z) < 12 || TRACK.pts.some((p) => Math.hypot(p.x - x, p.z - z) < WALL + 3)
+  (x > 78 && z > -4 && z < 28) || inFun(x, z, 1) || nearPath(x, z, 1.2) || TRACK.pts.some((p) => Math.hypot(p.x - x, p.z - z) < WALL + 3)
 /** 沿著海岸線每隔 gap 取一個點（level 是離岸距離），回傳位置與面向大海的角度 */
 function along(level: number, gap: number, from = 0) {
   const line = shoreLine(900, raceShoreDist, level)
@@ -125,7 +128,7 @@ const PLANTS = (() => {
     const z = (rnd() * 2 - 1) * (hz - 10)
     if (x > 66 && z > -8 && z < 30) continue
     if (raceShoreDist(x, z) > RACE_LAWN - 2.5) continue
-    if (Math.hypot(x - WHEEL.x, z - WHEEL.z) < 12) continue
+    if (inFun(x, z, 2.5) || nearPath(x, z, 1.8)) continue
     if (TRACK.pts.some((p) => Math.hypot(p.x - x, p.z - z) < WALL + 2.6)) continue
     if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 4.2)) continue
     out.push({ x, z, k: rnd(), s: 1 + rnd() * 0.6 })
@@ -151,50 +154,6 @@ const FENCES: [[number, number], [number, number]][] = [
 /** 把小鎮的東西縮成賽車島的比例，放在 (x, z) */
 function Small({ x = 0, z = 0, children }: { x?: number; z?: number; children: React.ReactNode }) {
   return <group position={[x, 0, z]} scale={RACE_K}>{children}</group>
-}
-
-function FerrisWheel() {
-  const spin = useRef<THREE.Group>(null)
-  const cabins = useRef<(THREE.Group | null)[]>([])
-  useFrame((_, dt) => {
-    const g = spin.current
-    if (!g) return
-    g.rotation.z += Math.min(dt, 0.05) * 0.12
-    for (const c of cabins.current) if (c) c.rotation.z = -g.rotation.z
-  })
-  const R = 7.6
-  return (
-    <group position={[WHEEL.x, 0, WHEEL.z]} rotation-y={0.5}>
-      <RoundedBox args={[9, 0.5, 5]} radius={0.2} position-y={0.25} castShadow receiveShadow material={clay('#fff3e2')} />
-      {[-1, 1].flatMap((z) =>
-        [-1, 1].map((x) => (
-          <mesh key={`${x}${z}`} position={[x * 1.9, 4.7, z * 1.1]} rotation-z={x * 0.4} castShadow material={clay('#fff3e2')}>
-            <cylinderGeometry args={[0.2, 0.24, 10, 10]} />
-          </mesh>
-        )),
-      )}
-      <group ref={spin} position-y={9.3}>
-        {[-0.7, 0.7].map((z) => (
-          <group key={z} position-z={z}>
-            <mesh castShadow material={clay('#f6a9b8')}><torusGeometry args={[R, 0.2, 8, 48]} /></mesh>
-            {[0, 1, 2, 3].map((i) => (
-              <mesh key={i} rotation-z={(i * Math.PI) / 4} material={clay('#ffd9e0')}><cylinderGeometry args={[0.1, 0.1, R * 2, 6]} /></mesh>
-            ))}
-          </group>
-        ))}
-        <mesh rotation-x={Math.PI / 2} material={clay('#f2857c')}><cylinderGeometry args={[0.7, 0.7, 2.4, 20]} /></mesh>
-        {Array.from({ length: 8 }, (_, i) => {
-          const a = ((i + 0.5) * Math.PI) / 4
-          return (
-            <group key={i} position={[Math.cos(a) * R, Math.sin(a) * R, 0]} ref={(g) => void (cabins.current[i] = g)}>
-              <RoundedBox args={[1.5, 0.95, 1.2]} radius={0.28} position-y={-0.95} castShadow material={clay(PASTEL[i % 5])} />
-              <mesh position-y={-0.12} castShadow material={clay('#fff3e2')}><coneGeometry args={[1.05, 0.6, 16]} /></mesh>
-            </group>
-          )
-        })}
-      </group>
-    </group>
-  )
 }
 
 function GrandStand() {
@@ -259,6 +218,9 @@ const COLLIDERS: Collider[] = [
   ...FENCES.map(([[ax, az], [bx, bz]]): Collider => ({ kind: 'box', x: (ax + bx) / 2, z: (az + bz) / 2, w: Math.abs(bx - ax) + 0.25, d: Math.abs(bz - az) + 0.25 })),
   ...BENCHES.map(([x, z]): Collider => ({ kind: 'box', x, z, w: 0.5 * BENCH_SCALE * RACE_K, d: 1.45 * BENCH_SCALE * RACE_K })),
   ...row(WHEEL.x, WHEEL.z, 0.5, -3, 3, 0, 2.5),
+  ...FUN_COLLIDERS,
+  ...GAME_COLLIDERS,
+  ...PATH_COLLIDERS,
   ...row(STAND.position[0], STAND.position[2], STAND.yaw, -7.5, 7.5, -1.9, 2.3),
   ...[-1, 1].map((e): Collider => ({ kind: 'circle', x: ARCH.x - ARCH.tz * 4.8 * e, z: ARCH.z + ARCH.tx * 4.8 * e, r: 0.45 })),
   { kind: 'circle', x: 83, z: 20.8, r: 0.12 },
@@ -275,7 +237,7 @@ const shadowFocus = (): [number, number] | null =>
 /** 腳步聲 */
 function surfaceAt(x: number, z: number): Surface {
   if (x > PX1 - 0.6 && Math.abs(z - RACE_EXIT.z) < 1.3) return 'wood'
-  if ((x > PX0 && x < PX1 && z > PZ0 && z < PZ1) || onRoad(x, z)) return 'stone'
+  if ((x > PX0 && x < PX1 && z > PZ0 && z < PZ1) || onRoad(x, z) || Math.hypot(x - FUN_PLAZA.x, z - FUN_PLAZA.z) < FUN_PLAZA.r || nearPath(x, z, 0)) return 'stone'
   return 'grass'
 }
 
@@ -356,6 +318,8 @@ export function RacewayScene() {
           useUi.getState().showToast('站上冠軍台！去櫃台報名居民大賽，真的拿一次第一吧。')
         },
       },
+      ...funInteractables(),
+      ...gameInteractables(),
       ...gatherInteractables(TREES, { prefix: 'race-tree', fruit: false, scene: 'raceway' }),
     ]
   }, [])
@@ -388,7 +352,8 @@ export function RacewayScene() {
       </mesh>
       <RaceFade />
       <TrackMesh verge={look.park} />
-      <FerrisWheel />
+      <FunPark />
+      <PathLights />
       <Merged key={season} cell={32} fade>
         {PLANTS.map((p, i) =>
           p.k < 0.62 ? (
@@ -400,6 +365,8 @@ export function RacewayScene() {
           ),
         )}
         <GrandStand />
+        <FunParkStatic />
+        <FunGamesStatic />
         <Kiosk />
         {/* 等候區：石板地廣場、柵欄、長椅、路燈，以及展示的卡丁車 */}
         <mesh rotation-x={-Math.PI / 2} position={[(PX0 + PX1) / 2, 0.02, (PZ0 + PZ1) / 2]} receiveShadow material={clay('#fbe8d6')}><planeGeometry args={[PX1 - PX0 + 0.2, PZ1 - PZ0 + 0.2]} /></mesh>
