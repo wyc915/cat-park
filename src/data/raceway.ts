@@ -50,7 +50,11 @@ export const RACE_WADE = 1.2
 /** 從小鎮過來時站的位置（橋頭旁，面向賽道） */
 export const RACE_ARRIVE: [number, number, number] = [88, 17, -Math.PI / 2]
 /** 走回小鎮的觸發區 */
-export const RACE_EXIT = { x: 94.6, z: 17, w: 7, d: 3.4 } // 整段棧橋上岸的地方都算
+export const RACE_EXIT = { x: 95.2, z: 17, w: 5.8, d: 2.6 } // 走出等候區東邊的柵欄口、踏上棧橋就回小鎮
+/** 等候區（石板廣場）的範圍；四周圍柵欄，西邊朝賽道留出口，東邊接棧橋 */
+export const RACE_PLAZA = { x0: 81.8, x1: 92, z0: 1.8, z1: 22.2 }
+export const PLAZA_GATE = { z0: 10, z1: 14 } // 西邊出口
+export const PIER_GAP = { z0: 15.6, z1: 18.4 } // 東邊接棧橋的開口
 /** 報名櫃台 */
 export const RACE_KIOSK = { x: 85, z: 10 }
 /** 頒獎台：背對大海、面向賽道（-x） */

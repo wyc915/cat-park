@@ -12,7 +12,7 @@ import { pinch, scaleZoom, useZoom, zoomToScale } from '../../systems/zoom'
 import { PLAYER_R, resolveCollisions, type Bounds, type Collider, type Interactable, type Trigger } from './types'
 
 /** 玩家目前位置（給居民轉頭、蝴蝶逃跑等使用） */
-export const playerPos = { x: 0, z: 0 }
+export const playerPos = { x: 0, z: 0, yaw: 0 } // yaw：面向（小地圖用）
 
 interface Props {
   colliders: Collider[]
@@ -342,6 +342,7 @@ export function Player({ colliders, bounds, interactables, triggers = [], camOff
     }
     playerPos.x = pos.current.x
     playerPos.z = pos.current.z
+    playerPos.yaw = yaw.current
     const b = best as Interactable | null
     ui.setNearby(b && !ui.decor ? { id: b.id, label: b.label } : null)
 

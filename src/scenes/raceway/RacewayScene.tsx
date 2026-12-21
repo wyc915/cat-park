@@ -3,10 +3,14 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import { RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_LAWN, RACE_PODIUM, RACE_WALK, TOWN_RETURN, raceGroundY, raceShoreDist } from '../../data/raceway'
+import { PIER_GAP, PLAZA_GATE, RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, RACE_WALK, TOWN_RETURN, raceGroundY, raceShoreDist } from '../../data/raceway'
+import { SEA_Y } from '../../data/island'
 import { useGame } from '../../store/game'
 import { registerInteractables, useUi } from '../../store/ui'
 import { ambient, sfx, type Surface } from '../../systems/audio'
+import { act, emote, sitAt } from '../../systems/playerAction'
+import { fadeUniforms } from '../../systems/occlusionFade'
+import { sunbathe } from '../../systems/sunbathe'
 import { input } from '../../systems/input'
 import { TRACK, WALL } from '../../systems/raceTrack'
 import { onRoad, walkHeight } from '../../systems/racewayWalk'
@@ -14,10 +18,12 @@ import { KART_COLORS, race, resetRace, useRace } from '../../systems/raceway'
 import { SEASON_LOOK } from '../../systems/seasonLook'
 import { clay } from '../common/Building'
 import { Merged } from '../common/Merged'
-import { OUT_CAMS, OUT_SHADOW } from '../common/outdoor'
-import { Player } from '../common/Player'
-import { Bench, Bush, Flowers, LampPost, Tree, tm } from '../common/Props'
-import { Lounger, Palm, Shore, shoreLine, type ShoreSpec } from '../common/Island'
+import { OUT_CAMS, OUT_SHADOW, RACE_CAT, RACE_K } from '../common/outdoor'
+import { Player, playerPos } from '../common/Player'
+import { BENCH_SCALE, Bench, Bush, Fence, Flowers, LampPost, Tree, tm } from '../common/Props'
+import { LOUNGER_S, LOUNGER_Y, Lounger, Palm, Shore, shoreLine, type ShoreSpec } from '../common/Island'
+import { Gathering, gatherInteractables } from '../common/Gathering'
+import { BugSpot, FishShadows, type Pond } from '../common/Wildlife'
 import { SceneLighting } from '../common/SceneLighting'
 import { WeatherFx } from '../common/WeatherFx'
 import type { Collider, Interactable, Trigger } from '../common/types'
@@ -26,9 +32,9 @@ import { Kart } from './Kart'
 import { KartDriver } from './KartDriver'
 import { TrackMesh } from './TrackMesh'
 import { Checker, Pier } from './parts'
+import { STAND, STAND_L, WHEEL } from './layout'
 
 const { hx, hz } = RACE_ISLAND
-const WHEEL = { x: 12, z: 33 } // 摩天輪
 const PASTEL = ['#f6a9b8', '#ffd08a', '#a9dcc9', '#a9cdf0', '#d6bdf0']
 
 /** 沙灘、海、浪花：和小鎮同一套 */
@@ -53,7 +59,7 @@ function along(level: number, gap: number, from = 0) {
   })
   return out
 }
-const PALMS = along(-4.2, 15, 6).filter((p) => !busy(p.x, p.z)).map((p, i) => ({ ...p, s: 0.95 + ((i * 7) % 5) * 0.06 }))
+const PALMS = along(-4.2, 15, 6).filter((p) => !busy(p.x, p.z)).map((p, i) => ({ ...p, s: (0.95 + ((i * 7) % 5) * 0.06) * RACE_K }))
 /** 躺椅：南北兩邊的沙灘各兩組，面向大海 */
 const LOUNGERS = along(-2.4, 4)
   .filter((p) => Math.abs(p.x) < 50 && Math.abs(p.z) > 40 && !busy(p.x, p.z) && Math.abs(p.x - 30) > 9 && Math.abs(p.x + 30) > 9)
@@ -67,6 +73,23 @@ const ROCKS = along(0.4, 2.2)
 const ROCK_C = ['#b9b2a8', '#a9a299', '#c6bfb4']
 /** 浮球繩：圍住整座島，提醒不能再往外游 */
 const BUOYS = along(6.5, 1.6).filter((p) => !(p.x > 80 && Math.abs(p.z - 17) < 4))
+
+/** 海釣：南北沙灘各兩段，站在濕沙上往海裡甩竿 */
+function shoreZ(x: number, sign: 1 | -1) {
+  let a = 0
+  let b = sign * (hz + 20)
+  for (let i = 0; i < 30; i++) {
+    const m = (a + b) / 2
+    if (raceShoreDist(x, m) > 0) b = m
+    else a = m
+  }
+  return (a + b) / 2
+}
+const SEA: (Pond & { stand: number; side: 1 | -1 })[] = ([[-30, 1], [30, 1], [-30, -1], [30, -1]] as const).map(([x, side], i) => {
+  const z = shoreZ(x, side)
+  return { id: `race-sea${i + 1}`, x, z: z + side * 2.4, r: 1.3, sx: 3, y: SEA_Y, sea: true, stand: z - side * 0.7, side }
+})
+const SEA_STANDS = [-3, -1, 1, 3]
 
 function Buoys() {
   const ref = useRef<THREE.InstancedMesh>(null)
@@ -109,6 +132,26 @@ const PLANTS = (() => {
   }
   return out
 })()
+
+/** 可以搖的樹、蟲出沒的花叢 */
+const TREES = PLANTS.filter((p) => p.k < 0.62).map((p): [number, number, number] => [p.x, p.z, p.s])
+const BUGS = PLANTS.filter((p) => p.k >= 0.8).slice(0, 6)
+/** 等候區的長椅（面向賽道） */
+const BENCHES: [number, number, number][] = [[83.6, 17.6, -Math.PI / 2], [83.6, 6.4, -Math.PI / 2]]
+/** 等候區四周的柵欄：西邊留出口通往賽道，東邊接棧橋 */
+const { x0: PX0, x1: PX1, z0: PZ0, z1: PZ1 } = RACE_PLAZA
+const FENCES: [[number, number], [number, number]][] = [
+  [[PX0, PZ0], [PX1, PZ0]],
+  [[PX0, PZ1], [PX1, PZ1]],
+  [[PX0, PZ0], [PX0, PLAZA_GATE.z0]],
+  [[PX0, PLAZA_GATE.z1], [PX0, PZ1]],
+  [[PX1, PZ0], [PX1, PIER_GAP.z0]],
+  [[PX1, PIER_GAP.z1], [PX1, PZ1]],
+]
+/** 把小鎮的東西縮成賽車島的比例，放在 (x, z) */
+function Small({ x = 0, z = 0, children }: { x?: number; z?: number; children: React.ReactNode }) {
+  return <group position={[x, 0, z]} scale={RACE_K}>{children}</group>
+}
 
 function FerrisWheel() {
   const spin = useRef<THREE.Group>(null)
@@ -154,13 +197,8 @@ function FerrisWheel() {
   )
 }
 
-/** 主直線外側的看台，面向賽道 */
-const STAND = (() => {
-  const p = TRACK.pts[Math.round((26 / TRACK.length) * TRACK.pts.length)]
-  return { position: [p.x + p.tz * (WALL + 1.4), 0, p.z - p.tx * (WALL + 1.4)] as [number, number, number], yaw: Math.atan2(-p.tz, p.tx) }
-})()
 function GrandStand() {
-  const L = 17
+  const L = STAND_L
   return (
     <group position={STAND.position} rotation-y={STAND.yaw}>
       {[0, 1, 2, 3].map((i) => (
@@ -215,16 +253,17 @@ function row(x: number, z: number, yaw: number, from: number, to: number, depth:
 const ARCH = TRACK.pts[0]
 const COLLIDERS: Collider[] = [
   ...PLANTS.filter((p) => p.k < 0.8).map((p): Collider => ({ kind: 'circle', x: p.x, z: p.z, r: p.k < 0.62 ? 0.45 * p.s : 0.45 })),
-  ...PALMS.map((p): Collider => ({ kind: 'circle', x: p.x, z: p.z, r: 0.35 * p.s })),
+  ...PALMS.map((p): Collider => ({ kind: 'circle', x: p.x, z: p.z, r: 0.3 * p.s })),
   ...ROCKS.map((p): Collider => ({ kind: 'circle', x: p.x, z: p.z, r: p.r * 0.9 })),
-  ...LOUNGERS.map((p): Collider => ({ kind: 'circle', x: p.x, z: p.z, r: 1.1 })),
+  ...LOUNGERS.map((p): Collider => ({ kind: 'circle', x: p.x + Math.sin(p.rot) * 0.2, z: p.z + Math.cos(p.rot) * 0.2, r: 0.85 * LOUNGER_S * RACE_K })),
+  ...FENCES.map(([[ax, az], [bx, bz]]): Collider => ({ kind: 'box', x: (ax + bx) / 2, z: (az + bz) / 2, w: Math.abs(bx - ax) + 0.25, d: Math.abs(bz - az) + 0.25 })),
+  ...BENCHES.map(([x, z]): Collider => ({ kind: 'box', x, z, w: 0.5 * BENCH_SCALE * RACE_K, d: 1.45 * BENCH_SCALE * RACE_K })),
   ...row(WHEEL.x, WHEEL.z, 0.5, -3, 3, 0, 2.5),
   ...row(STAND.position[0], STAND.position[2], STAND.yaw, -7.5, 7.5, -1.9, 2.3),
   ...[-1, 1].map((e): Collider => ({ kind: 'circle', x: ARCH.x - ARCH.tz * 4.8 * e, z: ARCH.z + ARCH.tx * 4.8 * e, r: 0.45 })),
-  { kind: 'circle', x: 83, z: 20.8, r: 0.15 },
-  { kind: 'circle', x: 85.6, z: 2.6, r: 0.15 },
+  { kind: 'circle', x: 83, z: 20.8, r: 0.12 },
+  { kind: 'circle', x: 85.6, z: 2.6, r: 0.12 },
   { kind: 'box', x: RACE_KIOSK.x, z: RACE_KIOSK.z, w: 3.2, d: 1.3 },
-  { kind: 'box', x: 83, z: 17.6, w: 1.1, d: 2.6 },
   { kind: 'box', x: RACE_PODIUM.x, z: RACE_PODIUM.z, w: 1.8, d: 5 },
   { kind: 'box', ...SHOW, w: 1.5, d: 2.2 },
 ]
@@ -235,9 +274,26 @@ const shadowFocus = (): [number, number] | null =>
 
 /** 腳步聲 */
 function surfaceAt(x: number, z: number): Surface {
-  if (x > 91.4 && Math.abs(z - RACE_EXIT.z) < 1.8) return 'wood'
-  if ((x > 81.8 && x < 92 && z > 1.8 && z < 22.2) || onRoad(x, z)) return 'stone'
+  if (x > PX1 - 0.6 && Math.abs(z - RACE_EXIT.z) < 1.3) return 'wood'
+  if ((x > PX0 && x < PX1 && z > PZ0 && z < PZ1) || onRoad(x, z)) return 'stone'
   return 'grass'
+}
+
+/** 樹、看台擋住貓時變透明；靠近海邊聽得到浪聲 */
+function RaceFade() {
+  useEffect(() => {
+    fadeUniforms.uFadeOn.value = 1
+    return () => {
+      fadeUniforms.uFadeOn.value = 0
+      ambient.fountain = 99
+    }
+  }, [])
+  useFrame(({ camera }) => {
+    fadeUniforms.uFadePlayer.value.set(playerPos.x, 0.8, playerPos.z)
+    fadeUniforms.uFadeCam.value.copy(camera.position)
+    ambient.fountain = Math.max(2.2, 2.2 - raceShoreDist(playerPos.x, playerPos.z))
+  })
+  return null
 }
 
 export function RacewayScene() {
@@ -250,10 +306,59 @@ export function RacewayScene() {
   const look = SEASON_LOOK[season]
 
   const triggers = useMemo<Trigger[]>(() => [{ id: 'to-town', ...RACE_EXIT, onEnter: () => (sfx('door'), goTo('world', TOWN_RETURN)) }], [goTo])
-  const interactables = useMemo<Interactable[]>(
-    () => [{ id: 'race-trial', label: '🏁 賽車報名', pos: { x: RACE_KIOSK.x, z: RACE_KIOSK.z + 1.6 }, r: 2, action: () => useUi.getState().setModal({ kind: 'race' }) }],
-    [],
-  )
+  const interactables = useMemo<Interactable[]>(() => {
+    const K = RACE_K
+    /** 把物件自己座標的 (lx, lz) 轉到世界座標（物件轉了 rot） */
+    const at = (x: number, z: number, rot: number, lz: number) => ({ x: x + Math.sin(rot) * lz, z: z + Math.cos(rot) * lz })
+    return [
+      { id: 'race-trial', label: '🏁 賽車報名', pos: { x: RACE_KIOSK.x, z: RACE_KIOSK.z + 1.6 }, r: 2, action: () => useUi.getState().setModal({ kind: 'race' }) },
+      ...BENCHES.map(([x, z, rot], i): Interactable => ({
+        id: `race-bench-${i}`,
+        label: '坐下來曬太陽',
+        pos: at(x, z, rot, 1.0 * K),
+        r: 0.9 * K,
+        action: () => {
+          sitAt({ ...at(x, z, rot, 0.05 * K), y: (0.42 * BENCH_SCALE + 0.03) * K, yaw: rot, pose: 'sit', back: at(x, z, rot, 1.05 * K) })
+          sunbathe('看著賽道曬太陽……呼嚕～ 體力 +8', '晚上的賽道靜悄悄的，你望著星星發呆。')
+        },
+      })),
+      ...LOUNGERS.map((p, i): Interactable => ({
+        id: `race-lounger-${i}`,
+        label: '躺上躺椅',
+        pos: at(p.x, p.z, p.rot, 1.75 * LOUNGER_S * K),
+        r: 1.5 * K,
+        action: () => {
+          sitAt({ ...at(p.x, p.z, p.rot, 0.1 * K), y: (LOUNGER_Y + 0.04) * K, yaw: p.rot, pose: 'sit', back: at(p.x, p.z, p.rot, 1.6 * LOUNGER_S * K) })
+          sunbathe('海風吹著鬍鬚，聽著浪聲……呼嚕～ 體力 +8', '浪聲沙沙的，海面上映著星光。')
+        },
+      })),
+      ...SEA.flatMap((p) =>
+        SEA_STANDS.map((dx, i): Interactable => ({
+          id: `${p.id}-${i}`,
+          label: '🎣 海釣',
+          pos: { x: p.x + dx, z: p.stand },
+          r: 1.7,
+          action: () => {
+            act.focus = { x: p.x + dx * 0.8, z: p.z - p.side * 0.3, r: p.r, y: p.y }
+            useUi.getState().setModal({ kind: 'catch', mode: 'fish', spot: p.id })
+          },
+        })),
+      ),
+      {
+        id: 'race-podium',
+        label: '站上頒獎台',
+        pos: { x: RACE_PODIUM.x - 1.7, z: RACE_PODIUM.z },
+        r: 1.2,
+        action: () => {
+          sitAt({ x: RACE_PODIUM.x, z: RACE_PODIUM.z, y: 1.17, yaw: -Math.PI / 2, pose: 'sit', back: { x: RACE_PODIUM.x - 1.8, z: RACE_PODIUM.z } })
+          sfx('sparkle')
+          emote('player', '🏅')
+          useUi.getState().showToast('站上冠軍台！去櫃台報名居民大賽，真的拿一次第一吧。')
+        },
+      },
+      ...gatherInteractables(TREES, { prefix: 'race-tree', fruit: false, scene: 'raceway' }),
+    ]
+  }, [])
   useEffect(() => registerInteractables(interactables), [interactables])
   useEffect(() => {
     ambient.outdoor = true
@@ -281,9 +386,10 @@ export function RacewayScene() {
         <planeGeometry args={[400, 400]} />
         <meshBasicMaterial colorWrite={false} depthWrite={false} />
       </mesh>
+      <RaceFade />
       <TrackMesh verge={look.park} />
       <FerrisWheel />
-      <Merged key={season} cell={32}>
+      <Merged key={season} cell={32} fade>
         {PLANTS.map((p, i) =>
           p.k < 0.62 ? (
             <Tree key={i} x={p.x} z={p.z} s={p.s} color={look.trees[i % 3]} />
@@ -295,21 +401,27 @@ export function RacewayScene() {
         )}
         <GrandStand />
         <Kiosk />
-        {/* 等候區：石板地廣場、路燈，以及展示的卡丁車；四面都開放 */}
-        <mesh rotation-x={-Math.PI / 2} position={[87, 0.02, 12]} receiveShadow material={clay('#fbe8d6')}><planeGeometry args={[10.4, 20.4]} /></mesh>
+        {/* 等候區：石板地廣場、柵欄、長椅、路燈，以及展示的卡丁車 */}
+        <mesh rotation-x={-Math.PI / 2} position={[(PX0 + PX1) / 2, 0.02, (PZ0 + PZ1) / 2]} receiveShadow material={clay('#fbe8d6')}><planeGeometry args={[PX1 - PX0 + 0.2, PZ1 - PZ0 + 0.2]} /></mesh>
+        <Small>
+          {FENCES.map(([a, b], i) => <Fence key={i} from={[a[0] / RACE_K, a[1] / RACE_K]} to={[b[0] / RACE_K, b[1] / RACE_K]} />)}
+        </Small>
+        {BENCHES.map(([x, z, rot], i) => <Small key={`b${i}`} x={x} z={z}><Bench x={0} z={0} rot={rot} /></Small>)}
         {PALMS.map((p, i) => <Palm key={`p${i}`} x={p.x} z={p.z} s={p.s} y={raceGroundY(p.x, p.z)} />)}
-        {LOUNGERS.map((p, i) => <Lounger key={`l${i}`} x={p.x} z={p.z} rot={p.rot} color={CHAIR[i % CHAIR.length]} />)}
+        {LOUNGERS.map((p, i) => <Small key={`l${i}`} x={p.x} z={p.z}><Lounger x={0} z={0} rot={p.rot} color={CHAIR[i % CHAIR.length]} /></Small>)}
         {ROCKS.map((p, i) => (
           <mesh key={`r${i}`} position={[p.x, raceGroundY(p.x, p.z) + p.r * 0.2, p.z]} rotation-y={i * 1.7} scale={[p.r, p.r * 0.75, p.r * 1.15]} castShadow receiveShadow material={clay(ROCK_C[i % 3])}>
             <sphereGeometry args={[1, 18, 12]} />
           </mesh>
         ))}
-        <LampPost x={83} z={20.8} />
-        <Bench x={83} z={17.6} rot={-Math.PI / 2} />
-        <LampPost x={85.6} z={2.6} />
-        <group position={[91.4, 0, RACE_EXIT.z]}><Pier length={40} /></group>
+        <Small x={83} z={20.8}><LampPost x={0} z={0} /></Small>
+        <Small x={85.6} z={2.6}><LampPost x={0} z={0} /></Small>
+        <Small x={PX1 - 0.6} z={RACE_EXIT.z}><Pier length={40 / RACE_K} /></Small>
       </Merged>
       <group position={[SHOW.x, 0, SHOW.z]} rotation-y={-0.4}><Kart color={color} /></group>
+      <Gathering trees={TREES} scene="raceway" cat={RACE_CAT} />
+      {SEA.map((p) => <FishShadows key={p.id} p={p} cat={RACE_CAT} />)}
+      {BUGS.map((b, i) => <BugSpot key={i} id={`race-bug${i + 1}`} x={b.x} z={b.z} cat={RACE_CAT} />)}
       <Podium table={result?.table} />
       <group position={STAND.position} rotation-y={STAND.yaw}><Crowd /></group>
       {driving ? (
@@ -317,7 +429,7 @@ export function RacewayScene() {
       ) : result ? (
         <PodiumCam />
       ) : (
-        <Player catScale={1.3} speed={1.2} camOffset={camOffset} colliders={COLLIDERS} bounds={RACE_WALK} interactables={interactables} triggers={triggers} surface={surfaceAt} terrain={walkHeight} />
+        <Player catScale={RACE_CAT} speed={1.2} camOffset={camOffset} colliders={COLLIDERS} bounds={RACE_WALK} interactables={interactables} triggers={triggers} surface={surfaceAt} terrain={walkHeight} />
       )}
     </>
   )

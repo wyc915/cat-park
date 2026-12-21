@@ -65,7 +65,7 @@ export interface SaveData {
   /** 庭院：花圃上的花或擺在戶外的家具 */
   yard: Record<number, YardSlot>
   /** 還沒撿的掉落物 */
-  ground: { uid: string; item: string; x: number; z: number }[]
+  ground: { uid: string; item: string; x: number; z: number; scene?: 'raceway' }[]
   /** 昨晚許願的次數：明天早上家門口會出現星星碎片 */
   pendingStars: number
   /** 新手引導進度（-1 = 完成或舊存檔） */
@@ -90,7 +90,7 @@ export interface SaveData {
   readBooks: string[]
   gather: { day: string; used: string[] } // 今天已採集過的點（每天重置）
   recipes: string[] // 學會的手作配方
-  settings: { bgm: number; sfx: number; quality?: 'auto' | 'high' | 'mid' | 'low'; camView?: 'diagonal' | 'straight'; raceColor?: string; raceGhost?: boolean }
+  settings: { bgm: number; sfx: number; quality?: 'auto' | 'high' | 'mid' | 'low'; camView?: 'diagonal' | 'straight'; raceColor?: string; raceGhost?: boolean; minimap?: boolean }
 }
 
 interface GameState extends SaveData {

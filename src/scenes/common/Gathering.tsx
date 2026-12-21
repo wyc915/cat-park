@@ -14,6 +14,7 @@ import { playerPos } from './Player'
 import type { Interactable } from './types'
 import { clay } from './Building'
 import { DropModel, hasDropModel } from './DropModel'
+import { OUT_CAT } from './outdoor'
 import { GROUND_SPOTS, ROCKS } from '../../data/townMap'
 import { BEACH_SPOTS } from '../../data/island'
 
@@ -61,14 +62,17 @@ function seasonalTreeDrop(season: Season): [string, number][] {
   return base
 }
 
-function shakeTree(i: number, [x, z, s]: TreeDef) {
+/** 賽車島的樹：存檔的 id 另外加前綴，也不結果實 */
+interface TreeSet { prefix?: string; fruit?: boolean; scene?: 'raceway' }
+
+function shakeTree(i: number, [x, z, s]: TreeDef, { prefix = 'tree', fruit = true, scene }: TreeSet = {}) {
   leafBursts.push({ x, y: 1.6 * s, z, t: performance.now() })
   if (leafBursts.length > 4) leafBursts.shift()
   sfx('rustle')
   const g = useGame.getState()
-  if (!g.gatherOnce(`tree-${i}`)) return toast('沙沙沙……樹上已經沒有東西了')
+  if (!g.gatherOnce(`${prefix}-${i}`)) return toast('沙沙沙……樹上已經沒有東西了')
   const add = useWorld.getState().addDrop
-  if (isFruitTree(i)) {
+  if (fruit && isFruitTree(i)) {
     const f = fruitOf(i)
     for (let k = 0; k < 3; k++) add({ item: f, ...around(x, z, 0.8, 1.4), fromY: 1.5 * s, t: performance.now() + k * 120 })
     setTimeout(() => sfx('thud'), 450)
@@ -81,7 +85,7 @@ function shakeTree(i: number, [x, z, s]: TreeDef) {
     const id = pickWeighted(seasonalTreeDrop(season), Math.random())
     if (!id) continue
     got = true
-    add({ item: id, ...around(x, z, 0.8, 1.4), fromY: 1.5 * s, t: performance.now() + k * 150 })
+    add({ item: id, ...around(x, z, 0.8, 1.4), fromY: 1.5 * s, t: performance.now() + k * 150, scene })
   }
   if (got) setTimeout(() => sfx('thud'), 450)
   else toast('沙沙沙……什麼都沒掉下來')
@@ -105,23 +109,33 @@ function hitRock(i: number, x: number, z: number) {
   void d
 }
 
-export function gatherInteractables(trees: TreeDef[]): Interactable[] {
+export function gatherInteractables(trees: TreeDef[], set?: TreeSet): Interactable[] {
+  const fruit = set?.fruit ?? true
+  const trs = trees.map(
+    (t, i): Interactable => ({ id: `${set?.prefix ?? 'tree'}-${i}`, label: fruit && isFruitTree(i) ? `搖樹（${ITEMS[fruitOf(i)].name}）` : '搖樹', pos: { x: t[0], z: t[1] }, r: 0.45 * t[2] + 0.8, action: () => shakeTree(i, t, set) }),
+  )
+  if (set) return trs
   return [
-    ...trees.map(
-      (t, i): Interactable => ({ id: `tree-${i}`, label: isFruitTree(i) ? `搖樹（${ITEMS[fruitOf(i)].name}）` : '搖樹', pos: { x: t[0], z: t[1] }, r: 0.45 * t[2] + 0.8, action: () => shakeTree(i, t) }),
-    ),
+    ...trs,
     ...ROCKS.map(([x, z], i): Interactable => ({ id: `rock-${i}`, label: '敲石頭', pos: { x, z }, r: 1.35, action: () => hitRock(i, x, z) })),
   ]
 }
 
 // ---------- 畫面 ----------
-export function Gathering({ trees }: { trees: TreeDef[] }) {
+export function Gathering({ trees, scene, cat }: { trees: TreeDef[]; scene?: 'raceway'; cat?: number }) {
   useEffect(() => restoreGround(), [])
+  if (scene)
+    return (
+      <>
+        <Drops scene={scene} q={(cat ?? 1) / OUT_CAT} />
+        <LeafBursts />
+      </>
+    )
   return (
     <>
       <FruitTrees trees={trees} />
       <Rocks />
-      <Drops />
+      <Drops q={1} />
       <LeafBursts />
       <DailyGround />
     </>
@@ -236,8 +250,9 @@ const DRAWN = new Set(['branch', 'stone'])
 const iconOf = (item: string) => DRAWN.has(item) ? item : (item === MONEY ? '💰' : ITEMS[item]?.icon ?? '❔')
 const nameOf = (item: string) => (item === MONEY ? '魚乾幣袋' : ITEMS[item]?.name ?? item)
 
-function Drops() {
-  const drops = useWorld((s) => s.drops)
+function Drops({ scene, q }: { scene?: 'raceway'; q: number }) {
+  const all = useWorld((s) => s.drops)
+  const drops = useMemo(() => all.filter((d) => d.scene === scene), [all, scene])
   useEffect(() => {
     const list = drops.map(
       (d): Interactable => ({
@@ -253,7 +268,7 @@ function Drops() {
   return (
     <>
       {drops.map((d) => (
-        <DropItem key={d.key} d={d} />
+        <DropItem key={d.key} d={d} q={q} />
       ))}
     </>
   )
@@ -284,12 +299,12 @@ const REST = DROP_SIZE * 0.55
 /** 立體掉落物的放大倍率（配合放大的貓） */
 const MODEL_SCALE = 2.5
 
-function DropItem({ d }: { d: Drop }) {
-  return hasDropModel(d.item) ? <DropItem3D d={d} /> : <DropSprite d={d} />
+function DropItem({ d, q }: { d: Drop; q: number }) {
+  return hasDropModel(d.item) ? <DropItem3D d={d} q={q} /> : <DropSprite d={d} q={q} />
 }
 
 /** 立體模型：從高處掉下、彈一下，然後躺在地上 */
-function DropItem3D({ d }: { d: Drop }) {
+function DropItem3D({ d, q }: { d: Drop; q: number }) {
   const g = useRef<THREE.Group>(null)
   const yaw = useMemo(() => ((d.key * 2.399) % (Math.PI * 2)), [d.key])
   useFrame(() => {
@@ -303,11 +318,11 @@ function DropItem3D({ d }: { d: Drop }) {
   })
   return (
     <>
-      <group ref={g} position={[d.x, -10, d.z]} rotation-y={yaw} scale={MODEL_SCALE}>
+      <group ref={g} position={[d.x, -10, d.z]} rotation-y={yaw} scale={MODEL_SCALE * q}>
         <DropModel item={d.item} />
       </group>
       <mesh rotation-x={-Math.PI / 2} position={[d.x, 0.015, d.z]}>
-        <circleGeometry args={[0.3, 14]} />
+        <circleGeometry args={[0.3 * q, 14]} />
         <meshBasicMaterial color="#000" transparent opacity={0.12} depthWrite={false} />
       </mesh>
     </>
@@ -315,7 +330,7 @@ function DropItem3D({ d }: { d: Drop }) {
 }
 
 /** 沒有立體模型的東西才用圖示（保險用） */
-function DropSprite({ d }: { d: Drop }) {
+function DropSprite({ d, q }: { d: Drop; q: number }) {
   const sp = useRef<THREE.Sprite>(null)
   const tex = useMemo(() => iconTexture(iconOf(d.item)), [d.item])
   useFrame((s) => {
@@ -330,7 +345,7 @@ function DropSprite({ d }: { d: Drop }) {
   })
   return (
     <>
-      <sprite ref={sp} position={[d.x, -10, d.z]} scale={[DROP_SIZE, DROP_SIZE, 1]}>
+      <sprite ref={sp} position={[d.x, -10, d.z]} scale={[DROP_SIZE * q, DROP_SIZE * q, 1]}>
         <spriteMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
       </sprite>
       <mesh rotation-x={-Math.PI / 2} position={[d.x, 0.02, d.z]}>

@@ -27,6 +27,7 @@ export interface Drop {
   fromY: number
   gid?: string // 每日地上物品的採集 id（撿起時標記今天已撿）
   uid?: string // 有存檔的掉落物（搖樹、敲石頭掉的）
+  scene?: 'raceway' // 掉在哪個戶外場景（沒寫就是小鎮）
 }
 let dropKey = 0
 let fishKey = 0
@@ -42,7 +43,7 @@ export const useWorld = create<WorldState>()((set) => ({
     // 搖樹、敲石頭掉的東西會存檔，重新整理後還在地上
     if (!d.gid && !d.uid) {
       drop.uid = `${Date.now().toString(36)}-${dropKey}`
-      useGame.getState().setGround([...useGame.getState().ground, { uid: drop.uid, item: d.item, x: d.x, z: d.z }])
+      useGame.getState().setGround([...useGame.getState().ground, { uid: drop.uid, item: d.item, x: d.x, z: d.z, ...(d.scene && { scene: d.scene }) }])
     }
     set((s) => ({ drops: [...s.drops, drop] }))
   },
@@ -60,7 +61,7 @@ export function restoreGround() {
   if (restored) return
   restored = true
   const now = performance.now() - 5000
-  for (const g of useGame.getState().ground) useWorld.getState().addDrop({ item: g.item, x: g.x, z: g.z, fromY: 0.2, uid: g.uid, t: now })
+  for (const g of useGame.getState().ground) useWorld.getState().addDrop({ item: g.item, x: g.x, z: g.z, fromY: 0.2, uid: g.uid, t: now, scene: g.scene })
 }
 
 /** 在地上放一個會存檔的東西（遊戲中途也能馬上看到） */

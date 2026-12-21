@@ -9,3 +9,6 @@ export const OUT_CAMS: Record<CamView, [number, number, number]> = {
 }
 export const CAM_LABEL: Record<CamView, string> = { diagonal: '斜角', straight: '直角' }
 export const OUT_SHADOW = 80 // 陰影涵蓋範圍
+/** 賽車島的貓比小鎮小（配合卡丁車與賽道）；小鎮搬過來的東西（棧橋、長椅、路燈、柵欄、躺椅）都乘上 RACE_K，和貓的比例才會和小鎮一樣 */
+export const RACE_CAT = 1.3
+export const RACE_K = RACE_CAT / OUT_CAT

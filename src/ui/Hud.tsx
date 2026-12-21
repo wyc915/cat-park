@@ -9,6 +9,7 @@ import { Joystick } from './Joystick'
 import { DecorPanel } from './DecorPanel'
 import { PhotoMode } from './PhotoMode'
 import { ZoomBar } from './ZoomBar'
+import { MiniMap } from './MiniMap'
 import { SEASON_LABEL, WEATHER_LABEL } from '../systems/weather'
 
 export function useIsTouch() {
@@ -88,6 +89,7 @@ export function Hud() {
 
       {decor && <DecorPanel />}
 
+      {!decor && (scene === 'world' || scene === 'raceway') && <MiniMap scene={scene} />}
       {!modal && !decor && <ZoomBar />}
       {!modal && !decor && touch && <Joystick />}
       {!modal && !decor && nearby && (
