@@ -47,6 +47,7 @@ const parts = {
   cabins: [] as (THREE.Group | null)[],
   roofs: [] as (THREE.Group | null)[], // 搭乘的那節車廂把屋頂藏起來，才看得到貓
   turn: null as THREE.Group | null,
+  roof: null as THREE.Group | null, // 坐旋轉木馬時藏起頂棚，才看得到貓
   mounts: [] as (THREE.Group | null)[],
 }
 const WHEEL_SPEED = 0.16 // 一圈約 39 秒
@@ -167,6 +168,9 @@ function RideController() {
 // ---------- 摩天輪 ----------
 const R = 7.6
 const HUB = 9.9
+/** 兩圈輪框的間距（車廂夾在中間轉，不能碰到）與支架的位置 */
+const RIM_Z = 1.05
+const LEG_Z = 1.65
 /** 車廂吊點往下到地板的距離 */
 const CABIN_FLOOR = -1.55
 function FerrisWheel() {
@@ -185,13 +189,13 @@ function FerrisWheel() {
       <RoundedBox args={[3.2, 0.62, 2.2]} radius={0.15} position={[0, 0.31, 1.7]} castShadow receiveShadow material={clay('#f6a9b8')} />
       {[-1, 1].flatMap((z) =>
         [-1, 1].map((x) => (
-          <mesh key={`${x}${z}`} position={[x * 2.05, 5.05, z * 1.15]} rotation-z={x * 0.4} castShadow material={clay('#fff3e2')}>
+          <mesh key={`${x}${z}`} position={[x * 2.05, 5.05, z * LEG_Z]} rotation-z={x * 0.4} castShadow material={clay('#fff3e2')}>
             <cylinderGeometry args={[0.2, 0.24, 10.9, 10]} />
           </mesh>
         )),
       )}
       <group ref={(g) => void (parts.spin = g)} position-y={HUB}>
-        {[-0.7, 0.7].map((z) => (
+        {[-RIM_Z, RIM_Z].map((z) => (
           <group key={z} position-z={z}>
             <mesh castShadow material={clay('#f6a9b8')}><torusGeometry args={[R, 0.2, 8, 48]} /></mesh>
             {[0, 1, 2, 3].map((i) => (
@@ -203,7 +207,18 @@ function FerrisWheel() {
             ))}
           </group>
         ))}
-        <mesh rotation-x={Math.PI / 2} material={clay('#f2857c')}><cylinderGeometry args={[0.7, 0.7, 2.4, 20]} /></mesh>
+        {/* 輪軸：兩頭接到支架頂端 */}
+        <mesh rotation-x={Math.PI / 2} material={clay('#f2857c')}><cylinderGeometry args={[0.7, 0.7, RIM_Z * 2 + 0.3, 20]} /></mesh>
+        <mesh rotation-x={Math.PI / 2} material={clay('#fff3e2')}><cylinderGeometry args={[0.26, 0.26, LEG_Z * 2 + 0.5, 12]} /></mesh>
+        {/* 每節車廂的吊桿：橫跨兩圈輪框 */}
+        {Array.from({ length: 8 }, (_, i) => {
+          const a = ((i + 0.5) * Math.PI) / 4
+          return (
+            <mesh key={i} position={[Math.cos(a) * R, Math.sin(a) * R, 0]} rotation-x={Math.PI / 2} material={clay('#ffd08a')}>
+              <cylinderGeometry args={[0.09, 0.09, RIM_Z * 2 + 0.2, 8]} />
+            </mesh>
+          )
+        })}
         {Array.from({ length: 8 }, (_, i) => {
           const a = ((i + 0.5) * Math.PI) / 4
           return (
@@ -222,10 +237,12 @@ function Cabin({ color, i }: { color: string; i: number }) {
     <group>
       <mesh position-y={-0.05} material={clay('#fff3e2')}><cylinderGeometry args={[0.07, 0.07, 0.3, 6]} /></mesh>
       <group ref={(g) => void (parts.roofs[i] = g)}>
-        <mesh position-y={-0.3} castShadow material={clay('#fff3e2')}><coneGeometry args={[0.85, 0.42, 16]} /></mesh>
+        <mesh position-y={-0.3} castShadow material={clay('#fff3e2')}><coneGeometry args={[0.78, 0.42, 16]} /></mesh>
+        <mesh position-y={-0.53} material={clay('#fff3e2')}><cylinderGeometry args={[0.78, 0.78, 0.05, 16]} /></mesh>
       </group>
-      {[[-0.62, -0.48], [0.62, -0.48], [-0.62, 0.48], [0.62, 0.48]].map(([x, z], i) => (
-        <mesh key={i} position={[x, -0.95, z]} material={clay('#fff3e2')}><cylinderGeometry args={[0.05, 0.05, 1.2, 6]} /></mesh>
+      {/* 四根柱子：從籃子接到屋頂底下（屋頂圓錐底的半徑 0.85，柱子放在 0.6 以內） */}
+      {[[-0.45, -0.36], [0.45, -0.36], [-0.45, 0.36], [0.45, 0.36]].map(([x, z], i) => (
+        <mesh key={i} position={[x, -0.86, z]} material={clay('#fff3e2')}><cylinderGeometry args={[0.05, 0.05, 0.72, 6]} /></mesh>
       ))}
       <RoundedBox args={[1.6, 0.5, 1.3]} radius={0.2} position-y={CABIN_FLOOR + 0.12} castShadow material={clay(color)} />
       <RoundedBox args={[1.66, 0.1, 1.36]} radius={0.05} position-y={CABIN_FLOOR + 0.38} material={clay('#fffaf0')} />
@@ -239,10 +256,11 @@ function Booth() {
   return (
     <group position={[BOOTH.x, 0, BOOTH.z]} rotation-y={face}>
       <RoundedBox args={[1.7, 1.9, 1.7]} radius={0.3} position-y={0.95} castShadow receiveShadow material={clay('#ffd9e0')} />
-      <mesh position={[0, 1.25, 0.86]} material={clay('#a9cdf0')}><circleGeometry args={[0.42, 20]} /></mesh>
-      <mesh position={[0, 1.25, 0.85]} material={clay('#fffaf0')}><ringGeometry args={[0.42, 0.52, 24]} /></mesh>
+      <mesh position={[0, 1.25, 0.862]} material={clay('#a9cdf0')}><circleGeometry args={[0.42, 20]} /></mesh>
+      <mesh position={[0, 1.25, 0.868]} material={clay('#fffaf0')}><ringGeometry args={[0.42, 0.52, 24]} /></mesh>
       <RoundedBox args={[1.2, 0.12, 0.45]} radius={0.05} position={[0, 0.82, 0.98]} castShadow material={clay('#fff3e2')} />
-      <mesh position-y={2.35} castShadow material={clay('#f2857c')}><coneGeometry args={[1.35, 1, 4]} /></mesh>
+      {/* 四角屋頂轉 45° 才會和方形屋身對齊；屋簷稍微超出屋身 */}
+      <mesh position-y={2.35} rotation-y={Math.PI / 4} castShadow material={clay('#f2857c')}><coneGeometry args={[1.45, 1, 4]} /></mesh>
       <group position-y={3.25}>
         <mesh material={clay('#ffd08a')}><torusGeometry args={[0.42, 0.06, 6, 20]} /></mesh>
         {[0, 1, 2, 3].map((i) => (
@@ -256,6 +274,8 @@ function Booth() {
 
 // ---------- 旋轉木馬 ----------
 const MOUNTS = 6
+/** 頂棚底板的高度：中柱和每根竿子都接到這裡 */
+const ROOF_Y = 3.55
 function Mount({ kind, color }: { kind: number; color: string }) {
   if (kind === 1)
     // 小魚
@@ -289,6 +309,7 @@ function Carousel() {
     const t = parts.turn
     if (!t) return
     t.rotation.y += Math.min(dt, 0.05) * CAROUSEL_SPEED
+    if (parts.roof) parts.roof.visible = ride?.kind !== 'carousel'
     parts.mounts.forEach((m, i) => {
       if (m) m.position.y = 0.95 + Math.sin(clock.elapsedTime * 2.2 + i * 1.3) * 0.22
     })
@@ -299,31 +320,51 @@ function Carousel() {
       <mesh position-y={0.12} receiveShadow castShadow material={clay('#fff3e2')}><cylinderGeometry args={[CAROUSEL.r + 0.15, CAROUSEL.r + 0.25, 0.24, 36]} /></mesh>
       <group ref={(g) => void (parts.turn = g)}>
         <mesh position-y={0.32} receiveShadow castShadow material={clay('#ffd9e0')}><cylinderGeometry args={[CAROUSEL.r, CAROUSEL.r, 0.18, 36]} /></mesh>
-        <mesh position-y={1.9} castShadow material={clay('#fff3e2')}><cylinderGeometry args={[0.34, 0.4, 3.2, 14]} /></mesh>
-        {/* 頂上：中間一把粉白小傘，外圈一個掛燈泡的花環，用細桿連起來；上面是空的，從上面看得到坐騎和貓 */}
-        <mesh position-y={4.05} castShadow material={clay('#f6a9b8')}><coneGeometry args={[1.5, 0.9, 12]} /></mesh>
-        <mesh position-y={4.1} material={clay('#fffaf0')}><coneGeometry args={[1.05, 0.78, 6]} /></mesh>
-        <mesh position-y={4.65} material={clay('#ffd08a')}><sphereGeometry args={[0.22, 12, 10]} /></mesh>
-        <mesh position-y={3.55} rotation-x={Math.PI / 2} castShadow material={clay('#fff3e2')}><torusGeometry args={[CAROUSEL.r + 0.1, 0.12, 8, 48]} /></mesh>
-        {Array.from({ length: 8 }, (_, i) => {
-          const a = (i / 8) * Math.PI * 2
-          const m = (CAROUSEL.r + 1.4) / 2
+        <mesh position-y={(0.41 + ROOF_Y) / 2} castShadow material={clay('#fff3e2')}><cylinderGeometry args={[0.34, 0.4, ROOF_Y - 0.41, 14]} /></mesh>
+        {/* 頂棚：底板接住中柱和每根竿子，一圈粉色裙邊掛著燈泡和小波浪花邊，上面是粉白相間的圓錐屋頂。
+            坐上去的時候整個藏起來，才看得到貓 */}
+        {/* 頂架：一圈圓環把每根竿子的頂端連起來，再用橫桿接到中柱；頂棚藏起來時也不會有懸空的竿子 */}
+        <mesh position-y={ROOF_Y} rotation-x={Math.PI / 2} material={clay('#ffd08a')}><torusGeometry args={[2.3, 0.07, 8, 48]} /></mesh>
+        {Array.from({ length: MOUNTS }, (_, i) => {
+          const a = (i / MOUNTS) * Math.PI * 2
           return (
-            <mesh key={i} position={[Math.cos(a) * m, 3.72, Math.sin(a) * m]} rotation-y={-a} rotation-z={Math.PI / 2 - 0.12} material={clay('#fff3e2')}>
-              <cylinderGeometry args={[0.05, 0.05, CAROUSEL.r - 1.3, 6]} />
-            </mesh>
+            <group key={`f${i}`}>
+              <mesh position={[Math.cos(a) * 1.32, ROOF_Y, Math.sin(a) * 1.32]} rotation-y={-a} rotation-z={Math.PI / 2} material={clay('#ffd08a')}>
+                <cylinderGeometry args={[0.05, 0.05, 1.96, 6]} />
+              </mesh>
+              <mesh position={[Math.cos(a) * 2.3, ROOF_Y, Math.sin(a) * 2.3]} material={clay('#ffd08a')}><sphereGeometry args={[0.1, 10, 8]} /></mesh>
+            </group>
           )
         })}
-        {rim.map((a, i) => (
-          <mesh key={i} position={[Math.cos(a) * (CAROUSEL.r + 0.1), 3.38, Math.sin(a) * (CAROUSEL.r + 0.1)]} material={i % 2 ? glowMats.bulb : clay(PASTEL[(i / 2) % 5])}><sphereGeometry args={[0.16, 10, 8]} /></mesh>
-        ))}
+        <mesh position-y={ROOF_Y} material={clay('#fff3e2')}><cylinderGeometry args={[0.42, 0.42, 0.2, 14]} /></mesh>
+        <group ref={(g) => void (parts.roof = g)}>
+          <mesh position-y={ROOF_Y} material={clay('#fff3e2')}><cylinderGeometry args={[CAROUSEL.r + 0.2, CAROUSEL.r + 0.2, 0.16, 36]} /></mesh>
+          <mesh position-y={ROOF_Y + 0.29} castShadow material={clay('#f6a9b8')}><cylinderGeometry args={[CAROUSEL.r + 0.3, CAROUSEL.r + 0.3, 0.42, 36]} /></mesh>
+          {rim.map((a, i) => (
+            <mesh key={`s${i}`} position={[Math.cos(a + Math.PI / 16) * (CAROUSEL.r + 0.16), ROOF_Y + 0.06, Math.sin(a + Math.PI / 16) * (CAROUSEL.r + 0.16)]} scale={[1, 0.7, 1]} material={clay(i % 2 ? '#fffaf0' : '#ffd9e0')}>
+              <sphereGeometry args={[0.3, 12, 8]} />
+            </mesh>
+          ))}
+          {rim.map((a, i) => (
+            <mesh key={`b${i}`} position={[Math.cos(a) * (CAROUSEL.r + 0.32), ROOF_Y + 0.29, Math.sin(a) * (CAROUSEL.r + 0.32)]} material={i % 2 ? glowMats.bulb : clay(PASTEL[(i / 2) % 5])}>
+              <sphereGeometry args={[0.13, 10, 8]} />
+            </mesh>
+          ))}
+          {Array.from({ length: 12 }, (_, i) => (
+            <mesh key={`w${i}`} position-y={ROOF_Y + 0.5 + 0.75} castShadow material={clay(i % 2 ? '#fffaf0' : '#f6a9b8')}>
+              <coneGeometry args={[CAROUSEL.r + 0.45, 1.5, 3, 1, false, (i / 12) * Math.PI * 2, Math.PI / 6]} />
+            </mesh>
+          ))}
+          <mesh position-y={ROOF_Y + 2.15} material={clay('#fff3e2')}><cylinderGeometry args={[0.05, 0.05, 0.4, 6]} /></mesh>
+          <mesh position-y={ROOF_Y + 2.4} material={clay('#ffd08a')}><sphereGeometry args={[0.2, 12, 10]} /></mesh>
+        </group>
         {Array.from({ length: MOUNTS }, (_, i) => {
           const a = (i / MOUNTS) * Math.PI * 2
           const x = Math.cos(a) * 2.3
           const z = Math.sin(a) * 2.3
           return (
             <group key={i}>
-              <mesh position={[x, 2.0, z]} material={clay('#ffd08a')}><cylinderGeometry args={[0.05, 0.05, 3.3, 6]} /></mesh>
+              <mesh position={[x, (0.41 + ROOF_Y) / 2, z]} material={clay('#ffd08a')}><cylinderGeometry args={[0.05, 0.05, ROOF_Y - 0.41, 6]} /></mesh>
               {/* 坐騎面向前進方向（切線） */}
               <group ref={(g) => void (parts.mounts[i] = g)} position={[x, 0.95, z]} rotation-y={Math.atan2(z, -x)}>
                 <Mount kind={i % 3} color={PASTEL[(i + 1) % 5]} />
@@ -337,26 +378,40 @@ function Carousel() {
 }
 
 // ---------- 點心攤車 ----------
+const AWN_Y = 3.0
+const AWN_TILT = 0.22
 function SnackCart() {
   return (
     <group position={[CART.x, 0, CART.z]}>
       <RoundedBox args={[2.6, 1, 1.2]} radius={0.2} position-y={0.85} castShadow receiveShadow material={clay('#a9dcc9')} />
       <RoundedBox args={[2.75, 0.12, 1.35]} radius={0.05} position-y={1.4} castShadow material={clay('#fffaf0')} />
-      {[-1, 1].map((s) => (
-        <group key={s} position={[s * 0.85, 0.36, 0.62]}>
-          <mesh rotation-x={Math.PI / 2} castShadow material={clay('#f2857c')}><torusGeometry args={[0.24, 0.08, 8, 16]} /></mesh>
-          <mesh rotation-x={Math.PI / 2} material={clay('#fff3e2')}><cylinderGeometry args={[0.12, 0.12, 0.1, 10]} /></mesh>
-        </group>
-      ))}
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * 1.2, 2.2, -0.4]} material={clay('#fff3e2')}><cylinderGeometry args={[0.05, 0.05, 1.6, 6]} /></mesh>
-      ))}
+      {/* 四個輪子：直立、貼著車身前後兩面，輪軸穿過車身 */}
+      {[-1, 1].flatMap((s) =>
+        [-1, 1].map((f) => (
+          <group key={`${s}${f}`} position={[s * 0.85, 0.32, f * 0.66]}>
+            <mesh castShadow material={clay('#f2857c')}><torusGeometry args={[0.22, 0.08, 8, 18]} /></mesh>
+            <mesh rotation-x={Math.PI / 2} material={clay('#fff3e2')}><cylinderGeometry args={[0.11, 0.11, 0.12, 10]} /></mesh>
+          </group>
+        )),
+      )}
+      <mesh position-y={0.32} rotation-x={Math.PI / 2} material={clay('#fff3e2')}><cylinderGeometry args={[0.05, 0.05, 1.3, 6]} /></mesh>
+      {/* 四根柱子從檯面撐到遮陽篷底下（篷子往 +z 斜下去，每根長度不同） */}
+      {[-1, 1].flatMap((s) =>
+        [-0.5, 0.5].map((z) => {
+          const top = AWN_Y - Math.sin(AWN_TILT) * z - 0.05
+          return (
+            <mesh key={`${s}${z}`} position={[s * 1.2, (1.46 + top) / 2, z]} material={clay('#fff3e2')}>
+              <cylinderGeometry args={[0.05, 0.05, top - 1.46, 6]} />
+            </mesh>
+          )
+        }),
+      )}
       {Array.from({ length: 6 }, (_, i) => (
-        <RoundedBox key={i} args={[0.47, 0.1, 1.6]} radius={0.04} position={[(i - 2.5) * 0.46, 3.0, 0]} rotation-x={0.22} castShadow material={clay(i % 2 ? '#fffaf0' : '#f6a9b8')} />
+        <RoundedBox key={i} args={[0.47, 0.1, 1.6]} radius={0.04} position={[(i - 2.5) * 0.46, AWN_Y, 0]} rotation-x={AWN_TILT} castShadow material={clay(i % 2 ? '#fffaf0' : '#f6a9b8')} />
       ))}
       {/* 招牌：三朵棉花糖、一桶爆米花 */}
       {['#f6a9b8', '#ffd08a', '#a9cdf0'].map((c, i) => (
-        <group key={c} position={[-0.75 + i * 0.32, 1.5, -0.15 + (i % 2) * 0.2]}>
+        <group key={c} position={[-0.75 + i * 0.32, 1.46, -0.15 + (i % 2) * 0.2]}>
           <mesh position-y={0.25} material={clay('#fff3e2')}><cylinderGeometry args={[0.025, 0.025, 0.5, 6]} /></mesh>
           <mesh position-y={0.62} castShadow material={clay(c)}><sphereGeometry args={[0.24, 14, 10]} /></mesh>
         </group>

@@ -55,7 +55,7 @@ export function gameInteractables(): Interactable[] {
 // ---------- 花圃步道 ----------
 /** 從等候區西門，穿過主直線、繞過看台、再穿過彎道，走到小樂園北邊 */
 const WAY: [number, number][] = [
-  [81.6, 12.3], [75.5, 14.6], [66, 14.4], [57.5, 12.6], [50, 13.2], [43.5, 17.8], [36, 22.2], [26, 24.4], [17, 24.6], [11.5, 24.8],
+  [82.6, 12.2], [75.5, 14.6], [66, 14.4], [57.5, 12.6], [50, 13.2], [43.5, 17.8], [36, 22.2], [26, 24.4], [17, 24.6], [12, 25.6], [9.8, 27.2],
 ]
 const CURVE = new THREE.CatmullRomCurve3(WAY.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal')
 const PATH_W = 1.7
@@ -81,10 +81,10 @@ export function nearPath(x: number, z: number, m: number) {
 const POSTS = (() => {
   const out: { x: number; z: number; i: number }[] = []
   const step = 14 // 取樣間隔（0.5m × 14 = 7m）
-  for (let i = 3; i < SAMPLES.length - 2; i += step) {
+  for (let i = 8; i < SAMPLES.length - 2; i += step) { // 從出門口幾步之後才開始，不擋柵欄門
     const p = SAMPLES[i]
     const t = CURVE.getTangentAt(i / (SAMPLES.length - 1))
-    const side = (out.length % 2 ? 1 : -1) * (PATH_W / 2 + 0.55)
+    const side = (out.length % 2 ? 1 : -1) * (PATH_W / 2 + 0.8)
     const x = p.x - t.z * side
     const z = p.z + t.x * side
     if (nearTrack(x, z, 1.6) || nearStand(x, z)) continue
@@ -224,6 +224,8 @@ export function PathLights() {
 }
 
 // ---------- 套圈圈攤 ----------
+const AWN_Y = 3.05
+const AWN_TILT = 0.2
 function RingTossStall() {
   return (
     <group position={[RINGTOSS.x, 0, RINGTOSS.z]}>
@@ -252,14 +254,25 @@ function RingTossStall() {
         <mesh key={k} position={[1.35, 0.84 + k * 0.05, 0.75]} rotation-x={Math.PI / 2} material={clay(['#f2857c', '#a9cdf0', '#ffd08a'][k])}><torusGeometry args={[0.16, 0.035, 6, 16]} /></mesh>
       ))}
       {/* 四根柱子撐起條紋遮陽篷 */}
-      {[-1.6, 1.6].map((x) => (
-        <mesh key={x} position={[x, 1.55, 0.85]} material={clay('#fff3e2')}><cylinderGeometry args={[0.06, 0.06, 3.1, 6]} /></mesh>
-      ))}
+      {/* 柱子撐到遮陽篷底下：前面兩根從地面起，後面兩根立在獎品架上（篷子往前斜，每根長度不同） */}
+      {[
+        [-1.6, 0.85, 0],
+        [1.6, 0.85, 0],
+        [-1.5, -0.65, 2.1],
+        [1.5, -0.65, 2.1],
+      ].map(([x, z, y0]) => {
+        const top = AWN_Y - Math.sin(AWN_TILT) * (z - 0.1) - 0.05
+        return (
+          <mesh key={`${x}${z}`} position={[x, (y0 + top) / 2, z]} material={clay('#fff3e2')}>
+            <cylinderGeometry args={[0.06, 0.06, top - y0, 6]} />
+          </mesh>
+        )
+      })}
       {Array.from({ length: 7 }, (_, i) => (
-        <RoundedBox key={i} args={[0.52, 0.1, 1.9]} radius={0.04} position={[(i - 3) * 0.5, 3.05, 0.1]} rotation-x={0.2} castShadow material={clay(i % 2 ? '#fffaf0' : '#a9cdf0')} />
+        <RoundedBox key={i} args={[0.52, 0.1, 1.9]} radius={0.04} position={[(i - 3) * 0.5, AWN_Y, 0.1]} rotation-x={AWN_TILT} castShadow material={clay(i % 2 ? '#fffaf0' : '#a9cdf0')} />
       ))}
-      {/* 招牌：一個大圈圈套在柱子上 */}
-      <group position={[0, 3.55, 0.2]}>
+      {/* 招牌：一個大圈圈套在柱子上，柱子插在遮陽篷上 */}
+      <group position={[0, AWN_Y + 0.42, 0.2]}>
         <mesh position-y={-0.1} material={clay('#e7b779')}><cylinderGeometry args={[0.05, 0.05, 0.6, 6]} /></mesh>
         <mesh position-y={-0.2} rotation-x={Math.PI / 2 - 0.3} material={clay('#f2857c')}><torusGeometry args={[0.3, 0.07, 8, 20]} /></mesh>
       </group>
