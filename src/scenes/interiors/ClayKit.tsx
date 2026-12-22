@@ -1,8 +1,10 @@
-import { useMemo } from 'react'
+import { Fragment, useMemo, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { RoundedBox } from '@react-three/drei'
 import { tm } from '../common/Props'
 import { Puck } from './Diorama'
+import { TABLE_SETS } from '../../data/seats'
+import type { SceneKey } from '../../data/npcs'
 
 /** 軟陶積木家具：圓角、厚實、霧面。尺寸以貓咪（高約 0.6）為準。 */
 
@@ -62,6 +64,29 @@ export function ClayChair({ x, z, rot = 0, color, leg = '#fbecd8' }: { x: number
       <RoundedBox args={[0.42, 0.1, 0.42]} radius={0.05} position-y={0.31} castShadow material={tm(color)} />
       <RoundedBox args={[0.42, 0.42, 0.1]} radius={0.06} position={[0, 0.55, -0.17]} castShadow material={tm(color)} />
     </group>
+  )
+}
+
+/** 一間店的桌椅組（位置在 data/seats.ts）：圓桌＋凳子，或方桌＋圓背椅；deco 是桌上的擺飾，skipSeat 的椅子由店家自己畫 */
+export function TableSets({ scene, top, base, seat = '#fbecd8', legs = '#fbecd8', h = 0.56, rug, deco, skipTable, skipSeat }: {
+  scene: SceneKey; top: string; base?: string; seat?: string | string[]; legs?: string; h?: number; rug?: [string, string]
+  deco?: (i: number) => ReactNode; skipTable?: number[]; skipSeat?: string[]
+}) {
+  return (
+    <>
+      {(TABLE_SETS[scene] ?? []).map((t, i) => (
+        <Fragment key={i}>
+          {rug && <><Puck r={0.98} h={0.04} x={t.x} z={t.z} color={rug[0]} b={0.015} /><Puck r={0.78} h={0.05} x={t.x} z={t.z} color={rug[1]} b={0.015} /></>}
+          {!skipTable?.includes(i) && (t.w ? <SquareTable x={t.x} z={t.z} top={top} leg={base ?? top} w={t.w} d={t.d} /> : <ClayTable x={t.x} z={t.z} top={top} base={base} r={t.r} h={h} />)}
+          {t.seats.map((s, k) => {
+            if (skipSeat?.includes(s.id)) return null
+            const c = Array.isArray(seat) ? seat[k % seat.length] : seat
+            return t.w ? <ClayChair key={s.id} x={s.x} z={s.z} rot={s.yaw} color={c} leg={legs} /> : <ClayStool key={s.id} x={s.x} z={s.z} seat={c} legs={legs} />
+          })}
+          {deco && <group position={[t.x, t.w ? 0.6 : h + 0.03, t.z]}>{deco(i)}</group>}
+        </Fragment>
+      ))}
+    </>
   )
 }
 

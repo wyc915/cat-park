@@ -9,7 +9,9 @@ export interface ShopDef {
   allSeason?: boolean // 不受季節限定（溫室）
 }
 
-const SEEDS = ['seedTulip', 'seedCosmos', 'seedRose', 'seedPansy']
+/** 花的種子只在花店賣，蔬菜種子只在溫室賣 */
+export const FLOWER_SEEDS = ['seedTulip', 'seedCosmos', 'seedRose', 'seedPansy']
+export const VEGGIE_SEEDS = ['seedCabbage', 'seedTomato', 'seedCorn', 'seedPotato']
 
 // 委託會要求的東西（飯糰、牛奶、餅乾、布丁、拿鐵、水果、雞蛋）與工具、種子都放在「每天都有」
 export const SHOPS: Record<ShopId, ShopDef> = {
@@ -23,7 +25,7 @@ export const SHOPS: Record<ShopId, ShopDef> = {
     perDay: 3, weekly: ['americano', 'hotCocoa', 'matchaLatte', 'lemonTea', 'tiramisu', 'cheesecake', 'waffle', 'muffin'],
   },
   supermarket: {
-    title: '🛒 貓貓超市', items: ['rice', 'egg', 'flour', 'veggie', 'fruit', 'milk', ...SEEDS],
+    title: '🛒 貓貓超市', items: ['rice', 'egg', 'flour', 'veggie', 'fruit', 'milk'],
     perDay: 5, weekly: ['salmon', 'chicken', 'cheese', 'prawn', 'potato', 'tomato', 'corn', 'mushroom', 'tofu', 'honey', 'chocolate'],
   },
   restaurant: {
@@ -43,7 +45,7 @@ export const SHOPS: Record<ShopId, ShopDef> = {
     perDay: 2, weekly: ['giftMochi', 'giftPineapple', 'giftTea', 'giftCookie', 'giftCandy', 'giftJam', 'giftCake'],
   },
   florist: {
-    title: '💐 小葵花店', items: ['bouquetMini', ...SEEDS],
+    title: '💐 小葵花店', items: ['bouquetMini', ...FLOWER_SEEDS],
     perDay: 3, weekly: ['bouquetSun', 'bouquetRose', 'bouquetTulip', 'bouquetLily', 'bouquetBlue', 'bouquetSakura', 'bouquetTropic', 'bouquetWhite', 'bouquetHerb'],
   },
   photo: {
@@ -59,7 +61,7 @@ export const SHOPS: Record<ShopId, ShopDef> = {
     perDay: 3, weekly: ['hatStar', 'neckMoon', 'hatWizard', 'moonCake', 'cometPop', 'planetJelly', 'galaxySoda', 'astroFood'],
   },
   greenhouse: {
-    title: '🌱 玻璃溫室', allSeason: true, items: [...SEEDS, 'herbTea'],
+    title: '🌱 玻璃溫室', allSeason: true, items: [...VEGGIE_SEEDS, 'herbTea'],
     perDay: 2, weekly: ['fruitBerry', 'fruitMelon', 'fruitMango', 'fruitGrape', 'fruitPine', 'mintTea', 'hatSprout'],
   },
   bath: {

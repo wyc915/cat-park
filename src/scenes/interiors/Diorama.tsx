@@ -14,6 +14,7 @@ import { Merged } from '../common/Merged'
 import { tm } from '../common/Props'
 import { toonMat } from '../common/materials'
 import type { Collider, Interactable } from '../common/types'
+import { seatInteractables, setColliders } from './seating'
 
 /**
  * 打工店家的「模型屋」室內：等角斜俯視、只有後牆和左牆的開放剖面，
@@ -327,6 +328,16 @@ export function OnBackWall({ x, y, children, s = 1 }: { x: number; y: number; s?
   )
 }
 
+/** 店家招牌圖示：貼在後牆上，比原本的設計放大 2 倍（厚度只加 1.4 倍，才不會凸得太出來） */
+export const LOGO_SCALE = 2
+export function WallLogo({ x, y, children, s = 1 }: { x: number; y: number; s?: number; children: ReactNode }) {
+  return (
+    <group position={[x, y, BACK + 0.02]} scale={[s * LOGO_SCALE, s * LOGO_SCALE, s * 1.4]}>
+      {children}
+    </group>
+  )
+}
+
 /** 店內暖光：小燈泡＋點光源 */
 export function WarmLight({ x, y, z, color = '#ffcf8a', i = 1.4, d = 4 }: { x: number; y: number; z: number; color?: string; i?: number; d?: number }) {
   return <pointLight position={[x, y, z]} color={color} intensity={i} distance={d} decay={1.6} />
@@ -345,9 +356,15 @@ interface ShopProps {
   live?: ReactNode
 }
 
+const NONE_C: Collider[] = []
+const NONE_I: Interactable[] = []
+
 /** 打工店家的室內場景：模型屋房間、出口、店員、玩家都接好 */
-export function ShopInterior({ scene, buildingId, look, colliders = [], interactables = [], children, live }: ShopProps) {
+export function ShopInterior({ scene, buildingId, look, colliders: own = NONE_C, interactables: ownInter = NONE_I, children, live }: ShopProps) {
   const goTo = useUi((s) => s.goTo)
+  // 桌椅組的碰撞和「坐下」互動由 data/seats.ts 統一產生
+  const colliders = useMemo(() => [...own, ...setColliders(scene)], [own, scene])
+  const interactables = useMemo(() => [...ownInter, ...seatInteractables(scene, colliders)], [ownInter, scene, colliders])
   const triggers = useMemo(
     () => [
       {

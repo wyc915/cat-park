@@ -4,16 +4,17 @@ import { RoundedBox } from '@react-three/drei'
 import { useUi } from '../../store/ui'
 import { MAX_ENERGY, useGame } from '../../store/game'
 import { setMusicMode, sfx, type MusicMode } from '../../systems/audio'
-import { emote, playAnim, sitAt } from '../../systems/playerAction'
+import { emote, playAnim } from '../../systems/playerAction'
 import { seedRand } from '../../systems/daily'
 import { todayKey } from '../../systems/time'
 import { CONSTELLATIONS } from '../../data/constellations'
 import { tm } from '../common/Props'
 import { glowMats } from '../common/SceneLighting'
 import type { Collider, Interactable } from '../common/types'
-import { BACK, LEFT, OnBackWall, Puck, ShopInterior, WALL_H, WarmLight, type ShopLook } from './Diorama'
-import { COUNTER_H, ClayBench, ClayChair, ClayCounter, ClayMug, ClayPlant, ClayStool, ClayTable, ConeProp, GlassHood, Register, SquareTable } from './ClayKit'
+import { BACK, LEFT, LOGO_SCALE, OnBackWall, Puck, ShopInterior, WALL_H, WallLogo, WarmLight, type ShopLook } from './Diorama'
+import { COUNTER_H, ClayBench, ClayCounter, ClayMug, ClayPlant, ClayStool, ClayTable, ConeProp, GlassHood, Register, TableSets } from './ClayKit'
 import { msgInteract } from './Interior'
+import { BOOTH } from '../../data/seats'
 import {
   BasketEmblem, Blob, CameraEmblem, CoffeeCupEmblem, CroissantEmblem, GlowBulb, MoonEmblem, OnsenEmblem, PlanetEmblem, Relief, RiceBowlEmblem,
   SteamPuffs, SunflowerEmblem, starShape,
@@ -43,16 +44,6 @@ function healFull(price: number, title: string, done: string, full: string) {
   }
 }
 
-/** 坐到凳子上（面向 target），站起來回到 back */
-function sitOn(x: number, z: number, y: number, tx: number, tz: number, msg: string) {
-  return () => {
-    const yaw = face(x, z, tx, tz)
-    sitAt({ x, z, y, yaw, pose: 'sit', back: { x: x - Math.sin(yaw) * 0.6, z: z - Math.cos(yaw) * 0.6 } })
-    emote('player', '♪')
-    useUi.getState().showToast(msg)
-  }
-}
-
 // =====================================================================
 // 1. 貓咪咖啡廳｜鼠尾草綠＋蜜桃
 // =====================================================================
@@ -78,7 +69,6 @@ function EspressoMachine({ x, y, z }: { x: number; y: number; z: number }) {
 export function CafeScene() {
   const inter = useMemo<Interactable[]>(
     () => [
-      { id: 'cafe-seat', label: '坐下來發呆', pos: { x: -1.6, z: -0.55 }, r: 0.9, action: sitOn(-1.6, -0.6, 0.42, -2.15, -1.25, '咖啡香和輕輕的音樂……尾巴慢慢地晃。（移動就會站起來）') },
     ],
     [],
   )
@@ -87,18 +77,15 @@ export function CafeScene() {
       { kind: 'box', x: 0.95, z: -1.75, w: 2.6, d: 0.85 },
       { kind: 'box', x: -2.85, z: -1.6, w: 0.75, d: 1.7 },
       { kind: 'box', x: -2.2, z: -2.15, w: 2.0, d: 0.7 },
-      { kind: 'circle', x: -2.15, z: -1.25, r: 0.4 },
-      { kind: 'circle', x: -1.6, z: -0.6, r: 0.24 },
-      { kind: 'circle', x: -2.75, z: -0.45, r: 0.24 },
       { kind: 'circle', x: 2.95, z: -2.2, r: 0.24 },
     ],
     [],
   )
   return (
     <ShopInterior scene="cafe" buildingId="cafe" look={CAFE_LOOK} colliders={col} interactables={inter}>
-      <OnBackWall x={0.95} y={1.45} s={0.8}>
+      <WallLogo x={0.95} y={1.12} s={0.8}>
         <CoffeeCupEmblem />
-      </OnBackWall>
+      </WallLogo>
       <ClayCounter x={0.95} z={-1.75} w={2.4} d={0.7} body={SAGE} />
       <Register x={0.0} y={COUNTER_H + 0.02} z={-1.8} />
       <ClayMug x={0.75} y={COUNTER_H + 0.02} z={-1.7} />
@@ -114,9 +101,7 @@ export function CafeScene() {
       {[[-2.95, -1.95], [-2.95, -1.2], [-1.8, -2.22]].map(([x, z], i) => (
         <RoundedBox key={i} args={i < 2 ? [0.2, 0.42, 0.68] : [0.68, 0.42, 0.2]} radius={0.08} position={[x + (i < 2 ? -0.15 : 0), 0.58, z + (i < 2 ? 0 : -0.15)]} castShadow material={tm(SAGE)} />
       ))}
-      <ClayTable x={-2.15} z={-1.25} top={PEACH} base="#e8957c" r={0.38} />
-      <ClayStool x={-1.6} z={-0.6} legs={CREAM} />
-      <ClayStool x={-2.75} z={-0.45} legs={CREAM} />
+      <TableSets scene="cafe" skipSeat={BOOTH} top={PEACH} base="#e8957c" seat={[CREAM, '#cfe3c2']} deco={(i) => (i === 0 ? null : <><ClayMug x={-0.13} y={0} z={0.08} color={i === 1 ? SAGE : '#fffaf0'} /><ClayMug x={0.14} y={0} z={-0.06} color={i === 1 ? '#fffaf0' : SAGE} rot={2.4} /></>)} />
       <ClayPlant x={2.95} z={-2.2} pot={PEACH} leaf="#8ccf7a" s={1.05} />
     </ShopInterior>
   )
@@ -201,18 +186,15 @@ export function RestaurantScene() {
     () => [
       { kind: 'box', x: 1.0, z: -1.45, w: 2.75, d: 0.85 },
       { kind: 'box', x: 1.0, z: -2.2, w: 2.9, d: 0.6 },
-      { kind: 'box', x: -2.3, z: -1.2, w: 0.95, d: 0.8 },
-      { kind: 'circle', x: -2.3, z: -1.85, r: 0.28 },
-      { kind: 'circle', x: -2.3, z: -0.55, r: 0.28 },
       { kind: 'circle', x: 2.95, z: -1.5, r: 0.24 },
     ],
     [],
   )
   return (
     <ShopInterior scene="restaurant" buildingId="restaurant" look={RESTAURANT_LOOK} colliders={col} interactables={inter}>
-      <OnBackWall x={-1.25} y={1.45} s={0.75}>
+      <WallLogo x={-1.42} y={1.05} s={0.75}>
         <RiceBowlEmblem />
-      </OnBackWall>
+      </WallLogo>
       <KitchenAlcove />
       {/* 木頭出餐台（直條木紋） */}
       <ClayCounter x={1.0} z={-1.45} w={2.6} d={0.7} body={WOOD} top="#f2c48a" />
@@ -224,11 +206,8 @@ export function RestaurantScene() {
         <Puck r={0.12} h={0.02} y={0.12} color="#fffaf0" b={0.01} />
         <Puck r={0.05} h={0.02} y={0.135} color="#f6c43c" b={0.01} />
       </group>
-      {/* 窗邊雙人桌椅 */}
-      <SquareTable x={-2.3} z={-1.2} top="#fdf1e2" leg={APRICOT} w={0.85} d={0.7} />
-      <ClayPlant x={-2.3} z={-1.2} y={0.6} pot="#fdf1e2" leaf="#8ccf7a" kind="sprout" s={0.6} />
-      <ClayChair x={-2.3} z={-1.85} rot={0} color={APRICOT} />
-      <ClayChair x={-2.3} z={-0.55} rot={Math.PI} color={APRICOT} />
+      {/* 三組雙人桌椅 */}
+      <TableSets scene="restaurant" top="#fdf1e2" base={APRICOT} seat={APRICOT} deco={(i) => (i === 0 ? <ClayPlant x={0} z={0} pot="#fdf1e2" leaf="#8ccf7a" kind="sprout" s={0.6} /> : <><Puck r={0.13} h={0.09} x={-0.18} z={0.04} color={i === 1 ? TEAL : APRICOT} b={0.03} /><Puck r={0.1} h={0.02} x={-0.18} y={0.085} z={0.04} color="#fffaf0" b={0.008} /><ClayMug x={0.18} y={0} z={-0.08} color={TEAL} /></>)} />
       <ClayPlant x={2.95} z={-1.5} pot="#fdf1e2" leaf="#7cc47a" s={1.15} />
       <Puck r={0.175} h={0.09} x={2.95} z={-1.5} y={0.02} color={TEAL} />
     </ShopInterior>
@@ -277,7 +256,7 @@ export function BarScene() {
   const inter = useMemo<Interactable[]>(
     () => [
       {
-        id: 'bar-juke', label: '收音機換歌', pos: { x: -2.05, z: -1.55 }, r: 1.0,
+        id: 'bar-juke', label: '收音機換歌', pos: { x: -2.05, z: -1.25 }, r: 0.95, area: [],
         action: () => {
           playAnim('paw', -2.05, -1.1, Math.PI, 1.0)
           juke.i = (juke.i + 1) % JUKE.length
@@ -289,7 +268,7 @@ export function BarScene() {
         },
       },
       {
-        id: 'bar-dart', label: '射飛鏢', pos: { x: -2.6, z: 0.05 }, r: 1.0,
+        id: 'bar-dart', label: '射飛鏢', pos: { x: -2.65, z: 0.2 }, r: 0.9, area: [],
         action: () => {
           playAnim('paw', -2.7, 0.05, -Math.PI / 2, 1.0)
           setTimeout(() => {
@@ -308,7 +287,6 @@ export function BarScene() {
       { kind: 'circle', x: 1.3, z: -0.85, r: 0.25 },
       { kind: 'circle', x: 2.05, z: -0.85, r: 0.25 },
       { kind: 'circle', x: -2.7, z: -0.85, r: 0.42 },
-      { kind: 'circle', x: -2.05, z: -1.55, r: 0.3 },
       { kind: 'circle', x: -1.35, z: -2.2, r: 0.24 },
     ],
     [],
@@ -326,9 +304,9 @@ export function BarScene() {
           <WarmLight x={-2.05} y={1.1} z={-1.4} i={1.6} d={3.2} />
           <WarmLight x={2.2} y={1.9} z={-2.1} i={1.1} d={2.6} />
           <WarmLight x={-0.6} y={1.9} z={-2.0} color="#ffe3a0" i={0.9} d={2.6} />
-          <OnBackWall x={-0.55} y={1.75} s={0.8}>
+          <WallLogo x={-0.4} y={1.42} s={0.8}>
             <MoonEmblem />
-          </OnBackWall>
+          </WallLogo>
         </>
       }
     >
@@ -362,6 +340,7 @@ export function BarScene() {
         {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <Puck key={`${sx}${sz}`} r={0.04} h={0.08} x={sx * 0.28} z={sz * 0.26} color={CREAM} b={0.015} />))}
       </group>
       <ClayTable x={-2.05} z={-1.55} top="#7a80b4" base={CREAM} r={0.3} h={0.48} />
+      <TableSets scene="bar" top="#7a80b4" base={CREAM} seat={[CREAM, LILAC]} legs={LILAC} skipTable={[0]} skipSeat={['bar-1-1']} deco={(i) => (i === 0 ? null : <><Coupe x={-0.14} y={0} z={0.06} /><Coupe x={0.15} y={0} z={-0.05} /><Puck r={0.05} h={0.07} color="#f6dcae" b={0.02} /></>)} />
       <Puck r={0.05} h={0.28} x={-2.05} y={0.5} z={-1.55} color={CREAM} />
       <group position={[-1.88, 0.53, -1.42]}>
         <RoundedBox args={[0.2, 0.12, 0.1]} radius={0.03} castShadow material={tm('#f6dcae')} />
@@ -463,17 +442,14 @@ export function BakeryScene() {
       { kind: 'box', x: 0.45, z: -1.95, w: 1.25, d: 0.85 },
       { kind: 'box', x: 2.05, z: -1.95, w: 1.5, d: 0.85 },
       { kind: 'circle', x: -2.2, z: -2.15, r: 0.22 },
-      { kind: 'circle', x: -2.5, z: -0.6, r: 0.4 },
-      { kind: 'circle', x: -2.95, z: -0.1, r: 0.24 },
-      { kind: 'circle', x: -2.0, z: -0.05, r: 0.24 },
     ],
     [],
   )
   return (
     <ShopInterior scene="bakery" buildingId="bakery" look={BAKERY_LOOK} colliders={col} interactables={inter} live={<><group position={[2.05, COUNTER_H - 0.1, -1.95]}><GlassHood w={1.3} d={0.62} /></group><WarmLight x={-1.15} y={0.8} z={-1.4} color="#ffb86a" i={1.2} d={2.4} /></>}>
-      <OnBackWall x={1.35} y={1.5} s={0.95}>
+      <WallLogo x={1.4} y={1.5} s={0.95}>
         <CroissantEmblem />
-      </OnBackWall>
+      </WallLogo>
       <Oven x={-1.15} z={-2.0} />
       <ClayPlant x={-2.2} z={-2.15} pot={BERRY} leaf="#7cc47a" kind="sprout" s={1.25} />
       {/* 揉麵台 */}
@@ -497,10 +473,8 @@ export function BakeryScene() {
       <Bread x={1.7} y={0.6} z={-1.95} kind={0} />
       <Bread x={2.05} y={0.6} z={-1.95} kind={1} />
       <Bread x={2.42} y={0.6} z={-1.95} kind={2} />
-      {/* 窗邊一桌兩凳 */}
-      <ClayTable x={-2.5} z={-0.6} top={BERRY} base="#e8828f" r={0.36} />
-      <ClayStool x={-2.95} z={-0.1} legs={CREAM} seat={CREAM} />
-      <ClayStool x={-2.0} z={-0.05} legs={CREAM} seat={CREAM} />
+      {/* 三組一桌兩凳 */}
+      <TableSets scene="bakery" top={BERRY} base="#e8828f" seat={[CREAM, MALT]} deco={(i) => (i === 0 ? null : <><Puck r={0.17} h={0.025} color="#fffaf0" b={0.01} /><Bread x={0} y={0.02} z={0} kind={i === 1 ? 0 : 1} /></>)} />
     </ShopInterior>
   )
 }
@@ -517,8 +491,8 @@ function IceCreamEmblem() {
     const s = new THREE.Shape()
     s.moveTo(-0.34, 0)
     s.quadraticCurveTo(0, 0.06, 0.34, 0)
-    s.lineTo(0.03, -0.78)
-    s.quadraticCurveTo(0, -0.84, -0.03, -0.78)
+    s.lineTo(0.04, -0.54)
+    s.quadraticCurveTo(0, -0.6, -0.04, -0.54)
     s.lineTo(-0.34, 0)
     return s
   }, [])
@@ -545,9 +519,6 @@ export function SweetsScene() {
   const col = useMemo<Collider[]>(
     () => [
       { kind: 'box', x: 0.1, z: -1.6, w: 3.4, d: 0.85 },
-      { kind: 'circle', x: -2.4, z: -1.0, r: 0.45 },
-      { kind: 'circle', x: -2.85, z: -0.35, r: 0.26 },
-      { kind: 'circle', x: -1.9, z: -0.4, r: 0.26 },
       { kind: 'box', x: 2.4, z: -2.1, w: 1.05, d: 0.5 },
       { kind: 'circle', x: 2.98, z: -2.2, r: 0.22 },
     ],
@@ -555,9 +526,9 @@ export function SweetsScene() {
   )
   return (
     <ShopInterior scene="sweets" buildingId="sweets" look={SWEETS_LOOK} colliders={col} interactables={inter} live={<group position={[0.95, COUNTER_H + 0.03, -1.6]}><GlassHood w={1.6} d={0.56} /></group>}>
-      <OnBackWall x={2.0} y={1.55} s={0.85}>
+      <WallLogo x={2.0} y={1.05} s={0.85}>
         <IceCreamEmblem />
-      </OnBackWall>
+      </WallLogo>
       <ClayCounter x={-0.75} z={-1.6} w={1.3} d={0.72} body={MINT} />
       <ClayCounter x={0.95} z={-1.6} w={1.95} d={0.72} body={MINT} />
       <Register x={-0.95} y={COUNTER_H + 0.02} z={-1.65} />
@@ -569,10 +540,7 @@ export function SweetsScene() {
           </mesh>
         ))}
       </group>
-      <ClayTable x={-2.4} z={-1.0} top={STRAWBERRY} base="#ec8aa0" />
-      <ConeProp x={-2.4} y={0.6} z={-1.0} scoops={['#fff3df', STRAWBERRY]} s={0.9} />
-      <ClayStool x={-2.85} z={-0.35} legs={CREAM} />
-      <ClayStool x={-1.9} z={-0.4} legs={CREAM} />
+      <TableSets scene="sweets" top={STRAWBERRY} base="#ec8aa0" seat={[CREAM, '#cdeed2']} deco={(i) => <ConeProp x={0} y={0.01} z={0} scoops={[['#fff3df', STRAWBERRY], ['#9edca8', '#fff3df'], ['#f6dc6e', '#c7a6ea']][i]} s={0.9} />} />
       <ClayBench x={2.4} z={-2.1} w={1.0} />
       <ClayPlant x={2.98} z={-2.2} pot={STRAWBERRY} leaf="#8ccf7a" kind="succulent" s={0.95} />
     </ShopInterior>
@@ -648,7 +616,7 @@ export function FloristScene() {
   const inter = useMemo<Interactable[]>(
     () => [
       { id: 'fl-buckets', label: '挑選花束', pos: { x: -2.3, z: -1.3 }, r: 1.1, action: shop },
-      { id: 'fl-seeds', label: '看看種子', pos: { x: 2.0, z: -1.15 }, r: 1.0, action: shop },
+      { id: 'fl-seeds', label: '看看花的種子', pos: { x: 2.0, z: -1.15 }, r: 1.0, action: shop },
     ],
     [shop],
   )
@@ -661,9 +629,9 @@ export function FloristScene() {
   )
   return (
     <ShopInterior scene="florist" buildingId="florist" look={FLORIST_LOOK} colliders={col} interactables={inter}>
-      <OnBackWall x={1.55} y={1.5} s={0.85}>
+      <WallLogo x={1.55} y={1.34} s={0.85}>
         <SunflowerEmblem />
-      </OnBackWall>
+      </WallLogo>
       {/* 分層花架（窗邊）：木頭兩層台，三盆花 */}
       <RoundedBox args={[0.75, 0.16, 1.9]} radius={0.05} position={[-2.75, 0.08, -1.45]} castShadow material={tm('#e8a95a')} />
       <RoundedBox args={[0.42, 0.18, 1.5]} radius={0.05} position={[-2.92, 0.25, -1.55]} castShadow material={tm('#f0bf72')} />
@@ -710,7 +678,7 @@ export function StoreScene() {
     () => [
       { id: 'shelf-a', label: '逛逛貨架', pos: { x: 2.3, z: -1.25 }, r: 1.1, action: () => useUi.getState().setModal({ kind: 'shop', shopId: 'store' }) },
       { id: 'fridge', label: '看看冷藏櫃', pos: { x: -2.35, z: -1.3 }, r: 1.0, action: () => useUi.getState().setModal({ kind: 'shop', shopId: 'store' }) },
-      { id: 'gacha', label: '轉扭蛋（🐟100）', pos: { x: -2.6, z: 0.05 }, r: 1.0, action: () => useUi.getState().setModal({ kind: 'gacha' }) },
+      { id: 'gacha', label: '轉扭蛋（🐟100）', pos: { x: -2.6, z: -0.6 }, r: 1.0, area: [], action: () => useUi.getState().setModal({ kind: 'gacha' }) },
     ],
     [],
   )
@@ -738,16 +706,16 @@ export function StoreScene() {
             <planeGeometry args={[0.66, 1.1]} />
           </mesh>
           {/* 扭蛋機的透明球 */}
-          <mesh position={[-2.85, 0.82, -0.15]} userData={{ noMerge: true }}>
+          <mesh position={[-2.85, 0.82, -0.56]} userData={{ noMerge: true }}>
             <sphereGeometry args={[0.17, 18, 14]} />
             <meshStandardMaterial color="#e6f6ff" transparent opacity={0.4} roughness={0.1} depthWrite={false} />
           </mesh>
         </>
       }
     >
-      <OnBackWall x={0.2} y={1.55} s={0.8}>
+      <WallLogo x={0.1} y={1.33} s={0.8}>
         <BasketEmblem />
-      </OnBackWall>
+      </WallLogo>
       {/* 玻璃冷藏櫃 */}
       <RoundedBox args={[0.85, 1.45, 0.7]} radius={0.1} position={[-2.35, 0.75, -2.05]} castShadow material={tm('#fdf1e2')} />
       <RoundedBox args={[0.92, 0.14, 0.76]} radius={0.06} position={[-2.35, 1.52, -2.05]} castShadow material={tm(STORE_MINT)} />
@@ -787,7 +755,7 @@ export function StoreScene() {
       {/* 窗邊長凳＋盆栽＋小扭蛋機 */}
       <ClayBench x={-2.85} z={-0.25} w={1.0} rot={Math.PI / 2} legs="#f29aa8" />
       <ClayPlant x={-2.9} z={0.55} pot={CREAM} leaf="#7fbf6a" s={0.95} />
-      <group position={[-2.85, 0.37, -0.15]}>
+      <group position={[-2.85, 0.37, -0.56]}>
         <RoundedBox args={[0.3, 0.28, 0.3]} radius={0.06} position-y={0.14} castShadow material={tm('#f2786e')} />
         {['#f6dc6e', '#a9d3ee', '#f4a0b4', '#a6d88e'].map((c, i) => (
           <mesh key={c} position={[Math.cos(i * 1.6) * 0.07, 0.42 + (i % 2) * 0.05, Math.sin(i * 1.6) * 0.07]} material={tm(c)}>
@@ -804,7 +772,7 @@ export function StoreScene() {
 // =====================================================================
 const PHOTO_LILAC = '#c9a8e0'
 const MIST = '#a9d3ee'
-const PHOTO_LOOK: ShopLook = { wall: '#f9dcc0', mat: PHOTO_LILAC, dome: { x: 0.5, glass: MIST, frame: CREAM, content: <group position={[0, 0.55, 0.22]} scale={0.75}><CameraEmblem /></group> } }
+const PHOTO_LOOK: ShopLook = { wall: '#f9dcc0', mat: PHOTO_LILAC, dome: { x: 0.5, glass: MIST, frame: CREAM, content: <group position={[0, 0.45, 0.22]} scale={[0.75 * LOGO_SCALE, 0.75 * LOGO_SCALE, 1]}><CameraEmblem /></group> } }
 
 function Backdrop({ x }: { x: number }) {
   const sweep = useMemo(() => {
@@ -965,9 +933,9 @@ export function BathScene() {
         </>
       }
     >
-      <OnBackWall x={-0.35} y={1.85} s={0.65}>
+      <WallLogo x={-0.4} y={1.7} s={0.65}>
         <OnsenEmblem />
-      </OnBackWall>
+      </WallLogo>
       {/* 毛巾架（兩層）＋上面的牛奶瓶 */}
       <group position={[-2.35, 0, -2.15]}>
         {[-1, 1].map((s) => (
@@ -1156,7 +1124,7 @@ export function ObservatoryScene() {
   const inter = useMemo<Interactable[]>(
     () => [
       { id: 'ob-scope', label: '🔭 看望遠鏡', pos: { x: -1.5, z: -0.85 }, r: 1.1, action: stargaze },
-      { id: 'ob-shelf', label: '看看星星小物', pos: { x: -2.55, z: 0.05 }, r: 1.0, action: open({ kind: 'shop', shopId: 'observatory' }) },
+      { id: 'ob-shelf', label: '看看星星小物', pos: { x: -2.5, z: 0.5 }, r: 1.0, area: [{ kind: 'circle', x: -2.85, z: 0.4, r: 0.22 }], action: open({ kind: 'shop', shopId: 'observatory' }) },
       msgInteract('ob-map', '看看星圖', 1.3, -1.25, '星圖', '桌上的星圖畫滿了貓咪形狀的星座。旁邊寫著：「天文台晚上六點開門，看星星要趁夜晚。」', 1.0),
     ],
     [],
@@ -1190,9 +1158,9 @@ export function ObservatoryScene() {
         </>
       }
     >
-      <OnBackWall x={1.25} y={1.75} s={0.8}>
+      <WallLogo x={1.85} y={1.5} s={0.8}>
         <PlanetEmblem />
-      </OnBackWall>
+      </WallLogo>
       <Telescope x={-1.5} z={-1.6} />
       {/* 星圖記錄桌：深藍桌面、紫抽屜、金色把手、書、星圖畫架、桌燈 */}
       <group position={[1.25, 0, -2.05]}>

@@ -4,7 +4,6 @@ import { useFrame } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
 import { tm } from '../common/Props'
 import { glowMats } from '../common/SceneLighting'
-import { Puck } from './Diorama'
 
 /** 牆上立體圖示與店內小道具（軟陶風格） */
 
@@ -88,8 +87,10 @@ export function CoffeeCupEmblem() {
       <mesh position={[0.4, 0.1, 0.08]} castShadow material={tm('#fdf1e2')}>
         <torusGeometry args={[0.12, 0.045, 10, 20]} />
       </mesh>
-      <Blob x={0} y={0.3} r={0.3} color="#c98a6a" z={0.12} flat={0.12} sx={1.05} />
-      <SteamLines y={0.42} color="#e8a07c" />
+      <group position-y={0.3} scale={[1, 0.42, 1]}>
+        <Blob x={0} y={0} r={0.3} color="#c98a6a" z={0.12} flat={0.12} sx={1.05} />
+      </group>
+      <SteamLines y={0.44} h={0.2} color="#e8a07c" />
     </group>
   )
 }
@@ -166,7 +167,7 @@ export function SunflowerEmblem() {
         const a = (i / 10) * Math.PI * 2
         return <Blob key={i} x={Math.cos(a) * 0.3} y={Math.sin(a) * 0.3} r={0.15} color="#f6cf4a" flat={0.4} z={0.05} />
       })}
-      <Puck r={0.2} h={0.1} y={0} color="#a8683c" />
+      <Blob x={0} y={0} r={0.2} color="#a8683c" flat={0.5} z={0.08} />
     </group>
   )
 }

@@ -15,7 +15,7 @@ import { dailyPick } from '../systems/daily'
 import { HOT_RATE, hasMarket, hotPicks, marketRate, rumor, sellPrice } from '../systems/market'
 import { ShopMenu, type Ware } from './ShopMenu'
 import { PriceTag } from './PriceTag'
-import { BLOOM, FLOWER_OF, STAGE_NAME, outdoorOk, pick, plant, stageOf, water } from '../systems/yard'
+import { BLOOM, CROP_OF, isVeg, outdoorOk, pick, plant, stageName, stageOf, water } from '../systems/yard'
 import { todayKey } from '../systems/time'
 import { shiftForExpand } from '../scenes/home/homeGrid'
 import { Swatches, EyePicker, TuftToggle } from './CreatorPanel'
@@ -836,12 +836,12 @@ export function YardSheet({ slot }: { slot: number }) {
     const st = stageOf(s)
     const watered = s.last === todayKey()
     return (
-      <Sheet title={`${ITEMS[FLOWER_OF[s.seed].item].icon} 花圃`}>
-        <p>{ITEMS[s.seed].name.replace('種子', '')}・{STAGE_NAME[st]}{st < BLOOM && `（還要澆 ${BLOOM - st} 天水）`}</p>
+      <Sheet title={`${ITEMS[CROP_OF[s.seed].item].icon} ${isVeg(s.seed) ? '菜園' : '花圃'}`}>
+        <p>{ITEMS[s.seed].name.replace('種子', '')}・{stageName(s.seed, st)}{st < BLOOM && `（還要澆 ${BLOOM - st} 天水）`}</p>
         <p className="muted">{watered ? '今天已經澆過水了。' : '今天還沒澆水。'}下雨天會自動澆水。</p>
         <div className="row">
           {st < BLOOM && <button className="btn primary" disabled={watered} onClick={() => water(slot)}>💧 澆水</button>}
-          {st >= BLOOM && <button className="btn primary" onClick={() => pick(slot)}>✂️ 摘一朵</button>}
+          {st >= BLOOM && <button className="btn primary" onClick={() => pick(slot)}>{isVeg(s.seed) ? '🧺 採收' : '✂️ 摘一朵'}</button>}
           <button className="btn" onClick={clear}>鏟掉</button>
         </div>
       </Sheet>
@@ -860,19 +860,19 @@ export function YardSheet({ slot }: { slot: number }) {
   }
   return (
     <Sheet title="🌱 整理花圃">
-      <div className="field-label">種花</div>
+      <div className="field-label">種花、種菜</div>
       {seeds.length ? (
         <div className="list">
           {seeds.map((id) => (
             <div key={id} className="list-row">
-              <span className="item-icon">{ITEMS[FLOWER_OF[id].item].icon}</span>
+              <span className="item-icon">{ITEMS[CROP_OF[id].item].icon}</span>
               <div className="grow"><b>{ITEMS[id].name}</b><small>持有 {inv[id]}</small></div>
               <button className="btn primary small" onClick={() => plant(slot, id)}>種下</button>
             </div>
           ))}
         </div>
       ) : (
-        <p className="muted">沒有種子。貓貓超市有賣花的種子（依季節不同）。</p>
+        <p className="muted">沒有種子。小葵花店賣花的種子（依季節不同），玻璃溫室賣蔬菜種子。</p>
       )}
       <div className="field-label">擺戶外家具</div>
       {furn.length ? (
