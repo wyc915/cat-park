@@ -1,4 +1,4 @@
-// 比賽空間：賽道、看台，四周是海。海風賽道是沙灘椰子樹，蒙地貓羅賽道是港灣小鎮，斯帕喵賽道是森林。從賽車島的報名櫃台進來，比完回島上
+// 比賽空間：賽道、看台，四周是海。鈴喵海岸賽道是沙灘椰子樹，蒙地貓羅賽道是港灣小鎮，斯帕喵賽道是森林。從賽車島的報名櫃台進來，比完回島上
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { circuitLand } from '../../data/circuit'

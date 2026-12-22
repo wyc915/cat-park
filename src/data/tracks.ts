@@ -23,7 +23,7 @@ export interface TrackDef {
 
 export const TRACKS: TrackDef[] = [
   {
-    id: 'seabreeze', name: '海風賽道', ctrl: RACE_CTRL, bridge: true, theme: 'beach',
+    id: 'seabreeze', name: '鈴喵海岸賽道', ctrl: RACE_CTRL, bridge: true, theme: 'beach',
     credit: { text: '改編自 TUMFTM racetrack-database（LGPL-3.0）', href: '/licenses/race-track.txt' },
   },
   {
@@ -38,7 +38,7 @@ export const TRACKS: TrackDef[] = [
 export const DEFAULT_TRACK = TRACKS[0].id
 export const trackDef = (id: string) => TRACKS.find((t) => t.id === id) ?? TRACKS[0]
 
-/** 存最佳單圈的 stats 欄位：海風賽道沿用舊的 raceBest，舊存檔的紀錄不用搬；快速賽車另外記 */
+/** 存最佳單圈的 stats 欄位：鈴喵海岸賽道沿用舊的 raceBest，舊存檔的紀錄不用搬；快速賽車另外記 */
 export const bestKey = (id: string, car: CarId = 'kart') => (id === DEFAULT_TRACK ? 'raceBest' : `raceBest_${id}`) + (car === 'kart' ? '' : `:${car}`)
 /** 這條賽道的最佳單圈（百分之一秒）；0 = 還沒有紀錄 */
 export const bestOf = (stats: Record<string, number>, id: string, car: CarId = 'kart') => stats[bestKey(id, car)] ?? 0
