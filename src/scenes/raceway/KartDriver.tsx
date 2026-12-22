@@ -3,7 +3,6 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { sfx } from '../../systems/audio'
-import { KART } from '../../systems/kart'
 import { TRACK } from '../../systems/raceTrack'
 import { NPCS } from '../../data/npcs'
 import type { Kart as KartState } from '../../systems/kart'
@@ -36,6 +35,7 @@ function Ticker() {
 /** 7 台居民車 */
 export function Rivals({ mine }: { mine: string }) {
   const refs = useRef<(THREE.Group | null)[]>([])
+  const car = useRace((s) => s.car)
   const colors = KART_COLORS.filter((c) => c !== mine)
   const rivals = race.field.filter((r) => r.personality)
   // 捏一隻貓要幾十毫秒：一幀只上車一隻，才不會一次卡住
@@ -53,7 +53,7 @@ export function Rivals({ mine }: { mine: string }) {
     <>
       {rivals.map((r, i) => (
         <group key={r.id} ref={(g) => void (refs.current[i] = g)}>
-          <Kart color={colors[i % colors.length]} no={r.no} look={i < seated ? NPCS[r.id].look : undefined} wear={NPCS[r.id].wear} />
+          <Kart car={car} color={colors[i % colors.length]} no={r.no} look={i < seated ? NPCS[r.id].look : undefined} wear={NPCS[r.id].wear} />
         </group>
       ))}
     </>
@@ -62,6 +62,7 @@ export function Rivals({ mine }: { mine: string }) {
 
 /** 影子車：重播自己的最佳單圈 */
 function Ghost() {
+  const car = useRace((s) => s.car)
   const ref = useRef<THREE.Group>(null)
   useFrame(() => {
     const g = ref.current
@@ -73,7 +74,7 @@ function Ghost() {
     g.position.set(p.x, p.y + 0.05, p.z)
     g.rotation.y = p.yaw
   })
-  return <group ref={ref} visible={false}><GhostKart /></group>
+  return <group ref={ref} visible={false}><GhostKart car={car} /></group>
 }
 
 /** 離「頭上有東西」的路段多遠：交叉橋下、隧道裡是 0 */
@@ -92,6 +93,7 @@ export function KartDriver() {
   const wear = useGame((s) => s.profile?.wear)
   const color = useGame((s) => s.settings.raceColor ?? KART_COLORS[0])
   const mode = useRace((s) => s.mode)
+  const car = useRace((s) => s.car)
   const group = useRef<THREE.Group>(null)
   const body = useRef<THREE.Group>(null)
   const puffs = useRef<THREE.InstancedMesh>(null)
@@ -113,11 +115,14 @@ export function KartDriver() {
     const low = 1 - THREE.MathUtils.smoothstep(toCover(TRACK.pts[k.i].s), 9, 17)
     c.low += (low - c.low) * Math.min(1, dt * 7)
     const tall = size.width < size.height ? 1.35 : 1
-    const back = THREE.MathUtils.lerp(7 * tall, 4.6, c.low)
-    const up = THREE.MathUtils.lerp(4 * tall, 1.55, c.low)
+    // 快速賽車：越快鏡頭拉越遠、看越前面，才來得及反應
+    const rush = car === 'formula' ? Math.max(0, k.speed / k.car.max) : 0
+    const back = THREE.MathUtils.lerp((7 + rush * 1.6) * tall, 4.6, c.low)
+    const up = THREE.MathUtils.lerp((4 + rush * 0.7) * tall, 1.55, c.low)
     const sx = Math.sin(c.yaw), sz = Math.cos(c.yaw)
     camera.position.set(k.x - sx * back, c.y + up, k.z - sz * back)
-    camera.lookAt(k.x + sx * 6, c.y + THREE.MathUtils.lerp(0.4, 1.1, c.low), k.z + sz * 6)
+    const far = 6 + rush * 1.5 * (1 - c.low)
+    camera.lookAt(k.x + sx * far, c.y + THREE.MathUtils.lerp(0.4, 1.1, c.low), k.z + sz * far)
   }
   useLayoutEffect(() => {
     follow(1)
@@ -158,7 +163,7 @@ export function KartDriver() {
       puff.current.forEach((p, i) => {
         p.age += dt
         const t = Math.min(1, p.age / 0.8)
-        const s = Math.sin(t * Math.PI) * 0.18 * (0.6 + Math.abs(k.speed) / KART.max) + 1e-4
+        const s = Math.sin(t * Math.PI) * 0.18 * (0.6 + Math.abs(k.speed) / k.car.max) + 1e-4
         mesh.setMatrixAt(i, m4.makeScale(s, s, s).setPosition(p.x, p.y + t * 0.5, p.z))
       })
       mesh.instanceMatrix.needsUpdate = true
@@ -196,7 +201,7 @@ export function KartDriver() {
     <>
       <Ticker />
       <group ref={group}>
-        <group ref={body}><Kart color={color} no={mode === 'race' ? 8 : undefined} look={look} wear={wear} /></group>
+        <group ref={body}><Kart car={car} color={color} no={mode === 'race' ? 8 : undefined} look={look} wear={wear} /></group>
       </group>
       {mode === 'race' ? <Rivals mine={color} /> : <Ghost />}
       <instancedMesh ref={sparks} args={[undefined, undefined, SPARKS]} frustumCulled={false}>

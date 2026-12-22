@@ -44,31 +44,50 @@ export function circuitLand(t: Track, extra: { x: number; z: number; r: number }
   const hill = t.hilly ? new Float32Array(nx * nz) : null
   const roadY = t.hilly ? new Float32Array(nx * nz) : null
   const few = t.pts.filter((_, i) => i % 2 === 0)
+  // 大賽道的格子多：先用稀疏的點找大概，再只細查附近，不然進場會卡好幾秒
+  const BLOCK = 8
+  const rough = few.filter((_, i) => i % BLOCK === 0)
+  const roughD = new Float32Array(rough.length)
+  /** 一段裡離稀疏點最遠多遠（中線距離） */
+  const reach = (t.length / t.pts.length) * 2 * BLOCK
+  const wide = t.length > 700 ? few.filter((_, i) => i % 4 === 0) : few
+  let wasIn = false
+  let wasD = 0
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
       const x = x0 + i * STEP, z = z0 + j * STEP
       let d2 = Infinity
       let ny = 0
-      let wy = 0
-      let w = 0
-      for (const p of few) {
-        const e = (p.x - x) ** 2 + (p.z - z) ** 2
-        if (e < d2) {
-          d2 = e
-          ny = p.y
-        }
-        if (hill) {
-          const k = 1 / (e + 4) ** 1.5
-          wy += k * p.y
-          w += k
+      let near0 = Infinity
+      for (let k = 0; k < rough.length; k++) near0 = Math.min(near0, (roughD[k] = Math.hypot(rough[k].x - x, rough[k].z - z)))
+      for (let k = 0; k < rough.length; k++) {
+        if (roughD[k] > near0 + reach) continue
+        for (let m = k * BLOCK; m < Math.min(few.length, (k + 1) * BLOCK); m++) {
+          const p = few[m]
+          const e = (p.x - x) ** 2 + (p.z - z) ** 2
+          if (e < d2) {
+            d2 = e
+            ny = p.y
+          }
         }
       }
       if (hill && roadY) {
+        let wy = 0
+        let w = 0
+        for (const p of wide) {
+          const e = (p.x - x) ** 2 + (p.z - z) ** 2 + 4
+          const k = 1 / (e * Math.sqrt(e))
+          wy += k * p.y
+          w += k
+        }
         hill[j * nx + i] = wy / w
         roadY[j * nx + i] = ny
       }
       const d = Math.sqrt(d2)
-      let s = insideTrack(t, x, z) ? -(sand + d) : d - sand
+      // 和左邊那格之間沒有隔著賽道的話，裡外一定相同，不用重算
+      if (i === 0 || d <= STEP || wasD <= STEP) wasIn = insideTrack(t, x, z)
+      wasD = d
+      let s = wasIn ? -(sand + d) : d - sand
       for (const e of extra) s = Math.min(s, Math.hypot(x - e.x, z - e.z) - e.r)
       signed[j * nx + i] = s
       near[j * nx + i] = d

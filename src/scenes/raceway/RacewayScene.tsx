@@ -1,4 +1,5 @@
 // 賽車島：單獨一個戶外場景。廣場（報名櫃台、頒獎台）、小樂園、沙灘。賽道在比賽空間（CircuitScene），從報名櫃台出發
+import { carOf } from '../../data/cars'
 import { useEffect, useMemo } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
@@ -196,6 +197,7 @@ export function RacewayScene() {
   const result = useRace((s) => s.result)
   const camView = useGame((s) => s.settings.camView ?? 'diagonal')
   const color = useGame((s) => s.settings.raceColor ?? KART_COLORS[0])
+  const car = useGame((s) => carOf(s.settings.raceCar))
   const season = useUi((s) => s.season)
   const goTo = useUi((s) => s.goTo)
   const look = SEASON_LOOK[season]
@@ -321,7 +323,7 @@ export function RacewayScene() {
         <Small x={85.6} z={2.6}><LampPost x={0} z={0} /></Small>
         <Small x={PX1 - 0.6} z={RACE_EXIT.z}><Pier length={40 / RACE_K} /></Small>
       </Merged>
-      <group position={[SHOW.x, 0, SHOW.z]} rotation-y={-0.4}><Kart color={color} /></group>
+      <group position={[SHOW.x, 0, SHOW.z]} rotation-y={-0.4}><Kart car={car} color={color} /></group>
       <Gathering trees={TREES} scene="raceway" cat={RACE_CAT} />
       {SEA.map((p) => <FishShadows key={p.id} p={p} cat={RACE_CAT} />)}
       {BUGS.map((b, i) => <BugSpot key={i} id={`race-bug${i + 1}`} x={b.x} z={b.z} cat={RACE_CAT} />)}

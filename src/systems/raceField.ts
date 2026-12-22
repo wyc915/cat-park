@@ -1,12 +1,11 @@
 // 居民大賽的純邏輯：發車位置、居民怎麼開、互相推擠、名次與完賽時間
 import type { Personality } from '../data/npcs'
-import { gridKart, stepKart, turnTo, type Kart } from './kart'
+import { type LevelId } from '../data/raceLevels'
+import { KART, gridKart, stepKart, turnTo, type CarSpec, type Kart } from './kart'
+import { limitOf, lineOf, type RaceLine } from './raceLine'
 import { TRACK, lateral } from './raceTrack'
 
 export const RACE_LAPS = 3
-export const RACE_REWARD = [300, 150, 80]
-export const RACE_CONSOLATION = 30
-export const rewardOf = (pos: number) => RACE_REWARD[pos - 1] ?? RACE_CONSOLATION
 
 /** 各個性的速度係數、走線偏移、左右晃動幅度 */
 const STYLE: Record<Personality, { top: number; corner: number; lane: number; sway: number }> = {
@@ -28,54 +27,119 @@ export interface Racer {
   lane: number // 平常走線的左右位置
   top: number
   phase: number
+  level: LevelId
+  /** 走線功力 0～1（普通以上才用到） */
+  skill: number
 }
+
+/**
+ * 普通以上的居民怎麼開。車速上限都不超過玩家，也沒有落後加速；變難靠的是走線。
+ * line：多貼近最佳走線；top：極速係數；sway：左右晃動；hold：領先玩家時最多放慢多少。
+ * [功力最差的, 功力最好的]
+ */
+const DRIVE: Record<Exclude<LevelId, 'easy'>, { line: [number, number]; top: [number, number]; sway: number; hold: number }> = {
+  normal: { line: [0.5, 0.75], top: [0.95, 0.99], sway: 0.4, hold: 0.04 },
+  hard: { line: [0.7, 0.9], top: [0.965, 0.995], sway: 0.2, hold: 0.015 },
+  expert: { line: [0.9, 1], top: [0.985, 1], sway: 0, hold: 0 },
+}
+/** 各個性的走線功力 */
+const SKILL: Record<Personality, number> = { smart: 1, cool: 0.8, peppy: 0.6, gentle: 0.35, lazy: 0 }
+/**
+ * 快速賽車很難開到極限，居民也不會每個彎都開滿：top 是整體速度、corner 是過彎速度的係數。
+ * 專家的直線極速仍然和玩家一樣
+ */
+const FAST: Record<LevelId, { top: number; corner: number }> = {
+  easy: { top: 0.95, corner: 0.85 },
+  normal: { top: 0.965, corner: 0.87 },
+  hard: { top: 0.985, corner: 0.9 },
+  expert: { top: 1, corner: 0.98 },
+}
+/** 這個位置能開多快（極速的幾倍），打方向時掉的速度也算進去 */
+function cornerTop(k: Kart, line: RaceLine, level: LevelId) {
+  const v = limitOf(TRACK, line, k.car)[(k.i + 2) % TRACK.pts.length] / (k.car.max * (1 - k.car.scrub * Math.abs(k.steer)))
+  return k.car === KART ? v : v * FAST[level].corner
+}
+const mix = ([a, b]: [number, number], k: number) => a + (b - a) * k
 
 /** 發車格：4 排 × 2 列，0 = 最前面 */
 export const gridSlot = (i: number) => ({ back: 3 + Math.floor(i / 2) * 3.4 + (i % 2) * 1.3, side: i % 2 ? 1.2 : -1.2 })
 
 /** 排好 8 台車：居民依序從前面排，玩家在最後 */
-export function makeField(npcs: { id: string; personality: Personality }[], rnd: () => number = Math.random): Racer[] {
+export function makeField(npcs: { id: string; personality: Personality }[], rnd: () => number = Math.random, level: LevelId = 'easy', car: CarSpec = KART): Racer[] {
   const make = (id: string, personality: Personality | null, slot: number): Racer => {
     const g = gridSlot(slot)
     const st = personality && STYLE[personality]
     return {
-      id, personality, no: slot + 1, kart: gridKart(g.back, g.side), dist: -g.back, finish: null, grid: g.side,
+      id, personality, no: slot + 1, kart: gridKart(g.back, g.side, car), dist: -g.back, finish: null, grid: g.side,
       lane: st ? st.lane * (rnd() < 0.5 ? -1 : 1) : 0, top: st ? st.top + (rnd() - 0.5) * 0.02 : 1, phase: rnd() * 10,
+      level, skill: personality ? Math.max(0, Math.min(1, SKILL[personality] + (rnd() - 0.5) * 0.2)) : 1,
     }
   }
   return [...npcs.map((n, i) => make(n.id, n.personality, i)), make('player', null, npcs.length)]
 }
 
 /** 看著前方的中線（加上左右偏移）打方向 */
-export function steerTo(k: Kart, lane: number) {
+export function steerTo(k: Kart, lane: number, ahead = 12) {
   const n = TRACK.pts.length
-  const p = TRACK.pts[(k.i + 12) % n]
+  const p = TRACK.pts[(k.i + ahead) % n]
   const x = p.x - p.tz * lane
   const z = p.z + p.tx * lane
   return Math.max(-1, Math.min(1, -turnTo(k.yaw, Math.atan2(x - k.x, z - k.z)) * 3))
 }
 
+/** 看多遠（取樣點數）：車越快看越遠 */
+export const aheadOf = (k: Kart) => Math.round(Math.max(8, Math.min(20, 3 + k.speed * 0.55)))
+
+/** 普通以上：照最佳走線開，前面有慢車就換到空的那邊超過去 */
+function driveLine(r: Racer, field: Racer[], lead: number, t: number, level: Exclude<LevelId, 'easy'>) {
+  const d = DRIVE[level]
+  const k = r.kart
+  const { best } = lineOf(TRACK)
+  const n = TRACK.pts.length
+  const ahead = aheadOf(k)
+  let lane = best.lane[(k.i + ahead) % n] * mix(d.line, r.skill) + Math.sin(t * 0.6 + r.phase) * d.sway
+  const merge = Math.max(0, Math.min(1, r.dist / 45))
+  lane = r.grid + (lane - r.grid) * merge
+  const block = merge > 0.3 ? passLane(r, field) : 0
+  if (block) lane = block
+  const steer = steerTo(k, Math.max(-1.9, Math.min(1.9, lane)), ahead)
+  const hold = Math.max(-d.hold, Math.min(0, (lead - r.dist) / 600))
+  const top = r.finish !== null ? 0.75 : Math.min((mix(d.top, r.skill) + hold) * (k.car === KART ? 1 : FAST[level].top), cornerTop(k, best, level))
+  return { steer, brake: false, top }
+}
+
+/** 前面有慢車時要換去的左右位置；0 = 前面沒車 */
+function passLane(r: Racer, field: Racer[]) {
+  const lat = lateral(TRACK, r.kart.i, r.kart.x, r.kart.z)
+  const reach = r.kart.car === KART ? 5 : 8
+  let block = 0
+  for (const o of field) {
+    const gap = o.dist - r.dist
+    if (o === r || gap <= 0.2 || gap > reach || o.kart.speed > r.kart.speed + 0.4) continue
+    const ol = lateral(TRACK, o.kart.i, o.kart.x, o.kart.z)
+    if (Math.abs(ol - lat) > 1.5) continue
+    block = ol > 0 ? -1.5 : 1.5 // 往比較空的那邊超
+  }
+  return block
+}
+
 /** 居民這一幀怎麼開 */
 function drive(r: Racer, field: Racer[], lead: number, t: number) {
+  if (r.level !== 'easy') return driveLine(r, field, lead, t, r.level)
   const st = STYLE[r.personality ?? 'gentle']
   let lane = r.lane + Math.sin(t * 0.6 + r.phase) * st.sway
   // 起跑先照自己的格子直直走，再慢慢切進平常的走線
   const merge = Math.max(0, Math.min(1, r.dist / 45))
   lane = r.grid + (lane - r.grid) * merge
-  const lat = lateral(TRACK, r.kart.i, r.kart.x, r.kart.z)
-  let block = 0
-  for (const o of field) {
-    const gap = o.dist - r.dist
-    if (o === r || gap <= 0.2 || gap > 5 || o.kart.speed > r.kart.speed + 0.4) continue
-    const ol = lateral(TRACK, o.kart.i, o.kart.x, o.kart.z)
-    if (Math.abs(ol - lat) > 1.5) continue
-    block = ol > 0 ? -1.5 : 1.5 // 前面有慢車，往比較空的那邊超
-  }
+  const block = passLane(r, field)
+  const fast = r.kart.car !== KART
   if (block && merge > 0.3) lane = block
-  const steer = steerTo(r.kart, Math.max(-1.7, Math.min(1.7, lane)))
+  const steer = steerTo(r.kart, Math.max(-1.7, Math.min(1.7, lane)), fast ? aheadOf(r.kart) : 12)
   // 溫和的追趕：落後玩家的快一點，領先太多的等一下
   const band = Math.max(-0.12, Math.min(0.03, (lead - r.dist) / 600))
-  const top = r.finish !== null ? 0.75 : r.top + st.corner * Math.abs(steer) + band
+  let top = r.finish !== null ? 0.75 : r.top + st.corner * Math.abs(steer) + band
+  // 快速賽車進急彎前要先收油
+  if (fast) top = Math.min(top * FAST.easy.top, cornerTop(r.kart, lineOf(TRACK).mid, 'easy'))
   return { steer, brake: false, top }
 }
 
@@ -86,17 +150,21 @@ function bumpKarts(field: Racer[], dt: number) {
       const A = field[a], B = field[b]
       if (A.finish !== null || B.finish !== null || Math.abs(A.kart.y - B.kart.y) > 1) continue
       const dx = B.kart.x - A.kart.x, dz = B.kart.z - A.kart.z
-      const d = Math.hypot(dx, dz)
-      const min = 1.45
-      if (d >= min) continue
-      const push = ((min - d) / 2) * (1 - 0.5 ** (dt * 60)) // 依時間換算，更新率不同手感也一樣
-      const nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0
+      const { gap, gapLong } = A.kart.car
+      const [front, rear] = A.dist > B.dist ? [A, B] : [B, A]
+      const p = TRACK.pts[rear.kart.i]
+      // 車身比較長的車用橢圓判斷：前後離得比並排遠（卡丁車前後左右一樣，就是圓）
+      const along = (dx * p.tx + dz * p.tz) / gapLong, side = (dz * p.tx - dx * p.tz) / gap
+      const e = Math.hypot(along, side)
+      if (e >= 1) continue
+      const push = ((gap * (1 - e)) / 2) * (1 - 0.5 ** (dt * 60)) // 依時間換算，更新率不同手感也一樣
+      const ga = along / gapLong, gs = side / gap
+      const g = Math.hypot(ga, gs)
+      const nx = g > 1e-4 ? (ga * p.tx - gs * p.tz) / g : 1, nz = g > 1e-4 ? (ga * p.tz + gs * p.tx) / g : 0
       A.kart.x -= nx * push
       A.kart.z -= nz * push
       B.kart.x += nx * push
       B.kart.z += nz * push
-      const [front, rear] = A.dist > B.dist ? [A, B] : [B, A]
-      const p = TRACK.pts[rear.kart.i]
       const inline = Math.abs(nx * p.tx + nz * p.tz) // 1 = 正後方追撞，0 = 並排
       if (inline > 0.7 && rear.kart.speed > front.kart.speed) {
         rear.kart.bump = Math.max(rear.kart.bump, rear.kart.speed - front.kart.speed)

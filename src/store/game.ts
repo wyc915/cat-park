@@ -1,3 +1,5 @@
+import type { CarId } from '../data/cars'
+import type { LevelId } from '../data/raceLevels'
 import { create } from 'zustand'
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware'
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval'
@@ -90,7 +92,7 @@ export interface SaveData {
   readBooks: string[]
   gather: { day: string; used: string[] } // 今天已採集過的點（每天重置）
   recipes: string[] // 學會的手作配方
-  settings: { bgm: number; sfx: number; quality?: 'auto' | 'high' | 'mid' | 'low'; camView?: 'diagonal' | 'straight'; raceColor?: string; raceGhost?: boolean; minimap?: boolean }
+  settings: { bgm: number; sfx: number; quality?: 'auto' | 'high' | 'mid' | 'low'; camView?: 'diagonal' | 'straight'; raceColor?: string; raceCar?: CarId; raceLevel?: LevelId; raceGhost?: boolean; minimap?: boolean }
 }
 
 interface GameState extends SaveData {

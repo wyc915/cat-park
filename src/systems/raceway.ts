@@ -1,15 +1,17 @@
 // 賽車島：單圈計時與居民大賽的狀態、倒數、名次、獎勵
 import { create } from 'zustand'
+import { carOf, type CarId } from '../data/cars'
 import { NPCS } from '../data/npcs'
+import { levelOf, rewardOf, type LevelId } from '../data/raceLevels'
 import { RACE_KIOSK, RACE_PODIUM } from '../data/raceway'
 import { bestKey, bestOf } from '../data/tracks'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
-import { engine, sfx } from './audio'
+import { engine, raceMusic, sfx } from './audio'
 import { input } from './input'
-import { KART, gridKart, stepKart } from './kart'
+import { CARS, GRID_BACK, gridKart, stepKart } from './kart'
 import { createLap, startLap, updateLap } from './lapTimer'
-import { RACE_LAPS, finalTime, lapOf, makeField, rewardOf, standings, stepField, type Racer } from './raceField'
+import { RACE_LAPS, finalTime, lapOf, makeField, standings, stepField, type Racer } from './raceField'
 import { ghostAt, loadGhost, recordGhost, saveGhost, type GhostPath } from './raceGhost'
 import { TRACK, TRACK_ID, setTrack } from './raceTrack'
 
@@ -17,6 +19,7 @@ import { TRACK, TRACK_ID, setTrack } from './raceTrack'
 export const KART_COLORS = ['#f6a9b8', '#a9cdf0', '#ffd08a', '#a9dcc9', '#cdb4ee', '#f2857c', '#fff0c9', '#9fd47f']
 
 export interface RaceResult {
+  level: LevelId
   pos: number
   reward: number
   trophy: boolean
@@ -26,6 +29,8 @@ interface RaceState {
   driving: boolean
   mode: 'trial' | 'race'
   track: string // 這場（或上一場）比賽的賽道 id
+  car: CarId // 這場開哪一款車
+  level: LevelId // 居民大賽的難度
   countdown: number // 3、2、1；0 = 已經開跑
   lap: number // 正在跑第幾圈
   pos: number // 目前名次（居民大賽）
@@ -36,8 +41,8 @@ interface RaceState {
   done: boolean // 已經衝過終點，等頒獎
   result: RaceResult | null // 不是 null = 頒獎畫面
 }
-const IDLE: Omit<RaceState, 'track'> = { driving: false, mode: 'trial', countdown: 0, lap: 1, pos: 8, last: null, diff: null, brake: false, quitting: false, done: false, result: null }
-export const useRace = create<RaceState>(() => ({ ...IDLE, track: TRACK_ID }))
+const IDLE: Omit<RaceState, 'track' | 'car' | 'level'> = { driving: false, mode: 'trial', countdown: 0, lap: 1, pos: 8, last: null, diff: null, brake: false, quitting: false, done: false, result: null }
+export const useRace = create<RaceState>(() => ({ ...IDLE, track: TRACK_ID, car: 'kart', level: 'easy' }))
 
 /** 每幀變動的資料（不觸發 React 重繪）；time 是比賽時鐘，開視窗時會暫停 */
 export const race = {
@@ -78,6 +83,7 @@ function begin(mode: RaceState['mode']) {
   useUi.setState({ nearby: null, modal: null })
   useRace.setState({ ...IDLE, mode, track: TRACK_ID, driving: true, countdown: 3 })
   sfx('beep')
+  raceMusic(mode)
   // 已經在比賽空間（再跑一次）就不用換場景；倒數會等淡入完成才開始
   if (useUi.getState().scene !== 'circuit') useUi.getState().goTo('circuit', gridSpawn())
 }
@@ -85,15 +91,21 @@ function begin(mode: RaceState['mode']) {
 export function startTrial(track: string) {
   const g = useGame.getState()
   setTrack(track)
-  race.kart = gridKart()
+  const car = carOf(g.settings.raceCar)
+  useRace.setState({ car })
+  race.kart = gridKart(GRID_BACK, 0, CARS[car])
   race.field = []
-  race.ghost = g.settings.raceGhost === false ? null : loadGhost(TRACK_ID, bestOf(g.stats, TRACK_ID))
+  race.ghost = g.settings.raceGhost === false ? null : loadGhost(TRACK_ID, car, bestOf(g.stats, TRACK_ID, car))
   begin('trial')
 }
 
 export function startRace(track: string) {
+  const { raceCar, raceLevel } = useGame.getState().settings
+  const car = carOf(raceCar)
+  const level = levelOf(raceLevel).id
   setTrack(track)
-  race.field = makeField(pickLocals(7).map(({ id, personality }) => ({ id, personality })))
+  useRace.setState({ car, level })
+  race.field = makeField(pickLocals(7).map(({ id, personality }) => ({ id, personality })), Math.random, level, CARS[car])
   race.kart = race.field[race.field.length - 1].kart
   race.ghost = null
   begin('race')
@@ -112,7 +124,8 @@ export function leaveRace() {
 }
 export function resetRace() {
   engine(null)
-  useRace.setState({ ...IDLE, track: useRace.getState().track })
+  raceMusic(null)
+  useRace.setState(IDLE)
 }
 
 /** 這一圈已經跑多久（毫秒）；居民大賽是總時間 */
@@ -139,7 +152,7 @@ export function tickRace(dt: number) {
   if (!s.driving) return
   if (ui.modal || ui.fading || s.quitting) return engine(null)
   race.live = true
-  engine(Math.abs(race.kart.speed) / KART.max)
+  engine(Math.abs(race.kart.speed) / race.kart.car.max, s.car === 'formula' ? 1.9 : 1)
   if (race.wait > 0) {
     race.wait -= dt
     const c = Math.max(0, Math.ceil(race.wait))
@@ -161,12 +174,12 @@ function tickTrial(s: RaceState, dt: number) {
   stepKart(k, controls(s.brake), dt)
   const done = updateLap(race.lap, TRACK.pts[k.i].s, race.time * 1000)
   if (done === null) return
-  const best = bestOf(useGame.getState().stats, TRACK_ID)
+  const best = bestOf(useGame.getState().stats, TRACK_ID, s.car)
   const cs = Math.round(done / 10)
   const record = !best || cs < best
   if (record) {
-    useGame.setState((g) => ({ stats: { ...g.stats, [bestKey(TRACK_ID)]: cs } }))
-    saveGhost(TRACK_ID, cs, race.path)
+    useGame.setState((g) => ({ stats: { ...g.stats, [bestKey(TRACK_ID, s.car)]: cs } }))
+    saveGhost(TRACK_ID, s.car, cs, race.path)
     if (useGame.getState().settings.raceGhost !== false) race.ghost = race.path
   }
   race.path = []
@@ -196,6 +209,7 @@ function tickField(s: RaceState, dt: number) {
   if (lap > s.lap) {
     sfx(lap === RACE_LAPS ? 'catch' : 'ding')
     sfx('cheer')
+    if (lap === RACE_LAPS) raceMusic('final')
     if (lap === RACE_LAPS) useUi.getState().showToast('🏁 最後一圈！')
   }
   if (pos !== s.pos || lap !== s.lap) useRace.setState({ pos, lap })
@@ -205,13 +219,14 @@ function tickField(s: RaceState, dt: number) {
 /** 衝線的當下就結算，之後就算提早離開也拿得到獎勵 */
 function finishRace(order: Racer[], pos: number) {
   const g = useGame.getState()
-  const reward = rewardOf(pos)
+  const level = useRace.getState().level
+  const reward = rewardOf(level, pos)
   const trophy = pos === 1 && !g.stats.raceWins
   g.addMoney(reward)
   g.bump('raceRuns')
   if (pos === 1) g.bump('raceWins')
   if (trophy) g.addFurniture('raceTrophy')
-  race.pending = { pos, reward, trophy, table: order.map((r) => ({ id: r.id, no: r.no, time: finalTime(r, race.time) })) }
+  race.pending = { level, pos, reward, trophy, table: order.map((r) => ({ id: r.id, no: r.no, time: finalTime(r, race.time) })) }
   race.ending = 2.6
   useRace.setState({ done: true, pos })
   sfx(pos <= 3 ? 'catch' : 'ding')

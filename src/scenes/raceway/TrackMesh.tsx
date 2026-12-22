@@ -201,7 +201,7 @@ export function TrackMesh({ verge }: { verge: string }) {
       ))}
       <Tires tires={TIRES} />
       {TUNNEL && <Tunnel t={TUNNEL} />}
-      <group position={[a.x, 0, a.z]} rotation-y={Math.atan2(a.tx, a.tz)}>
+      <group position={[a.x, a.y, a.z]} rotation-y={Math.atan2(a.tx, a.tz)}>
         {Array.from({ length: 30 }, (_, i) => (
           <mesh key={i} position={[((i % 10) - 4.5) * cell, 0.08, (Math.floor(i / 10) - 1) * cell]} rotation-x={-Math.PI / 2} receiveShadow material={clay((i + Math.floor(i / 10)) % 2 ? '#5f5a63' : '#fffaf0')}>
             <planeGeometry args={[cell, cell]} />

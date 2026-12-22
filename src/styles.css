@@ -472,7 +472,8 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 /* ---------- 賽車島 ---------- */
 .race-hud { position: absolute; inset: 0; pointer-events: none; z-index: 5; user-select: none; -webkit-user-select: none; }
 .race-hud button { pointer-events: auto; }
-.race-map { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: calc(12px + var(--safe-t)); width: clamp(140px, 22vw, 220px); padding: 6px; box-sizing: border-box; }
+.race-map { max-height: min(230px, 34vh); position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: calc(12px + var(--safe-t)); width: clamp(140px, 22vw, 220px); padding: 6px; box-sizing: border-box; }
+.race-map.tall { width: auto; height: min(230px, 34vh); }
 .race-time { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: calc(12px + var(--safe-t)); min-width: 138px; padding: 8px 14px; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; gap: 2px; }
 .race-now { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .race-now b { font-size: 25px; min-width: 70px; text-align: right; }
@@ -538,6 +539,15 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
   .race-result h2 { font-size: 18px; }
   .race-result ol, .race-reward { margin-bottom: 6px; }
 }
+.race-cars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.race-cars button, .race-levels button { border: 2px solid #f1d9bd; border-radius: 16px; background: #fffaf2; color: inherit; font: inherit; cursor: pointer; text-align: center; }
+.race-cars button { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 8px 10px; }
+.race-cars svg { width: 96px; height: 38px; }
+.race-cars small, .race-levels small { color: var(--muted); font-size: 12px; }
+.race-cars button.on, .race-levels button.on { border-color: #d9566f; background: #ffe9ec; }
+.race-levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.race-levels button { display: grid; padding: 8px 2px; min-height: 44px; }
+.race-level-note { margin: 6px 0 12px; font-size: 13px; color: var(--muted); }
 .race-credit { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
 .race-credit a { color: inherit; }
 

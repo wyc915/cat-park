@@ -22,7 +22,10 @@ export function setVolumes(bgm: number, sfx: number) {
   bgmGain.gain.setTargetAtTime(bgm * 0.22, ctx.currentTime, 0.2)
   sfxGain.gain.setTargetAtTime(sfx * 0.5, ctx.currentTime, 0.05)
   ambGain.gain.setTargetAtTime(sfx * 0.35, ctx.currentTime, 0.2)
-  musicGain?.gain.setTargetAtTime(musicMode === 'off' ? 0 : bgm * 0.55, ctx.currentTime, 0.2)
+  // 比賽時小鎮音樂（含讀檔失敗時的合成音樂）淡出，換成賽道自己的音樂
+  if (race) bgmGain.gain.setTargetAtTime(0, ctx.currentTime, 0.2)
+  musicGain?.gain.setTargetAtTime(race || musicMode === 'off' ? 0 : bgm * 0.55, ctx.currentTime, 0.2)
+  race?.gain.gain.setTargetAtTime(bgm * 0.5, ctx.currentTime, 0.2)
 }
 
 // ---------- 背景音樂：CC0 授權的 Loop Town（Fupi，OpenGameArt） ----------
@@ -40,10 +43,58 @@ export function setMusicMode(m: MusicMode) {
   setVolumes(vol.bgm, vol.sfx)
 }
 // Safari 不一定能播 ogg，那時改用 mp3
-const MUSIC_URL = `${import.meta.env.BASE_URL}music/loop-town.${typeof Audio !== 'undefined' && new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3'}`
+const EXT = typeof Audio !== 'undefined' && new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3'
+const musicUrl = (name: string) => `${import.meta.env.BASE_URL}music/${name}.${EXT}`
+
+// 賽道配樂（CC0，MintoDog）：居民大賽 Fever Stadium、最後一圈是它的加速版、單圈計時 Sunny City。進賽道才下載
+export type RaceTune = 'race' | 'final' | 'trial'
+const TUNES: Record<RaceTune, string> = { race: 'race', final: 'race-final', trial: 'trial' }
+let race: { tune: RaceTune; el: HTMLAudioElement; gain: GainNode } | null = null
+/** 換賽道配樂；null = 離開賽道，小鎮音樂從剛才的地方接著放 */
+export function raceMusic(tune: RaceTune | null) {
+  if (race?.tune === tune && tune) {
+    race.el.currentTime = 0 // 再比一場：從頭放
+    return
+  }
+  if (!ctx || (!race && !tune)) return
+  const old = race
+  race = null
+  if (old) {
+    old.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.25)
+    setTimeout(() => {
+      old.el.pause()
+      old.el.removeAttribute('src')
+      old.el.load()
+      old.gain.disconnect()
+    }, 1500)
+  }
+  if (tune) {
+    const el = new Audio(musicUrl(TUNES[tune]))
+    el.loop = true
+    const gain = ctx.createGain()
+    gain.gain.value = 0
+    ctx.createMediaElementSource(el).connect(gain)
+    gain.connect(ctx.destination)
+    race = { tune, el, gain }
+    const mine = race
+    // 檔案讀不到就放回小鎮音樂，不要整場沒聲音
+    const fail = () => {
+      if (race !== mine) return
+      race = null
+      setVolumes(vol.bgm, vol.sfx)
+      if (!document.hidden) void musicEl?.play().catch(() => {})
+    }
+    el.addEventListener('error', fail)
+    if (!document.hidden) el.play().catch((e: Error) => e.name !== 'AbortError' && fail())
+  }
+  setVolumes(vol.bgm, vol.sfx)
+  // 小鎮音樂淡出後先停著，離開賽道再繼續
+  if (!race) void musicEl?.play().catch(() => {})
+  else setTimeout(() => race && musicEl?.pause(), 1500)
+}
 function startTrack() {
   if (!ctx || !musicGain) return
-  const el = new Audio(MUSIC_URL)
+  const el = new Audio(musicUrl('loop-town'))
   musicEl = el
   el.loop = true
   el.crossOrigin = 'anonymous'
@@ -58,7 +109,13 @@ function startTrack() {
   ctx.createMediaElementSource(el).connect(musicGain)
   el.play().catch(fallback)
   // 分頁切到背景時暫停，回來再播
-  document.addEventListener('visibilitychange', () => (document.hidden ? el.pause() : void el.play().catch(() => {})))
+  document.addEventListener('visibilitychange', () => {
+    const on = race?.el ?? el
+    if (document.hidden) {
+      el.pause()
+      race?.el.pause()
+    } else void on.play().catch(() => {})
+  })
 }
 
 export function initAudio(hourGetter: () => number) {
@@ -270,8 +327,8 @@ export function voice(pitch: number, ch: string) {
 // ---------- 腳步聲 ----------
 // ---------- 卡丁車引擎：低沉柔和的嗡嗡聲，跟著車速變高 ----------
 let motor: { a: OscillatorNode; b: OscillatorNode; g: GainNode } | null = null
-/** speed 0～1；null = 熄火 */
-export function engine(speed: number | null) {
+/** speed 0～1；null = 熄火。pitch：賽車的引擎聲比較高 */
+export function engine(speed: number | null, pitch = 1) {
   if (!ctx) return
   if (speed === null) {
     if (!motor) return
@@ -301,8 +358,8 @@ export function engine(speed: number | null) {
     motor = { a, b, g }
   }
   const t = ctx.currentTime
-  motor.a.frequency.setTargetAtTime(62 + speed * 70, t, 0.08)
-  motor.b.frequency.setTargetAtTime(31 + speed * 35, t, 0.08)
+  motor.a.frequency.setTargetAtTime((62 + speed * 70) * pitch, t, 0.08)
+  motor.b.frequency.setTargetAtTime((31 + speed * 35) * pitch, t, 0.08)
   motor.g.gain.setTargetAtTime(0.05 + speed * 0.07, t, 0.1)
 }
 

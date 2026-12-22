@@ -19,6 +19,6 @@ export const PHOTO_BOARD = funAt(2, 41.5)
 /** 主直線外側的看台，面向賽道；長 STAND_L */
 export function standOf(t: Track) {
   const p = t.pts[Math.round((26 / t.length) * t.pts.length)]
-  return { position: [p.x + p.tz * (WALL + 1.4), 0, p.z - p.tx * (WALL + 1.4)] as [number, number, number], yaw: Math.atan2(-p.tz, p.tx) }
+  return { position: [p.x + p.tz * (WALL + 1.4), p.y, p.z - p.tx * (WALL + 1.4)] as [number, number, number], yaw: Math.atan2(-p.tz, p.tx) }
 }
 export const STAND_L = 17

@@ -1,4 +1,5 @@
 // 影子車：記下最佳單圈的路線，之後照同樣的時間重播。存在瀏覽器裡，不放進存檔（檔案會變大，丟了也沒關係）
+import type { CarId } from '../data/cars'
 import { DEFAULT_TRACK } from '../data/tracks'
 import { turnTo } from './kart'
 
@@ -27,17 +28,17 @@ export function ghostAt(path: GhostPath, lapMs: number): Pose | null {
 }
 
 /** best 是這條路線的圈時（百分之一秒）；和存檔的最佳紀錄對不上就不用 */
-const keyOf = (track: string) => (track === DEFAULT_TRACK ? KEY : `${KEY}:${track}`)
-export function saveGhost(track: string, best: number, path: GhostPath) {
+const keyOf = (track: string, car: CarId) => (track === DEFAULT_TRACK ? KEY : `${KEY}:${track}`) + (car === 'kart' ? '' : `:${car}`)
+export function saveGhost(track: string, car: CarId, best: number, path: GhostPath) {
   try {
-    localStorage.setItem(keyOf(track), JSON.stringify({ best, path }))
+    localStorage.setItem(keyOf(track, car), JSON.stringify({ best, path }))
   } catch {
     // 空間滿了或不給存：沒有影子車而已
   }
 }
-export function loadGhost(track: string, best: number): GhostPath | null {
+export function loadGhost(track: string, car: CarId, best: number): GhostPath | null {
   try {
-    const d = JSON.parse(localStorage.getItem(keyOf(track)) ?? 'null') as { best: number; path: GhostPath } | null
+    const d = JSON.parse(localStorage.getItem(keyOf(track, car)) ?? 'null') as { best: number; path: GhostPath } | null
     return d && d.best === best && Array.isArray(d.path) ? d.path : null
   } catch {
     return null

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Personality } from '../data/npcs'
+import { LEVELS, rewardOf } from '../data/raceLevels'
 import { KART } from './kart'
-import { RACE_LAPS, finalTime, lapOf, makeField, rewardOf, standings, steerTo, stepField, type Racer } from './raceField'
+import { RACE_LAPS, finalTime, lapOf, makeField, standings, steerTo, stepField, type Racer } from './raceField'
 import { TRACK, lateral } from './raceTrack'
 
 const PEOPLE: Personality[] = ['peppy', 'cool', 'smart', 'gentle', 'lazy', 'peppy', 'gentle']
@@ -74,7 +75,9 @@ describe('居民大賽', () => {
     expect(lapOf({ ...r, dist: TRACK.length * 1.5 })).toBe(2)
     expect(lapOf({ ...r, dist: TRACK.length * (RACE_LAPS + 0.2) })).toBe(RACE_LAPS)
   })
-  it('獎金：前三名 300、150、80，其餘 30', () => {
-    expect([1, 2, 3, 4, 8].map(rewardOf)).toEqual([300, 150, 80, 30, 30])
+  it('獎金：簡單維持 300、150、80、30；專家冠軍 1000；難度越高每個名次都越多', () => {
+    expect([1, 2, 3, 4, 8].map((p) => rewardOf('easy', p))).toEqual([300, 150, 80, 30, 30])
+    expect(rewardOf('expert', 1)).toBe(1000)
+    for (let i = 1; i < LEVELS.length; i++) for (const p of [1, 2, 3, 8]) expect(rewardOf(LEVELS[i].id, p)).toBeGreaterThan(rewardOf(LEVELS[i - 1].id, p))
   })
 })

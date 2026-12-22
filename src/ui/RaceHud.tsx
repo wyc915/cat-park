@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { NPCS } from '../data/npcs'
+import { levelOf } from '../data/raceLevels'
 import { bestOf } from '../data/tracks'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
@@ -16,13 +17,13 @@ function mapOf(id: string) {
   const pts = trackOf(id).pts
   const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z)
   const [x0, x1, z0, z1] = [Math.min(...xs) - 9, Math.max(...xs) + 9, Math.min(...zs) - 9, Math.max(...zs) + 9]
-  return { line: pts.filter((_, i) => i % 8 === 0).map((p) => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(' '), start: pts[0], box: `${x0} ${z0} ${x1 - x0} ${z1 - z0}` }
+  return { line: pts.filter((_, i) => i % 8 === 0).map((p) => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(' '), start: pts[0], box: `${x0} ${z0} ${x1 - x0} ${z1 - z0}`, tall: z1 - z0 > x1 - x0 }
 }
 
 /** 開車時的畫面：小地圖、計時與名次、倒數、煞車鈕；比完後是成績表 */
 export function RaceHud() {
-  const { driving, mode, track, countdown, lap, pos, last, diff, quitting, done, result } = useRace()
-  const best = useGame((s) => bestOf(s.stats, track))
+  const { driving, mode, track, car, level, countdown, lap, pos, last, diff, quitting, done, result } = useRace()
+  const best = useGame((s) => bestOf(s.stats, track, car))
   const map = useMemo(() => mapOf(track), [track])
   const color = useGame((s) => s.settings.raceColor ?? KART_COLORS[0])
   const modal = useUi((s) => !!s.modal)
@@ -58,7 +59,7 @@ export function RaceHud() {
 
   return (
     <div className="race-hud">
-      <svg className="race-map card" viewBox={map.box} role="img" aria-label="賽道小地圖">
+      <svg className={`race-map card${map.tall ? ' tall' : ''}`} viewBox={map.box} role="img" aria-label="賽道小地圖">
         <polygon points={map.line} fill="none" stroke="#8d8693" strokeWidth={7} strokeLinejoin="round" />
         <polygon points={map.line} fill="none" stroke="#fffaf0" strokeWidth={3.4} strokeLinejoin="round" />
         <circle cx={map.start.x} cy={map.start.z} r={3.4} fill="#5a4636" />
@@ -69,6 +70,7 @@ export function RaceHud() {
         {isRace ? (
           <>
             <div className="race-pos"><small>第</small><b>{pos}</b><small>名／8</small></div>
+            <div className="race-row"><span>難度</span><b>{levelOf(level).name}</b></div>
             <div className="race-row"><span>圈數</span><b>{lap}／{RACE_LAPS}</b></div>
             <div className="race-row"><span>時間</span><b ref={time}>0:00.00</b></div>
           </>
@@ -122,7 +124,7 @@ function Result({ r }: { r: RaceResult }) {
     <div className="race-hud">
       <div className="race-result card" role="dialog" aria-label="比賽成績">
         <h2>{r.pos <= 3 ? `${MEDAL[r.pos - 1]} 第 ${r.pos} 名！` : `第 ${r.pos} 名，辛苦了！`}</h2>
-        <div className="race-reward">獎金 +🐟 {r.reward}{r.trophy && <em>🏆 冠軍獎盃已送到家裡的收納</em>}</div>
+        <div className="race-reward">{levelOf(r.level).name}難度・獎金 +🐟 {r.reward}{r.trophy && <em>🏆 冠軍獎盃已送到家裡的收納</em>}</div>
         <ol>
           {r.table.map((t, i) => (
             <li key={t.id} className={t.id === 'player' ? 'me' : ''}>

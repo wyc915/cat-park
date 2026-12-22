@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
+import { CAR_LIST, carOf, type CarId } from '../data/cars'
+import { LEVELS, levelOf } from '../data/raceLevels'
 import { TRACKS, bestOf, type TrackDef } from '../data/tracks'
 import { useGame } from '../store/game'
 import { sfx } from '../systems/audio'
-import { RACE_LAPS, RACE_CONSOLATION, RACE_REWARD } from '../systems/raceField'
+import { RACE_LAPS } from '../systems/raceField'
 import { trackOf } from '../systems/raceTrack'
 import { KART_COLORS, startRace, startTrial } from '../systems/raceway'
 import { Sheet } from './Modals'
@@ -22,22 +24,33 @@ export function RaceMenu() {
 function ModePick({ pick }: { pick: (m: Mode) => void }) {
   const stats = useGame((s) => s.stats)
   const color = useGame((s) => s.settings.raceColor ?? KART_COLORS[0])
+  const car = useGame((s) => carOf(s.settings.raceCar))
   const ghost = useGame((s) => s.settings.raceGhost !== false)
   const set = useGame((s) => s.setSettings)
-  // 第一頁顯示所有賽道裡最快的那一圈；每條賽道各自的紀錄在下一頁
-  const best = Math.min(...TRACKS.map((t) => bestOf(stats, t.id) || Infinity))
+  // 第一頁顯示這款車在所有賽道裡最快的那一圈；每條賽道各自的紀錄在下一頁
+  const best = Math.min(...TRACKS.map((t) => bestOf(stats, t.id, car) || Infinity))
   return (
     <Sheet title="🏁 賽車報名">
       <button className="race-pick" onClick={() => pick('race')}>
         <b>🏆 居民大賽</b>
         <span>和 7 位居民比 {RACE_LAPS} 圈，你從最後一排出發</span>
-        <small>獎金 🐟 {RACE_REWARD.join('／')}，其餘 {RACE_CONSOLATION}{stats.raceWins ? `・已拿過 ${stats.raceWins} 次第 1 名` : '・第一次拿第 1 名送冠軍獎盃'}</small>
+        <small>四種難度，冠軍獎金 🐟 {LEVELS[0].reward[0]}～{LEVELS[LEVELS.length - 1].reward[0]}{stats.raceWins ? `・已拿過 ${stats.raceWins} 次第 1 名` : '・第一次拿第 1 名送冠軍獎盃'}</small>
       </button>
       <button className="race-pick" onClick={() => pick('trial')}>
         <b>⏱️ 單圈計時</b>
         <span>自己練習，想跑幾圈都可以</span>
         <small>{best < Infinity ? `最佳單圈 ${(best / 100).toFixed(2)} 秒` : '還沒有紀錄'}</small>
       </button>
+      <div className="field-label">車型（居民也會開同一款）</div>
+      <div className="race-cars">
+        {CAR_LIST.map((c) => (
+          <button key={c.id} className={c.id === car ? 'on' : ''} aria-pressed={c.id === car} onClick={() => (set({ raceCar: c.id }), sfx('click'))}>
+            <CarIcon id={c.id} color={color} />
+            <b>{c.name}</b>
+            <small>{c.note}</small>
+          </button>
+        ))}
+      </div>
       <div className="field-label">我的車色</div>
       <div className="race-colors">
         {KART_COLORS.map((c, i) => (
@@ -52,15 +65,62 @@ function ModePick({ pick }: { pick: (m: Mode) => void }) {
   )
 }
 
+/** 車子側面的小圖 */
+function CarIcon({ id, color }: { id: CarId; color: string }) {
+  const wheel = (x: number, r: number) => (
+    <g key={x}>
+      <circle cx={x} cy={34 - r} r={r} fill="#6f6770" />
+      <circle cx={x} cy={34 - r} r={r * 0.5} fill="#fff3e2" />
+    </g>
+  )
+  return (
+    <svg viewBox="0 0 96 38" aria-hidden="true">
+      {id === 'kart' ? (
+        <>
+          <rect x="27" y="7" width="8" height="16" rx="4" fill="#fff3e2" stroke="#d9c3a5" />
+          <path d="M20 27 q0 -9 9 -9 h26 q17 0 20 9 q0 3 -4 3 h-47 q-4 0 -4 -3z" fill={color} />
+          {wheel(32, 8)}
+          {wheel(64, 7)}
+        </>
+      ) : (
+        <>
+          <path d="M5 6 h14 v4 h-5 l3 12 h-5 l-3 -12 h-4z" fill="#5f5a63" />
+          <path d="M10 27 q2 -10 16 -12 l12 -5 q5 0 6 5 l8 1 q20 3 36 11 q2 3 -2 3 h-72 q-4 0 -4 -3z" fill={color} />
+          <rect x="78" y="29" width="16" height="3" rx="1.5" fill="#5f5a63" />
+          {wheel(24, 9)}
+          {wheel(72, 8)}
+        </>
+      )}
+    </svg>
+  )
+}
+
 /** 第二頁：選賽道。每條賽道一張卡片，點下去就出發 */
 function TrackPick({ mode, back }: { mode: Mode; back: () => void }) {
   const stats = useGame((s) => s.stats)
+  const car = useGame((s) => carOf(s.settings.raceCar))
+  const level = useGame((s) => levelOf(s.settings.raceLevel))
+  const set = useGame((s) => s.setSettings)
   const go = (id: string) => (mode === 'race' ? startRace(id) : startTrial(id))
   return (
     <Sheet title={mode === 'race' ? '🏆 居民大賽：選賽道' : '⏱️ 單圈計時：選賽道'}>
       <button className="btn small race-back" onClick={back}>← 回上一步</button>
+      {mode === 'race' && (
+        <>
+          <div className="field-label">難度</div>
+          <div className="race-levels">
+            {LEVELS.map((l) => (
+              <button key={l.id} className={l.id === level.id ? 'on' : ''} aria-pressed={l.id === level.id} onClick={() => (set({ raceLevel: l.id }), sfx('click'))}>
+                <b>{l.name}</b>
+                <small>🐟 {l.reward[0]}</small>
+              </button>
+            ))}
+          </div>
+          <p className="race-level-note">{level.note}。獎金 {level.reward.join('／')}，其餘 {level.rest}</p>
+        </>
+      )}
       {TRACKS.map((t) => {
-        const best = bestOf(stats, t.id)
+        const best = bestOf(stats, t.id, car)
         return (
           <button key={t.id} className="race-pick race-track" onClick={() => go(t.id)}>
             <TrackThumb t={t} />
@@ -86,12 +146,14 @@ function TrackPick({ mode, back }: { mode: Mode; back: () => void }) {
 
 /** 賽道外形的小縮圖（起點畫一個小圓點） */
 function TrackThumb({ t }: { t: TrackDef }) {
-  const { line, box, start } = useMemo(() => {
+  const { line, box, start, k } = useMemo(() => {
     const pts = trackOf(t.id).pts
     const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z)
     const pad = 8
     const [x0, z0] = [Math.min(...xs) - pad, Math.min(...zs) - pad]
     return {
+      // 縮圖框約 104 × 60：線條粗細換算成賽道座標，每條賽道看起來一樣粗
+      k: Math.max((Math.max(...xs) + pad - x0) / 104, (Math.max(...zs) + pad - z0) / 60),
       line: pts.filter((_, i) => i % 6 === 0).map((p) => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(' '),
       box: `${x0} ${z0} ${Math.max(...xs) + pad - x0} ${Math.max(...zs) + pad - z0}`,
       start: pts[0],
@@ -99,9 +161,9 @@ function TrackThumb({ t }: { t: TrackDef }) {
   }, [t.id])
   return (
     <svg className="race-thumb" viewBox={box} aria-hidden="true">
-      <polygon points={line} fill="none" stroke="#8d8693" strokeWidth={8} strokeLinejoin="round" />
-      <polygon points={line} fill="none" stroke="#fffaf0" strokeWidth={3.6} strokeLinejoin="round" />
-      <circle cx={start.x} cy={start.z} r={5} fill="#ef6f87" stroke="#fff" strokeWidth={2} />
+      <polygon points={line} fill="none" stroke="#8d8693" strokeWidth={5 * k} strokeLinejoin="round" />
+      <polygon points={line} fill="none" stroke="#fffaf0" strokeWidth={2.3 * k} strokeLinejoin="round" />
+      <circle cx={start.x} cy={start.z} r={3.2 * k} fill="#ef6f87" stroke="#fff" strokeWidth={1.2 * k} />
     </svg>
   )
 }
