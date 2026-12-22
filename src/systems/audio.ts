@@ -195,7 +195,7 @@ function noise(t: number, dur: number, gain: number, freq: number, q = 1, dest?:
   src.start(t)
 }
 
-export type Sfx = 'click' | 'coin' | 'buy' | 'splash' | 'bite' | 'catch' | 'fail' | 'meow' | 'door' | 'pour' | 'ding' | 'sparkle' | 'scan' | 'place' | 'rustle' | 'knock' | 'pick' | 'thud' | 'craft' | 'boom' | 'beep' | 'go' | 'cheer'
+export type Sfx = 'click' | 'press' | 'pay' | 'coin' | 'splash' | 'bite' | 'catch' | 'fail' | 'meow' | 'door' | 'pour' | 'ding' | 'sparkle' | 'scan' | 'place' | 'rustle' | 'knock' | 'pick' | 'thud' | 'craft' | 'boom' | 'beep' | 'go' | 'cheer'
 
 export function sfx(name: Sfx) {
   if (!ctx || vol.sfx <= 0) return
@@ -206,7 +206,23 @@ export function sfx(name: Sfx) {
     case 'place': tone(330, t, 0.1, 'triangle', 0.4, d); tone(495, t + 0.06, 0.12, 'triangle', 0.3, d); break
     case 'scan': tone(1568, t, 0.08, 'square', 0.12, d); break
     case 'coin': tone(988, t, 0.08, 'square', 0.15, d); tone(1319, t + 0.07, 0.25, 'square', 0.15, d); break
-    case 'buy': tone(659, t, 0.1, 'triangle', 0.35, d); tone(880, t + 0.08, 0.1, 'triangle', 0.35, d); tone(1175, t + 0.16, 0.2, 'triangle', 0.3, d); break
+    case 'press':
+      // 按下軟軟的黏土按鈕：短短一聲「啵」
+      tone(300, t, 0.09, 'sine', 0.5, d, 620)
+      noise(t, 0.03, 0.3, 1800, 1.5)
+      break
+    case 'pay':
+      // 一把硬幣叮叮噹噹落下，最後收銀機「叮」一聲
+      for (let i = 0; i < 6; i++) {
+        const f = 2300 + Math.random() * 1300
+        const s = t + 0.05 + i * 0.055 + Math.random() * 0.015
+        tone(f, s, 0.14, 'sine', 0.16, d)
+        tone(f * 1.52, s, 0.09, 'sine', 0.08, d)
+        noise(s, 0.025, 0.2, 6200, 3)
+      }
+      tone(1568, t + 0.42, 0.6, 'sine', 0.26, d)
+      tone(2349, t + 0.42, 0.75, 'sine', 0.16, d)
+      break
     case 'ding': tone(1319, t, 0.5, 'sine', 0.35, d); break
     case 'sparkle': [1568, 2093, 2637].forEach((f, i) => tone(f, t + i * 0.07, 0.3, 'sine', 0.2, d)); break
     case 'splash': noise(t, 0.35, 0.8, 900); break

@@ -70,6 +70,7 @@ function startWheel() {
     if (y < low) (low = y), (best = i)
   }
   ride = { kind: 'wheel', cabin: best, turned: 0, last: spin, top: false }
+  sfx('pay')
   sfx('door')
   useUi.getState().showToast(`搭上摩天輪！轉一圈約 40 秒，到最高點可以按 📷 拍照（-🐟${PRICE.wheel}）`)
 }
@@ -86,6 +87,7 @@ function startCarousel() {
     if (d < near) (near = d), (best = i)
   })
   ride = { kind: 'carousel', mount: best, turned: 0, last: parts.turn?.rotation.y ?? 0 }
+  sfx('pay')
   sfx('sparkle')
   useUi.getState().showToast(`坐上旋轉木馬！轉三圈，想下來時走動一下就好（-🐟${PRICE.carousel}）`)
 }

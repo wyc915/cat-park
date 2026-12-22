@@ -4,10 +4,11 @@ import { CAT_LABEL, ITEMS, type ItemCat, type WearSlot } from '../data/items'
 import { JOBS, JOB_NAME, canStartJob } from '../data/jobs'
 import { NPCS, friendshipHearts, isAtWork, type NpcAction } from '../data/npcs'
 import { SHOPS, shopToday, shopWeekday, type ShopId } from '../data/shops'
-import { SALE_RATE, WEEKDAYS, dailySale, weeklyPick } from '../systems/daily'
+import { SALE_RATE, dailySale, weeklyPick } from '../systems/daily'
 import { hotPicks, marketRate } from '../systems/market'
 import { PriceTag } from './PriceTag'
 import { RaceMenu } from './RaceMenu'
+import { ShopMenu, type Ware } from './ShopMenu'
 import { RingToss } from './RingToss'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
@@ -343,79 +344,57 @@ function GiftPicker({ npcId }: { npcId: string }) {
   )
 }
 
+/** 招牌的小圖和圓頂顏色（跟各店建築的顏色一樣） */
+const SIGNS: Record<ShopId, [art: string, glass: string]> = {
+  store: ['onigiri', '#a5cd8c'], cafe: ['latte', '#9cc7a6'], supermarket: ['veggie', '#f7bd79'], restaurant: ['signBowl', '#8fcfb8'], bar: ['signMoon', '#8f93c9'],
+  boutique: ['neckRibbon', '#9db4e6'], post: ['letter', '#fbd277'], florist: ['bouquetTulip', '#93d3aa'], bakery: ['breadCroissant', '#f79bb0'], sweets: ['icePark', '#98dac8'],
+  photo: ['neckCamera', '#ec9a8d'], clinic: ['vitamin', '#a5d0ee'], observatory: ['hatStar', '#cba4ea'], greenhouse: ['hatSprout', '#a9dcbe'], bath: ['bathMilk', '#86b4d4'], tackle: ['rod', '#83bdae'], snack: ['popcorn', '#f7a8b8'],
+}
+
 function Shop({ shopId }: { shopId: ShopId }) {
-  const money = useGame((s) => s.money)
   const inv = useGame((s) => s.inventory)
   const wear = useGame((s) => s.profile?.wear)
   const shop = SHOPS[shopId]
   const today = useMemo(() => shopToday(shopId), [shopId])
-  const priceOf = (id: string) => (id === today.sale ? Math.round(ITEMS[id].price * SALE_RATE) : ITEMS[id].price)
-  const buy = (id: string) => {
+  const [art, glass] = SIGNS[shopId]
+  const [icon, name] = shop.title.split(' ')
+  const wares = today.items.map((id): Ware => {
     const it = ITEMS[id]
-    if (!useGame.getState().spend(priceOf(id))) return useUi.getState().showToast('魚乾幣不夠……')
-    useGame.getState().addItem(id)
-    useGame.getState().bump('bought')
-    sfx('buy')
-    useUi.getState().showToast(`買了 ${it.icon} ${it.name}，放進背包了`)
-  }
+    const sale = id === today.sale
+    const price = sale ? Math.round(it.price * SALE_RATE) : it.price
+    const has = (inv[id] ?? 0) > 0
+    const owned = (it.cat === 'tool' && has) || (it.cat === 'wear' && (has || Object.values(wear ?? {}).includes(id)))
+    return {
+      id, name: it.name, icon: it.icon, desc: it.desc, price,
+      note: it.energy ? `體力 +${it.energy}` : it.slot ? WEAR_NOTE[it.slot] : CAT_LABEL[it.cat],
+      was: sale ? it.price : undefined,
+      tag: sale ? '今日特價' : today.today.includes(id) ? '今日限定' : undefined,
+      done: owned ? '已擁有' : undefined,
+      buy: () => {
+        const g = useGame.getState()
+        if (!g.spend(price)) return false
+        g.addItem(id)
+        g.bump('bought')
+        useUi.getState().showToast(`買了 ${it.icon} ${it.name}，放進背包了`)
+        return true
+      },
+    }
+  })
   return (
-    <Sheet title={shop.title}>
-      <div className="row">
-        <p className="muted grow">持有 🐟 {money.toLocaleString()}</p>
-        {shop.buys?.includes('fish') && <button className="btn small" onClick={() => useUi.getState().setModal({ kind: 'market' })}>📈 行情</button>}
-        {shop.buys && <button className="btn small" onClick={() => useUi.getState().setModal({ kind: 'sell' })}>💰 賣東西</button>}
-      </div>
-      <WeekPlan of={(d) => shopWeekday(shopId, d).map((id) => ITEMS[id])} />
-      <div className="list">
-        {today.items.map((id) => {
-          const it = ITEMS[id]
-          const owned = it.cat === 'tool' && (inv[id] ?? 0) > 0
-          const worn = it.cat === 'wear' && ((inv[id] ?? 0) > 0 || Object.values(wear ?? {}).includes(id))
-          return (
-            <div key={id} className="list-row">
-              <span className="item-icon">{it.icon}</span>
-              <div className="grow">
-                <b>{it.name}{today.today.includes(id) && <em className="tag day">今日限定</em>}{id === today.sale && <em className="tag sale">今日特價</em>}</b>
-                <small>{it.desc}{it.energy ? `・體力 +${it.energy}` : ''}</small>
-              </div>
-              {owned || worn ? (
-                <span className="tag">已擁有</span>
-              ) : (
-                <button className="btn primary small" disabled={money < priceOf(id)} onClick={() => buy(id)}>
-                  {id === today.sale && <s className="was">{it.price}</s>}🐟 {priceOf(id)}
-                </button>
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </Sheet>
-  )
-}
-
-/** 一週商品表：每個星期幾賣什麼，平常收起來 */
-function WeekPlan({ of }: { of: (weekday: number) => { id: string; name: string; icon: string }[] }) {
-  const [open, setOpen] = useState(false)
-  const today = new Date().getDay()
-  return (
-    <div className="week">
-      <div className="row">
-        <p className="muted grow">今天星期{WEEKDAYS[today]}，商品每天不一樣。</p>
-        <button className="btn small" aria-expanded={open} onClick={() => setOpen(!open)}>📅 {open ? '收起' : '本週商品表'}</button>
-      </div>
-      {open && (
-        <div className="week-days">
-          {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-            <div key={d} className={`week-day ${d === today ? 'on' : ''}`}>
-              <b>{d === today ? '今天' : `週${WEEKDAYS[d]}`}</b>
-              <span>{of(d).map((x) => <i key={x.id}>{x.icon} {x.name}</i>)}</span>
-            </div>
-          ))}
-        </div>
+    <ShopMenu
+      sign={{ name, icon, art, glass }}
+      wares={wares}
+      plan={(d) => shopWeekday(shopId, d).map((id) => ITEMS[id])}
+      tools={shop.buys && (
+        <>
+          {shop.buys.includes('fish') && <button className="btn small" onClick={() => (sfx('press'), useUi.getState().setModal({ kind: 'market' }))}>📈 行情</button>}
+          <button className="btn small" onClick={() => (sfx('press'), useUi.getState().setModal({ kind: 'sell' }))}>💰 賣東西</button>
+        </>
       )}
-    </div>
+    />
   )
 }
+const WEAR_NOTE: Record<WearSlot, string> = { hat: '戴在頭上', neck: '戴在脖子', face: '戴在臉上' }
 
 function SellSheet() {
   const inv = useGame((s) => s.inventory)
@@ -551,40 +530,32 @@ function Bag() {
 }
 
 function Catalog({ store }: { store?: boolean }) {
-  const money = useGame((s) => s.money)
   const storage = useGame((s) => s.storage)
+  const today = catalogWeekday(new Date().getDay())
+  const wares = (store ? catalogToday() : CATALOG_ORDER).map((id): Ware => {
+    const f = FURNITURE[id]
+    const sale = store && id === catalogSale()
+    const price = store ? Math.round(f.price * (sale ? SALE_RATE : 1)) : Math.round(f.price * 1.1)
+    return {
+      id, name: f.name, icon: f.icon, price,
+      note: `${f.w}×${f.d} 格${storage[id] ? `・收納 ${storage[id]}` : ''}`,
+      desc: '買了會送到家裡的收納，回家按 🛠️ 佈置來擺放。',
+      was: sale ? f.price : undefined,
+      tag: sale ? '今日特價' : store && today.includes(id) ? '今日限定' : undefined,
+      buy: () => {
+        if (!useGame.getState().buyFurniture(id, price)) return false
+        useUi.getState().showToast(`${f.name} 已送到收納！`)
+        return true
+      },
+    }
+  })
   return (
-    <Sheet title={store ? '🛋️ 木木家具' : '📖 家具型錄'} wide>
-      <p className="muted">
-        持有 🐟 {money.toLocaleString()}・買的家具會送到收納，回家按 🛠️ 佈置來擺放。
-        {store ? '想早點買到別天的家具，可以用家裡的型錄郵購。' : '型錄郵購要多收 10% 運費，去家具店買比較划算。'}
-      </p>
-      {store && <WeekPlan of={(d) => catalogWeekday(d).map((id) => FURNITURE[id])} />}
-      <div className="item-grid catalog">
-        {(store ? catalogToday() : CATALOG_ORDER).map((id) => {
-          const f = FURNITURE[id]
-          const sale = store && id === catalogSale()
-          const price = store ? Math.round(f.price * (sale ? SALE_RATE : 1)) : Math.round(f.price * 1.1)
-          return (
-            <div key={id} className="item">
-              <span className="item-icon">{f.icon}</span>
-              <span>{f.name}{sale && <em className="tag sale">特價</em>}</span>
-              <small className="muted">{f.w}×{f.d} 格{storage[id] ? `・收納 ${storage[id]}` : ''}</small>
-              <button
-                className="btn primary small"
-                disabled={money < price}
-                onClick={() => {
-                  if (useGame.getState().buyFurniture(id, price)) {
-                    sfx('buy')
-                    useUi.getState().showToast(`${f.name} 已送到收納！`)
-                  }
-                }}
-              >🐟 {price}</button>
-            </div>
-          )
-        })}
-      </div>
-    </Sheet>
+    <ShopMenu
+      sign={store ? { name: '木木家具', icon: '🛋️', art: 'sofa', glass: '#b9d09a' } : { name: '家具型錄', icon: '📖', art: 'shelf', glass: '#f0c79a' }}
+      wares={wares}
+      plan={store ? (d) => catalogWeekday(d).map((id) => FURNITURE[id]) : undefined}
+      hint={store ? '想早點買到別天的家具，可以用家裡的型錄郵購。' : '型錄郵購要多收 10% 運費，去家具店買比較划算。'}
+    />
   )
 }
 

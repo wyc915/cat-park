@@ -19,7 +19,7 @@ export const SHOPS: Record<ShopId, ShopDef> = {
     perDay: 4, weekly: ['onigiriSalmon', 'sandwich', 'hotdog', 'oden', 'cupNoodle', 'bento', 'chips', 'popcorn', 'lollipop', 'chocoBar', 'cola'],
   },
   cafe: {
-    title: '☕ 咖啡廳菜單', items: ['latte', 'pudding', 'cake'],
+    title: '☕ 貓咪咖啡廳', items: ['latte', 'pudding', 'cake'],
     perDay: 3, weekly: ['americano', 'hotCocoa', 'matchaLatte', 'lemonTea', 'tiramisu', 'cheesecake', 'waffle', 'muffin'],
   },
   supermarket: {

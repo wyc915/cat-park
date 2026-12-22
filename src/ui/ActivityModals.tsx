@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BREEDS, FUR_COLORS, PATTERNS, type CatLook } from '../data/cat'
 import { FURNITURE, GACHA_POOL, HOME_LEVELS, type FurnitureId } from '../data/furniture'
-import { ITEMS } from '../data/items'
+import { CAT_LABEL, ITEMS } from '../data/items'
 import { BUGS, COLLECTIBLE_BUGS, COLLECTIBLE_FISH, FISH, RIVER_FISH_IDS, SEA_FISH, SEA_FISH_IDS, availableNow, nowWhen, whenText } from '../data/nature'
 import { NPCS } from '../data/npcs'
 import { BOOKS, COOK_RECIPES, QUESTS } from '../data/progress'
@@ -13,6 +13,7 @@ import { act, emote, setPhase as setAct, setTool, splashAt } from '../systems/pl
 import { calendar, festivalOf } from '../systems/festival'
 import { dailyPick } from '../systems/daily'
 import { HOT_RATE, hasMarket, hotPicks, marketRate, rumor, sellPrice } from '../systems/market'
+import { ShopMenu, type Ware } from './ShopMenu'
 import { PriceTag } from './PriceTag'
 import { BLOOM, FLOWER_OF, STAGE_NAME, outdoorOk, pick, plant, stageOf, water } from '../systems/yard'
 import { todayKey } from '../systems/time'
@@ -193,7 +194,7 @@ export function Gacha() {
   const spin = () => {
     if (!useGame.getState().spend(GACHA_COST)) return toast('魚乾幣不夠……')
     setState('spin')
-    sfx('click')
+    sfx('pay')
     setTimeout(() => {
       const total = GACHA_POOL.reduce((a, p) => a + p.w, 0)
       let r = Math.random() * total
@@ -314,6 +315,7 @@ export function ExpandSheet() {
     if (!next || !g.spend(next.cost)) return
     const oldS = HOME_LEVELS[level].size
     useGame.setState({ placed: shiftForExpand(g.placed, oldS, next.size), homeLevel: level + 1 })
+    sfx('pay')
     sfx('sparkle')
     toast(`房子擴建成「${next.name}」了！`)
     close()
@@ -349,6 +351,7 @@ export function SalonSheet() {
   const apply = () => {
     if (!useGame.getState().spend(SALON_COST)) return toast('魚乾幣不夠……')
     useGame.getState().bump('salon')
+    sfx('pay')
     sfx('sparkle')
     toast('剪剪：「……很適合你。」')
     original.current = null
@@ -899,8 +902,8 @@ export function YardSheet({ slot }: { slot: number }) {
 }
 
 // ======================= 旅行商人 =======================
-type Ware = { kind: 'furniture'; id: FurnitureId; price: number } | { kind: 'item'; id: string; price: number }
-const WARES: Ware[] = [
+type Good = { kind: 'furniture'; id: FurnitureId; price: number } | { kind: 'item'; id: string; price: number }
+const WARES: Good[] = [
   { kind: 'furniture', id: 'luckycat', price: 1200 },
   { kind: 'furniture', id: 'fishpillow', price: 600 },
   { kind: 'furniture', id: 'catlamp', price: 900 },
@@ -912,42 +915,29 @@ const WARES: Ware[] = [
   { kind: 'item', id: 'iron', price: 160 },
 ]
 export function MerchantSheet() {
-  const money = useGame((s) => s.money)
   // 選擇器一定要回傳原本的物件：每次回傳新的 [] 會讓畫面無限重畫而當掉
   const gather = useGame((s) => s.gather)
   const bought = gather.day === todayKey() ? gather.used : []
   const today = dailyPick(WARES.slice(0, 7), 3, 'merchant').concat(WARES.slice(7))
-  const buy = (w: Ware, i: number) => {
-    const g = useGame.getState()
-    if (g.gathered(`merchant-${i}`)) return
-    if (!g.spend(w.price)) return toast('魚乾幣不夠……')
-    g.gatherOnce(`merchant-${i}`)
-    if (w.kind === 'furniture') g.addFurniture(w.id)
-    else g.addItem(w.id)
-    g.bump('merchantBought')
-    sfx('buy')
-    toast(w.kind === 'furniture' ? `${FURNITURE[w.id].name} 已送到收納！` : `買了 ${ITEMS[w.id].icon}${ITEMS[w.id].name}`)
-  }
-  return (
-    <Sheet title="🧳 喵吉的旅行貨攤">
-      <p className="muted">持有 🐟 {money.toLocaleString()}・每件貨今天只有一個，下次來會換別的。</p>
-      <div className="list">
-        {today.map((w, i) => {
-          const sold = bought.includes(`merchant-${i}`)
-          const name = w.kind === 'furniture' ? FURNITURE[w.id].name : ITEMS[w.id].name
-          const icon = w.kind === 'furniture' ? FURNITURE[w.id].icon : ITEMS[w.id].icon
-          return (
-            <div key={w.id} className={`list-row ${sold ? 'faded' : ''}`}>
-              <span className="item-icon">{icon}</span>
-              <div className="grow">
-                <b>{name}</b>
-                <small>{w.kind === 'furniture' ? '稀有家具' : ITEMS[w.id].desc}</small>
-              </div>
-              {sold ? <span className="tag">賣完了</span> : <button className="btn primary small" disabled={money < w.price} onClick={() => buy(w, i)}>🐟 {w.price}</button>}
-            </div>
-          )
-        })}
-      </div>
-    </Sheet>
-  )
+  const wares = today.map((w, i): Ware => {
+    const def = w.kind === 'furniture' ? FURNITURE[w.id] : ITEMS[w.id]
+    return {
+      id: w.id, name: def.name, icon: def.icon, price: w.price,
+      note: w.kind === 'furniture' ? '稀有家具' : CAT_LABEL[ITEMS[w.id].cat],
+      desc: w.kind === 'furniture' ? '別的地方買不到，買了會送到家裡的收納。' : ITEMS[w.id].desc,
+      tag: i < 3 ? '今日限定' : undefined,
+      done: bought.includes(`merchant-${i}`) ? '賣完了' : undefined,
+      buy: () => {
+        const g = useGame.getState()
+        if (g.gathered(`merchant-${i}`) || !g.spend(w.price)) return false
+        g.gatherOnce(`merchant-${i}`)
+        if (w.kind === 'furniture') g.addFurniture(w.id)
+        else g.addItem(w.id)
+        g.bump('merchantBought')
+        toast(w.kind === 'furniture' ? `${def.name} 已送到收納！` : `買了 ${def.icon}${def.name}`)
+        return true
+      },
+    }
+  })
+  return <ShopMenu sign={{ name: '喵吉的旅行貨攤', icon: '🧳', art: 'signCase', glass: '#eab184' }} wares={wares} hint="每件貨今天只有一個，下次來會換別的。" />
 }

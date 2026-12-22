@@ -1052,6 +1052,7 @@ function healFull(price: number, title: string, done: string, full: string) {
     if (g.energy >= MAX_ENERGY) return say(title, full)
     if (!g.spend(price)) return say(title, `需要 ${price} 小魚乾，錢好像不太夠……`)
     g.restoreEnergy(MAX_ENERGY)
+    sfx('pay')
     sfx('sparkle')
     say(title, done)
   }

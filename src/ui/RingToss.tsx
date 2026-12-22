@@ -43,7 +43,7 @@ export function RingToss() {
 
   const buy = () => {
     if (!useGame.getState().spend(RING_PRICE)) return setMsg('魚乾幣不夠……')
-    sfx('coin')
+    sfx('pay')
     setLanded([])
     setRings(3)
     setMsg('看準柱子再丟！中間的招財貓最難套。')
