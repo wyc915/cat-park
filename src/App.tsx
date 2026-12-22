@@ -10,8 +10,6 @@ import { installKeyboard } from './systems/input'
 import { realHour } from './systems/time'
 import { CreatorScene } from './scenes/CreatorScene'
 import { WorldScene } from './scenes/WorldScene'
-import { CafeScene } from './scenes/interiors/CafeScene'
-import { StoreScene } from './scenes/interiors/StoreScene'
 import { useQuality } from './systems/quality'
 import { setThreeGetter } from './systems/capture'
 import { HomeScene } from './scenes/home/HomeScene'
@@ -30,24 +28,29 @@ import { tickTutorial } from './systems/tutorial'
 // 較少去的室內場景延後載入，第一次開啟更快
 const more = <K extends string>(name: K) =>
   lazy(() => import('./scenes/interiors/MoreInteriors').then((m) => ({ default: (m as unknown as Record<K, () => JSX.Element>)[name] })))
+/** 打工店家（模型屋室內） */
+const shopScene = <K extends string>(name: K) =>
+  lazy(() => import('./scenes/interiors/Shops').then((m) => ({ default: (m as unknown as Record<K, () => JSX.Element>)[name] })))
 const FurnitureStoreScene = more('FurnitureStoreScene')
 const BoutiqueScene = more('BoutiqueScene')
-const RestaurantScene = more('RestaurantScene')
-const BarScene = more('BarScene')
+const RestaurantScene = shopScene('RestaurantScene')
+const BarScene = shopScene('BarScene')
 const SupermarketScene = more('SupermarketScene')
 const PostScene = more('PostScene')
 const LibraryScene = more('LibraryScene')
 const SalonScene = more('SalonScene')
 const TownhallScene = more('TownhallScene')
 const MuseumScene = more('MuseumScene')
-const FloristScene = more('FloristScene')
-const BakeryScene = more('BakeryScene')
-const SweetsScene = more('SweetsScene')
-const PhotoScene = more('PhotoScene')
+const FloristScene = shopScene('FloristScene')
+const BakeryScene = shopScene('BakeryScene')
+const SweetsScene = shopScene('SweetsScene')
+const CafeScene = shopScene('CafeScene')
+const StoreScene = shopScene('StoreScene')
+const PhotoScene = shopScene('PhotoScene')
 const ClinicScene = more('ClinicScene')
-const ObservatoryScene = more('ObservatoryScene')
+const ObservatoryScene = shopScene('ObservatoryScene')
 const GreenhouseScene = more('GreenhouseScene')
-const BathScene = more('BathScene')
+const BathScene = shopScene('BathScene')
 const TackleScene = more('TackleScene')
 const VisitScene = lazy(() => import('./scenes/interiors/VisitScene').then((m) => ({ default: m.VisitScene })))
 

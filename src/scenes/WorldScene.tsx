@@ -344,7 +344,7 @@ function surfaceAt(x: number, z: number): Surface {
 }
 
 /** 進入室內時的出生點：門口內側，面向房間裡面 */
-const interiorSpawn: [number, number, number] = [0, 2.6, Math.PI]
+const interiorSpawn: [number, number, number] = [0, 1.7, Math.PI]
 
 function Mailbox() {
   const unread = useGame((s) => s.mail.some((m) => !m.read))

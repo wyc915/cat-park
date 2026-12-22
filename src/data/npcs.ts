@@ -67,7 +67,7 @@ export const NPCS: Record<string, NpcDef> = {
     likes: ['starPiece', 'iceMacaron', 'flowerRose'],
     hello: '來來來，笑一個！我是閃閃，小鎮的每個好時刻我都想拍下來！',
     schedule: [
-      { from: 9, to: 19, scene: 'photo', x: 0, z: -2.6, y: 0.5 },
+      { from: 9, to: 19, scene: 'photo', x: 2.65, z: -1.95, y: 0 },
       { from: 19, to: 21, scene: 'world', x: 2.3, z: 1.6, roam: true, note: '在廣場找夜景的好角度' },
     ],
     actions: [{ kind: 'job', job: 'photographer', label: '💼 打工：攝影師' }, { kind: 'shop', shop: 'photo', label: '📷 看看商品' }],
@@ -79,7 +79,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '你好，我是白白醫生。累了、不舒服了就來找我，別硬撐喔。',
     schedule: [
       { from: 8, to: 20, scene: 'clinic', x: 0, z: -2.6, y: 0.5 },
-      { from: 20, to: 22, scene: 'bath', x: -3.4, z: 1.2, y: 0.4, yaw: Math.PI / 2, pose: 'sit', note: '下班後泡個湯放鬆' },
+      { from: 20, to: 22, scene: 'bath', x: -0.1, z: -1.95, y: 0.42, yaw: Math.PI, pose: 'sit', note: '下班後泡個湯放鬆' },
     ],
     actions: [{ kind: 'shop', shop: 'clinic', label: '💊 買保健品' }],
   },
@@ -89,7 +89,7 @@ export const NPCS: Record<string, NpcDef> = {
     likes: ['starPiece', 'starCandy', 'milk'],
     hello: '呼啊……我是小望。白天都在睡，晚上才看星星。你也喜歡星星嗎？',
     schedule: [
-      { from: 18, to: 3, scene: 'observatory', x: 0, z: -2.6, y: 0.5 },
+      { from: 18, to: 3, scene: 'observatory', x: 2.85, z: -1.85, y: 0 },
       { from: 10, to: 15, scene: 'world', x: 4.2, z: -19.6, yaw: 0, pose: 'sleep', note: '在天文台旁的草地睡覺' },
     ],
     actions: [{ kind: 'job', job: 'stargazer', label: '💼 打工：星圖記錄員' }, { kind: 'shop', shop: 'observatory', label: '⭐ 看看星星小物' }],
@@ -111,7 +111,7 @@ export const NPCS: Record<string, NpcDef> = {
     likes: ['bathMilk', 'orange', 'pudding'],
     hello: '歡迎歡迎～我是阿暖。泡個熱水澡，什麼煩惱都會融化的。',
     schedule: [
-      { from: 14, to: 2, scene: 'bath', x: 0, z: -2.6, y: 0.5 },
+      { from: 14, to: 2, scene: 'bath', x: -2.3, z: -1.45, y: 0 },
       { from: 9, to: 12, scene: 'world', x: 22, z: 27, roam: true, note: '在澡堂前打掃' },
     ],
     actions: [{ kind: 'job', job: 'bathkeeper', label: '💼 打工：澡堂小幫手' }, { kind: 'shop', shop: 'bath', label: '🥛 買澡堂牛奶' }],
@@ -133,8 +133,8 @@ export const NPCS: Record<string, NpcDef> = {
     likes: ['icePark', 'fruit', 'milk', 'starPiece'],
     hello: '……歡迎。我是薄荷。冰淇淋要趁還沒融化前吃完，這是唯一的規矩。',
     schedule: [
-      { from: 11, to: 21, scene: 'sweets', x: 0, z: -2.6, y: 0.5 },
-      { from: 21, to: 23, scene: 'bar', x: 3.5, z: 1.9, y: 0.5, yaw: -Math.PI / 2, pose: 'sit', note: '下班後來喝一杯月光牛奶' },
+      { from: 11, to: 21, scene: 'sweets', x: -1.75, z: -1.85, y: 0 },
+      { from: 21, to: 23, scene: 'bar', x: 2.05, z: -0.85, y: 0.43, yaw: Math.PI, pose: 'sit', note: '下班後來喝一杯月光牛奶' },
     ],
     actions: [
       { kind: 'shop', shop: 'sweets', label: '🍦 買甜點' },
@@ -147,7 +147,7 @@ export const NPCS: Record<string, NpcDef> = {
     likes: ['flowerRose', 'flowerTulip', 'petal', 'clover'],
     hello: '歡迎光臨～我是小葵。每一朵花都是今天早上剛到的，挑一束喜歡的吧。',
     schedule: [
-      { from: 8, to: 18, scene: 'florist', x: 0, z: -2.6, y: 0.5 },
+      { from: 8, to: 18, scene: 'florist', x: -0.8, z: -1.9, y: 0 },
       { from: 18, to: 20, scene: 'world', x: 11, z: 21, waypoints: [[11, 21], [18.5, 26.5], [18.4, 20.8]], note: '去看看公園的花開了沒' },
     ],
     actions: [
@@ -161,7 +161,7 @@ export const NPCS: Record<string, NpcDef> = {
     likes: ['milk', 'egg', 'flour', 'apple'],
     hello: '剛出爐的麵包～好香對不對！我是麵包師傅麥麥，每天四點就起床揉麵團喔！',
     schedule: [
-      { from: 6, to: 15, scene: 'bakery', x: 0, z: -2.6, y: 0.5 },
+      { from: 6, to: 15, scene: 'bakery', x: 2.95, z: -1.2, y: 0 },
       { from: 15, to: 17, scene: 'world', x: 0, z: 4.35, y: BENCH_Y, yaw: Math.PI, pose: 'sit', note: '收工了，在廣場長椅休息' },
     ],
     actions: [
@@ -184,8 +184,8 @@ export const NPCS: Record<string, NpcDef> = {
     likes: ['pudding', 'milk', 'cake'],
     hello: '你好，我是可可，這間咖啡廳的老闆。歡迎常來坐坐。',
     schedule: [
-      { from: 7, to: 20, scene: 'cafe', x: -1.5, z: -3.2, y: 0.5 },
-      { from: 20, to: 23, scene: 'bar', x: 2.6, z: 0.9, y: 0.5, yaw: 0, pose: 'sit', note: '下班後來喝一杯' },
+      { from: 7, to: 20, scene: 'cafe', x: 2.5, z: -1.75, y: 0 },
+      { from: 20, to: 23, scene: 'bar', x: 1.3, z: -0.85, y: 0.43, yaw: Math.PI, pose: 'sit', note: '下班後來喝一杯' },
     ],
     actions: [
       { kind: 'shop', shop: 'cafe', label: '☕ 點飲料' },
@@ -197,7 +197,7 @@ export const NPCS: Record<string, NpcDef> = {
     look: L('mix', 'tabby', '#e8a05a', '#a8582a', '#6cbf5a'),
     likes: ['can', 'onigiri', 'dishGrillFish'],
     hello: '歡迎光臨……我是阿肥……這裡 24 小時營業，所以我 24 小時都很睏。',
-    schedule: [{ from: 0, to: 24, scene: 'store', x: 3.2, z: -0.4, y: 0.5 }],
+    schedule: [{ from: 0, to: 24, scene: 'store', x: 1.12, z: -1.95, y: 0 }],
     actions: [
       { kind: 'shop', shop: 'store', label: '🛒 買東西' },
       { kind: 'sell', label: '💰 賣東西' },
@@ -238,7 +238,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '哇～你的毛色好好看！我是妮妮！要不要試試看新的帽子？',
     schedule: [
       { from: 10, to: 20, scene: 'boutique', x: 0, z: -2.6, y: 0.5 },
-      { from: 20, to: 24, scene: 'bar', x: -2.4, z: 2.2, y: 0.5, yaw: Math.PI, pose: 'sit', note: '來酒吧聽音樂' },
+      { from: 20, to: 24, scene: 'bar', x: -2.66, z: -0.8, y: 0.4, yaw: 0.75, pose: 'sit', note: '來酒吧聽音樂' },
     ],
     actions: [{ kind: 'shop', shop: 'boutique', label: '👗 看衣服' }],
   },
@@ -248,7 +248,7 @@ export const NPCS: Record<string, NpcDef> = {
     likes: ['milkCocktail', 'fishGlow', 'bugMoth'],
     hello: '……夜子。這裡晚上七點開門。安靜的貓，我都歡迎。',
     schedule: [
-      { from: 19, to: 3, scene: 'bar', x: 0, z: -2.6, y: 0.5 },
+      { from: 19, to: 3, scene: 'bar', x: 2.75, z: -2.0, y: 0 },
       { from: 10, to: 16, scene: 'world', x: 9.6, z: 25.2, yaw: 0, pose: 'sleep', note: '在遊樂場旁的樹下睡午覺' },
     ],
     actions: [
@@ -261,7 +261,7 @@ export const NPCS: Record<string, NpcDef> = {
     look: L('munchkin', 'tuxedo', '#2e2a2b', '#f5f1ea', '#c46d2c'),
     likes: ['salmon', 'chicken', 'dishSalmonRice'],
     hello: '大福食堂……吃飽了才有力氣睡覺。我是主廚大福。',
-    schedule: [{ from: 11, to: 21, scene: 'restaurant', x: -2.5, z: -3.0, y: 0.5 }],
+    schedule: [{ from: 11, to: 21, scene: 'restaurant', x: -0.7, z: -1.9, y: 0 }],
     actions: [
       { kind: 'shop', shop: 'restaurant', label: '🍽️ 點餐' },
       { kind: 'job', job: 'chef', label: '💼 打工：廚師' },
@@ -331,7 +331,7 @@ export const NPCS: Record<string, NpcDef> = {
     hello: '……嗯？喔，新來的啊。我是胖虎。噴水池旁邊最好睡了。',
     schedule: [
       { from: 6, to: 18, scene: 'world', x: -2.4, z: 1.6, yaw: 0.5, pose: 'sleep', note: '在噴水池邊睡覺' },
-      { from: 18, to: 22, scene: 'restaurant', x: 3.4, z: 0, y: 0.5, yaw: -Math.PI / 2, pose: 'sit', note: '在食堂吃晚餐' },
+      { from: 18, to: 22, scene: 'restaurant', x: -2.3, z: -0.55, y: 0.36, yaw: Math.PI, pose: 'sit', note: '在食堂吃晚餐' },
     ],
   },
   doudou: {

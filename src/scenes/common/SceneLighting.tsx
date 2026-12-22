@@ -40,13 +40,15 @@ export const glowMats = {
 
 interface Props {
   indoor?: boolean
+  /** 室內的背景色（模型屋外面的顏色） */
+  indoorBg?: string
   shadowSize?: number
   far?: boolean // 戶外遠景鏡頭：霧與陰影跟著拉遠
   /** 陰影範圍的中心（開車時鏡頭角度不同，要自己指定）；回傳 null 就照平常算 */
   focus?: () => [number, number] | null
 }
 
-export function SceneLighting({ indoor, shadowSize = 22, far = false, focus }: Props) {
+export function SceneLighting({ indoor, indoorBg, shadowSize = 22, far = false, focus }: Props) {
   const sun = useRef<THREE.DirectionalLight>(null)
   const amb = useRef<THREE.HemisphereLight>(null)
   const { scene, camera } = useThree()
@@ -100,7 +102,7 @@ export function SceneLighting({ indoor, shadowSize = 22, far = false, focus }: P
     glowMats.pool.opacity = l.lamps * 0.55
 
     if (indoor) {
-      scene.background = bg.current.set('#2b2320')
+      scene.background = bg.current.set(indoorBg ?? '#2b2320')
       scene.fog = null
       if (amb.current) {
         amb.current.color.set('#fff1dc')
