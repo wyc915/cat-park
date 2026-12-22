@@ -24,6 +24,7 @@ import { CAM_LABEL } from '../scenes/common/outdoor'
 import { SEASON_LABEL, WEATHER_LABEL, type Season, type Weather } from '../systems/weather'
 // 小遊戲與活動視窗延後載入
 const AssemblyJob = lazy(() => import('./AssemblyJob').then((m) => ({ default: m.AssemblyJob })))
+const IceCreamJob = lazy(() => import('./IceCreamJob').then((m) => ({ default: m.IceCreamJob })))
 const CashierGame = lazy(() => import('./CashierGame').then((m) => ({ default: m.CashierGame })))
 const MiniJob = lazy(() => import('./MiniJobs').then((m) => ({ default: m.MiniJob })))
 type ActMod = typeof import('./ActivityModals')
@@ -117,6 +118,7 @@ function ModalBody() {
     case 'job': {
       const job = JOBS[modal.job]
       if (job.kind === 'mini') return <MiniJob job={job} />
+      if (job.kind === 'icecream') return <IceCreamJob job={job} />
       return job.kind === 'cashier' ? <CashierGame /> : <AssemblyJob job={job} />
     }
     case 'catch':

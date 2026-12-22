@@ -56,7 +56,19 @@ export interface MiniJobDef {
   intro: string
   praise: [string, string, string]
 }
-export type JobDef = AssemblyJobDef | CashierJobDef | MiniJobDef
+/** 冰淇淋店：拿甜筒、疊球、加配料，拖給客人（規則在 systems/iceCream） */
+export interface IceCreamJobDef {
+  id: string
+  kind: 'icecream'
+  title: string
+  npc: string
+  scene: string
+  energy: number
+  closeAt: number
+  intro: string
+  praise: [string, string, string]
+}
+export type JobDef = AssemblyJobDef | CashierJobDef | MiniJobDef | IceCreamJobDef
 
 export const JOB_NAME: Record<string, string> = {
   barista: '咖啡師', cashier: '收銀員', chef: '廚師', bartender: '調酒師', baker: '麵包師傅', florist: '花藝師', scooper: '冰淇淋師',
@@ -187,32 +199,9 @@ export const JOBS: Record<string, JobDef> = {
     praise: ['哇——全部都烤得金黃金黃的！你超有天分！', '辛苦啦！這個剛出爐的給你帶回家～', '烤焦一點點也沒關係啦，明天再一起努力！'],
   },
   scooper: {
-    id: 'scooper', kind: 'assembly', title: '🍦 打工：冰淇淋師', npc: 'hakka', scene: 'sweets', energy: 15, closeAt: 20.5,
-    shift: 60, patience: 15, basePay: 34, maxTip: 30, vessel: '甜筒', serveLabel: '請享用！',
-    intro: '薄荷：「……照點單的<b>順序</b>疊上去，最後按『請享用』。動作要快，冰淇淋會融化。」',
-    ings: {
-      vanilla: { name: '香草', color: '#fbf1d6', icon: '🍦' },
-      straw: { name: '草莓', color: '#f4a3b4', icon: '🍓' },
-      mint: { name: '薄荷', color: '#a8e0cc', icon: '🌿' },
-      choco: { name: '巧克力', color: '#6b3a26', icon: '🍫', dark: true },
-      sprinkle: { name: '彩糖', color: '#f2c94c', icon: '✨' },
-      cherry: { name: '櫻桃', color: '#d6383f', icon: '🍒', dark: true },
-    },
-    recipes: [
-      { id: 'single', name: '香草單球', steps: ['vanilla', 'sprinkle'], unlock: 0 },
-      { id: 'pinkmint', name: '粉紅薄荷', steps: ['straw', 'mint'], unlock: 0 },
-      { id: 'chocomint', name: '巧克力薄荷', steps: ['mint', 'choco', 'sprinkle'], unlock: 0 },
-      { id: 'cherryBerry', name: '櫻桃草莓', steps: ['straw', 'cherry'], unlock: 0 },
-      { id: 'cherryVanilla', name: '香草櫻桃', steps: ['vanilla', 'cherry'], unlock: 0 },
-      { id: 'triple', name: '三球甜筒', steps: ['vanilla', 'straw', 'choco'], unlock: 1 },
-      { id: 'doubleChoco', name: '雙倍巧克力', steps: ['choco', 'choco', 'cherry'], unlock: 1 },
-      { id: 'spring', name: '春日三色', steps: ['straw', 'vanilla', 'mint'], unlock: 2 },
-      { id: 'tower', name: '薄荷高塔', steps: ['choco', 'mint', 'straw', 'vanilla', 'cherry'], unlock: 3 },
-      { id: 'party', name: '派對甜筒', steps: ['vanilla', 'straw', 'sprinkle', 'cherry'], unlock: 5 },
-      { id: 'forest', name: '森林聖代', steps: ['mint', 'choco', 'vanilla', 'sprinkle', 'cherry'], unlock: 8 },
-    ],
-    customers: CUSTOMERS,
-    praise: ['……一滴都沒融。合格。', '辛苦了。冰櫃裡的那球是你的。', '……融了也沒關係，自己吃掉就好。'],
+    id: 'scooper', kind: 'icecream', title: '🍦 打工：冰淇淋師', npc: 'hakka', scene: 'sweets', energy: 15, closeAt: 20.5,
+    intro: '哈卡：今天麻煩你顧店！先點<b>甜筒架</b>拿一支甜筒，照客人泡泡裡的樣子<b>從下往上</b>點冰淇淋桶疊球，需要配料就最後加，再把甜筒<b>拖到排第一的客人</b>身上。不用趕時間，做錯了按撤銷就好。',
+    praise: ['今天的客人都吃得好開心，你是天生的冰淇淋師！', '辛苦了！甜筒疊得很漂亮喔。', '慢慢來沒關係，下次會更順手的！'],
   },
   florist: {
     id: 'florist', kind: 'assembly', title: '💐 打工：花藝師', npc: 'hana', scene: 'florist', energy: 15, closeAt: 17.5,
