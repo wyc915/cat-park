@@ -16,13 +16,69 @@ export interface Interactable {
   r: number
   /** 圓環形的互動（像許願池）：pos 是圓心，站在離圓心 ring 的那一圈附近都算，r 是離那一圈多遠內 */
   ring?: number
+  /** 物件本身佔的範圍（通常就是它的碰撞形狀）：繞著物件四周哪一邊靠近都算，r 是離物件邊緣多遠內 */
+  area?: Collider[]
   action: () => void
 }
 
-/** 玩家離這個互動點多遠（圓環形的算到那一圈） */
-export function reachDist(it: { pos: { x: number; z: number }; ring?: number }, x: number, z: number) {
+/** 點到碰撞形狀邊緣的距離（在裡面算 0） */
+export function edgeDist(c: Collider, x: number, z: number) {
+  if (c.kind === 'circle') return Math.max(0, Math.hypot(c.x - x, c.z - z) - c.r)
+  const dx = Math.max(0, Math.abs(x - c.x) - c.w / 2)
+  const dz = Math.max(0, Math.abs(z - c.z) - c.d / 2)
+  return Math.hypot(dx, dz)
+}
+
+/** 走到物件邊上時，身體被擋住、離邊緣至少 PLAYER_R：扣掉這段才是「貼著物件再往外多遠」 */
+const BODY = 0.32
+/** 繞著物件時，貼著邊再往外這麼遠內都能互動 */
+export const AREA_REACH = 1.0
+
+/** 玩家離這個互動點多遠（和 r 比）：圓環形的算到那一圈；有 area 的也算到物件邊緣，取比較近的 */
+export function reachDist(it: { pos: { x: number; z: number }; r?: number; ring?: number; area?: Collider[] }, x: number, z: number) {
   const d = Math.hypot(it.pos.x - x, it.pos.z - z)
-  return it.ring ? Math.abs(d - it.ring) : d
+  if (it.ring) return Math.abs(d - it.ring)
+  if (!it.area?.length) return d
+  let e = Infinity
+  for (const c of it.area) e = Math.min(e, edgeDist(c, x, z))
+  // 換算成和 r 同一把尺：貼著邊再往外 AREA_REACH 時剛好等於 r
+  return Math.min(d, Math.max(0, e - BODY) + Math.max(0, (it.r ?? 0) - AREA_REACH))
+}
+
+const isBig = (c: Collider) => (c.kind === 'circle' ? c.r > 4 : c.w > 7 || c.d > 7)
+function perimeter(c: Collider): [number, number][] {
+  const out: [number, number][] = []
+  if (c.kind === 'circle') for (let k = 0; k < 24; k++) out.push([c.x + Math.cos((k / 24) * Math.PI * 2) * c.r, c.z + Math.sin((k / 24) * Math.PI * 2) * c.r])
+  else for (let k = 0; k <= 8; k++) {
+    const t = -1 + k / 4
+    out.push([c.x + (t * c.w) / 2, c.z - c.d / 2], [c.x + (t * c.w) / 2, c.z + c.d / 2], [c.x - c.w / 2, c.z + (t * c.d) / 2], [c.x + c.w / 2, c.z + (t * c.d) / 2])
+  }
+  return out
+}
+
+/**
+ * 幫沒有指定範圍的互動點找出它屬於哪個物件：離互動點最近的那個碰撞形狀（1.4 內），
+ * 再連上貼著它的其他形狀（像拍照板是一塊板子加幾根柱子）。這樣繞著物件哪一邊都能互動。
+ * 明確給 area（包括空陣列 = 不要）的不動；圓環形的不動。
+ */
+export function attachAreas<T extends Interactable>(list: T[], colliders: Collider[]): T[] {
+  const small = colliders.filter((c) => !isBig(c))
+  return list.map((it) => {
+    if (it.area || it.ring) return it
+    let best: Collider | null = null
+    let bd = 1.4
+    for (const c of small) {
+      const e = edgeDist(c, it.pos.x, it.pos.z)
+      if (e < bd) { bd = e; best = c }
+    }
+    if (!best) return it
+    const area = [best]
+    for (let i = 0; i < area.length && area.length < 8; i++) {
+      const pts = perimeter(area[i])
+      for (const c of small) if (!area.includes(c) && pts.some(([x, z]) => edgeDist(c, x, z) < 0.15)) area.push(c)
+    }
+    return { ...it, area }
+  })
 }
 
 export interface Trigger {

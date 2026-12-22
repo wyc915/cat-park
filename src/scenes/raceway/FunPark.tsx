@@ -28,9 +28,14 @@ export const BOOTH = wheelAt(5.4, 3.4) // 售票亭在摩天輪右前方（往�
 const GATE = wheelAt(0, 3.6) // 下摩天輪站的地方
 const PRICE = { wheel: 20, carousel: 10 }
 
+/** 摩天輪底座（沿著輪子的方向排一串圓） */
+const WHEEL_BASE: Collider[] = [-3, -0.5, 2].map((u): Collider => ({ kind: 'circle', ...wheelAt(u, 0), r: 2.5 }))
+const BOOTH_BOX: Collider = { kind: 'box', x: BOOTH.x, z: BOOTH.z, w: 1.9, d: 1.9 }
+
 export const FUN_COLLIDERS: Collider[] = [
+  ...WHEEL_BASE,
   { kind: 'circle', x: CAROUSEL.x, z: CAROUSEL.z, r: CAROUSEL.r + 0.2 },
-  { kind: 'box', x: BOOTH.x, z: BOOTH.z, w: 1.9, d: 1.9 },
+  BOOTH_BOX,
   { kind: 'box', x: CART.x, z: CART.z, w: 2.9, d: 1.5 },
 ]
 
@@ -88,7 +93,7 @@ function startCarousel() {
 export function funInteractables(): Interactable[] {
   const toCarousel = Math.atan2(CAROUSEL.x - FUN_PLAZA.x, CAROUSEL.z - FUN_PLAZA.z)
   return [
-    { id: 'fun-wheel', label: `🎡 搭摩天輪（🐟${PRICE.wheel}）`, pos: wheelAt(5.4, 4.8), r: 1.4, action: startWheel },
+    { id: 'fun-wheel', label: `🎡 搭摩天輪（🐟${PRICE.wheel}）`, pos: wheelAt(5.4, 4.8), r: 1.4, area: [...WHEEL_BASE, BOOTH_BOX], action: startWheel },
     {
       id: 'fun-carousel',
       label: `🎠 坐旋轉木馬（🐟${PRICE.carousel}）`,

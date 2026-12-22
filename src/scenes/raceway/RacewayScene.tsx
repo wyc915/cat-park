@@ -151,12 +151,6 @@ function Kiosk() {
 }
 
 const SHOW = { x: RACE_KIOSK.x + 3.8, z: RACE_KIOSK.z } // 展示的卡丁車
-/** 把旋轉過的長方形換成一串圓，給走路碰撞用 */
-function row(x: number, z: number, yaw: number, from: number, to: number, depth: number, r: number): Collider[] {
-  const out: Collider[] = []
-  for (let u = from; u <= to + 1e-6; u += r) out.push({ kind: 'circle', x: x + Math.cos(yaw) * u + Math.sin(yaw) * depth, z: z - Math.sin(yaw) * u + Math.cos(yaw) * depth, r })
-  return out
-}
 const COLLIDERS: Collider[] = [
   ...PLANTS.filter((p) => p.k < 0.8).map((p): Collider => ({ kind: 'circle', x: p.x, z: p.z, r: p.k < 0.62 ? 0.45 * p.s : 0.45 })),
   ...PALMS.map((p): Collider => ({ kind: 'circle', x: p.x, z: p.z, r: 0.3 * p.s })),
@@ -164,7 +158,6 @@ const COLLIDERS: Collider[] = [
   ...LOUNGERS.map((p): Collider => ({ kind: 'circle', x: p.x + Math.sin(p.rot) * 0.2, z: p.z + Math.cos(p.rot) * 0.2, r: 0.85 * LOUNGER_S * RACE_K })),
   ...FENCES.map(([[ax, az], [bx, bz]]): Collider => ({ kind: 'box', x: (ax + bx) / 2, z: (az + bz) / 2, w: Math.abs(bx - ax) + 0.25, d: Math.abs(bz - az) + 0.25 })),
   ...BENCHES.map(([x, z]): Collider => ({ kind: 'box', x, z, w: 0.5 * BENCH_SCALE * RACE_K, d: 1.45 * BENCH_SCALE * RACE_K })),
-  ...row(WHEEL.x, WHEEL.z, 0.5, -3, 3, 0, 2.5),
   ...FUN_COLLIDERS,
   ...GAME_COLLIDERS,
   ...PATH_COLLIDERS,

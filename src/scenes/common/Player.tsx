@@ -9,7 +9,7 @@ import { act, standUp } from '../../systems/playerAction'
 import { footstep, type Surface } from '../../systems/audio'
 import { Emote } from './Emote'
 import { pinch, scaleZoom, useZoom, zoomToScale } from '../../systems/zoom'
-import { PLAYER_R, reachDist, resolveCollisions, type Bounds, type Collider, type Interactable, type Trigger } from './types'
+import { PLAYER_R, attachAreas, reachDist, resolveCollisions, type Bounds, type Collider, type Interactable, type Trigger } from './types'
 
 /** 玩家目前位置（給居民轉頭、蝴蝶逃跑等使用） */
 export const playerPos = { x: 0, z: 0, yaw: 0 } // yaw：面向（小地圖用）
@@ -34,8 +34,10 @@ const SPEED = 3.4
 const RUN = 1.7 // 跑步倍率
 const STRIDE = 0.62 // 每走多遠一聲腳步
 
-export function Player({ colliders, bounds, interactables, triggers = [], camOffset = [0, 12, 12.5], camClamp, frozen, surface, groundY, terrain, catScale = 1, speed = 1 }: Props) {
+export function Player({ colliders, bounds, interactables: rawInteractables, triggers = [], camOffset = [0, 12, 12.5], camClamp, frozen, surface, groundY, terrain, catScale = 1, speed = 1 }: Props) {
   // 開發模式：把目前場景的互動點與障礙物掛在 window 上，給檢查互動範圍的腳本用
+  // 每個互動點連上它所屬物件的外框：繞著物件哪一邊靠近都能互動
+  const interactables = useMemo(() => attachAreas(rawInteractables, colliders), [rawInteractables, colliders])
   if (import.meta.env.DEV) Object.assign(window, { __catScene: { interactables, colliders, bounds } })
   const footY = useRef(0)
   const look = useGame((s) => s.profile?.look)
