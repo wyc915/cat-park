@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CatModel } from '../cat/CatModel'
@@ -8,35 +8,51 @@ import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { sfx } from '../systems/audio'
 import {
-  addScoop, addTopping, deliver, FLAVORS, MAX_SCOOPS, newShift, shiftDone, takeCone, undo,
-  type Customer, type IceState, type Topping,
+  addScoop, addTopping, deliver, FLAVORS, MAX_SCOOPS, newShift, sameCone, shiftDone, takeCone, undo,
+  type Cone, type Customer, type Flavor, type IceState, type Topping,
 } from '../systems/iceCream'
 import { JobLevelNote } from './AssemblyJob'
-import { ChipBowl, CherryBowl, ConeArt, ConeRack, IceDefs, SCOOP, StandBack, StandFront, Tub } from './IceCreamArt'
 
-const SLOT_X = [760, 1065]
-const BASE_Y = 425
-const COUNTER = { x: 92, y: 52 }
+// 整個畫面照示意圖重製：座標就是示意圖的像素（1672 × 941），圖片在 public/icecream
+const W = 1672
+const H = 941
+const SLOT_X = [642, 1146]
+const COUNTER_Y = 333 // 出餐檯的後緣，客人在它後面
+const TIP = { x: 833, y: 588 } // 甜筒插在底座上的位置
+const SEND_MS = 850 // 做好後停一下讓人看清楚，再飛到客人那邊（和 .ic-send 一致）
+const STEP = 78 // 疊球的高度
+const NAMES: Record<Flavor, string> = { straw: '草莓', vanilla: '香草', mint: '薄荷', choco: '巧克力', blue: '藍莓', milk: '牛奶' }
+const pic = (n: string) => `${import.meta.env.BASE_URL}icecream/${n}.webp`
 
 /** 來店裡的客人只會是小鎮居民（不含店長薄荷和旅行商人） */
 const RESIDENTS = Object.values(NPCS).filter((n) => n.id !== 'hakka' && !n.visitDays)
 const resident = (who: number) => RESIDENTS[who % RESIDENTS.length]
 
-const CAT_H = 290 // 第一位客人在畫面上大約多高（viewBox 單位）
-const FEET_Y = 414 // 腳踩在出餐檯前的地上，剛好在檯面後面
-const YAW = -0.4 // 面向店員、微微側身，看得到四隻腳
+/** 開店時排隊的兩位跟示意圖一樣：三花和灰貓，都是小鎮居民 */
+function openShift(): IceState {
+  const s = newShift(Math.random, undefined, RESIDENTS.length)
+  const who = [
+    RESIDENTS.findIndex((n) => n.look.pattern === 'calico' && !n.wear?.hat),
+    RESIDENTS.findIndex((n) => n.look.breed === 'mix' && n.look.color1 === '#9aa0a8' && !n.wear),
+  ]
+  if (who.includes(-1)) return s
+  return { ...s, met: who, queue: s.queue.map((c, i) => ({ ...c, who: who[i] })) }
+}
 
-/** 一位客人：直接用小鎮裡的 3D 貓模型，造型完全不改 */
-function Customer3D({ npc, slot, leaving, moodId, onLeft }: { npc: NpcDef; slot: number; leaving: boolean; moodId: number | null; onLeft: () => void }) {
+const CAT_SCALE = 292 // 一單位的貓在畫面上多大
+const CAT_FOOT = 376 // 腳的位置：在檯面後面，被檯子遮住
+const HIDE = 260 // 躲到檯子下面要降多少
+
+/** 一位客人：直接用小鎮裡的 3D 貓模型，造型完全不改，正面趴在出餐檯後 */
+function Customer3D({ npc, slot, leaving, hold, moodId, onLeft }: { npc: NpcDef; slot: number; leaving: boolean; hold: boolean; moodId: number | null; onLeft: () => void }) {
   const outer = useRef<THREE.Group>(null)
   const inner = useRef<THREE.Group>(null)
   const size = useThree((s) => s.size)
-  const k = size.width / 1600
-  const fit = useRef(0)
-  const foot = useRef(0)
-  const mid = useRef(0)
-  const x = useRef<number | null>(null)
-  const t = useRef(0)
+  const k = size.width / W
+  const x = useRef(SLOT_X[slot])
+  const down = useRef(HIDE)
+  const t = useRef(Math.random() * 6)
+  const left = useRef(0)
   const shakeAt = useRef(-9)
   const lastMood = useRef<number | null>(null)
   const gone = useRef(false)
@@ -45,39 +61,32 @@ function Customer3D({ npc, slot, leaving, moodId, onLeft }: { npc: NpcDef; slot:
     const n = inner.current
     if (!o || !n) return
     t.current += dt
-    if (!fit.current) {
-      o.scale.setScalar(1)
-      o.position.set(0, 0, 0)
-      n.rotation.y = YAW
-      o.updateWorldMatrix(true, true)
-      const b = new THREE.Box3().setFromObject(n)
-      const h = b.max.y - b.min.y
-      if (h < 0.01) return
-      fit.current = 1 / h
-      foot.current = b.min.y / h
-      mid.current = (b.min.x + b.max.x) / 2 / h
-    }
     if (moodId !== lastMood.current) {
       lastMood.current = moodId
       if (moodId !== null) shakeAt.current = t.current
     }
-    const target = leaving ? -900 : SLOT_X[slot]
-    if (x.current === null) x.current = leaving ? SLOT_X[0] : SLOT_X[slot] + 520
-    x.current += (target - x.current) * Math.min(1, dt * (leaving ? 2.6 : 4))
-    if (leaving && x.current < -500 && !gone.current) {
-      gone.current = true
-      onLeft()
-    }
-    const s = CAT_H * k * fit.current * (slot === 1 && !leaving ? 0.86 : 1)
-    o.scale.setScalar(s)
-    const hop = leaving ? Math.abs(Math.sin(t.current * 9)) * 26 : 0
-    o.position.set((x.current - 800) * k - mid.current * s, (450 - FEET_Y + hop) * k - foot.current * s, 0)
+    // 前一位還沒走完就先等著，不要擠在一起
+    if (!hold) x.current += (SLOT_X[slot] - x.current) * Math.min(1, dt * 4)
+    let hop = 0
+    if (leaving) {
+      // 拿到冰淇淋先開心跳兩下，再縮到檯子下面離開
+      left.current += dt
+      if (left.current < 0.7) hop = Math.abs(Math.sin(left.current * 9)) * 26
+      else down.current += dt * 620
+      if (down.current > HIDE && !gone.current) {
+        gone.current = true
+        onLeft()
+      }
+    } else if (!hold) down.current += (0 - down.current) * Math.min(1, dt * 7)
+    const breathe = 1 + Math.sin(t.current * 2.2) * 0.008
+    const s = CAT_SCALE * k
+    o.scale.set(s, s * breathe, s)
+    o.position.set((x.current - W / 2) * k, (H / 2 - CAT_FOOT - down.current + hop) * k, 0)
     const st = t.current - shakeAt.current
-    const wob = st < 0.7 ? Math.sin(st * 28) * 0.35 * (1 - st / 0.7) : 0
-    n.rotation.y = (leaving ? -1.2 : YAW) + wob
+    n.rotation.y = st < 0.7 ? Math.sin(st * 28) * 0.35 * (1 - st / 0.7) : 0
   })
   return (
-    <group ref={outer} rotation-x={0.15}>
+    <group ref={outer}>
       <group ref={inner}>
         <CatModel look={npc.look} wear={npc.wear} />
       </group>
@@ -85,7 +94,7 @@ function Customer3D({ npc, slot, leaving, moodId, onLeft }: { npc: NpcDef; slot:
   )
 }
 
-/** 排隊的客人：一個透明的 3D 小舞台，疊在牆和出餐檯之間 */
+/** 排隊的客人：一個透明的 3D 小舞台，疊在牆前面，下緣切在出餐檯的後緣 */
 function CustomerStage({ queue, leaving, mood, onLeft }: {
   queue: Customer[]
   leaving: { cust: Customer; id: number } | null
@@ -97,40 +106,95 @@ function CustomerStage({ queue, leaving, mood, onLeft }: {
     ...queue.map((c, i) => ({ c, slot: i, leaving: false })),
   ]
   return (
-    <div className="ic-stage">
+    <div className="ic-stage" style={{ clipPath: `inset(0 0 ${((1 - COUNTER_Y / H) * 100).toFixed(2)}% 0)` }}>
       <Canvas orthographic resize={{ offsetSize: true }} camera={{ position: [0, 0, 1500], zoom: 1, near: 1, far: 4000 }} dpr={[1, 2]}>
-        <ambientLight intensity={1.6} />
-        <directionalLight position={[300, 600, 800]} intensity={1.7} />
+        <ambientLight intensity={1.75} color="#fff0dc" />
+        <directionalLight position={[300, 600, 800]} intensity={1.7} color="#fff6ea" />
         <directionalLight position={[-400, 200, -300]} intensity={0.5} />
         {list.map(({ c, slot, leaving: l }) => (
-          <Customer3D key={c.id} npc={resident(c.who)} slot={slot} leaving={l} moodId={!l && mood?.slot === slot ? mood.id : null} onLeft={onLeft} />
+          <Customer3D key={c.id} npc={resident(c.who)} slot={slot} leaving={l} hold={!!leaving && !l} moodId={!l && mood?.slot === slot ? mood.id : null} onLeft={onLeft} />
         ))}
       </Canvas>
     </div>
   )
 }
 
-/** 魚乾幣：和小鎮其他地方一樣用 🐟 */
-function FishCoin({ r = 22 }: { r?: number }) {
+/** 示意圖上的一張小圖，x、y 是左上角 */
+const Img = ({ n, x, y, w, h, className }: { n: string; x: number; y: number; w: number; h: number; className?: string }) => (
+  <image href={pic(n)} x={x} y={y} width={w} height={h} className={className} />
+)
+
+/** 巧克力豆撒在最上面那球：相對球頂的位置、大小、角度 */
+const CHIPS = [[-44, 34, 0.7, -24], [-15, 14, 0.75, 8], [20, 10, 0.72, 22], [46, 36, 0.7, 34], [-26, 52, 0.72, -10], [6, 42, 0.8, -6], [30, 62, 0.68, 14]]
+
+/** 手上的甜筒。held：拿起來的時候，露出原本被座子的環遮住的那一段 */
+function BigCone({ cone, held }: { cone: Cone; held?: boolean }) {
+  const n = cone.scoops.length
+  const top = 302 - (n - 1) * STEP
   return (
-    <text y={r * 0.62} textAnchor="middle" fontSize={r * 1.8}>
-      🐟
-    </text>
+    <>
+      <Img n={n ? (held ? 'cone-held' : 'cone') : 'cone-bare'} x={752} y={405} w={164} h={189} />
+      {cone.scoops.map((f, i) => <Img key={i} n={`scoop-${f}`} x={740} y={298 - i * STEP} w={188} h={140} className="ic-drop" />)}
+      {cone.topping === 'cherry' && <Img n="cherry" x={808} y={top - 80} w={81.4} h={125.4} className="ic-drop" />}
+      {cone.topping === 'chips' && (
+        <g className="ic-drop">
+          {CHIPS.map(([x, y, s, r], i) => (
+            <g key={i} transform={`translate(${833 + x} ${top + y}) rotate(${r}) scale(${s})`}><Img n="chip" x={-24} y={-26} w={48} h={51} /></g>
+          ))}
+        </g>
+      )}
+    </>
   )
 }
 
-const TUB_POS = FLAVORS.map((f, i) => ({ f, x: 620 + (i % 3) * 180, y: 784 + Math.floor(i / 3) * 78 }))
+/** 泡泡裡的小訂單 */
+function MiniCone({ cone }: { cone: Cone }) {
+  const n = cone.scoops.length
+  const top = 91 - (n - 1) * 41.5
+  return (
+    <g transform={n > 2 ? 'translate(888 222) scale(0.8) translate(-888 -222)' : undefined}>
+      <Img n="mini-cone" x={847} y={147} w={80} h={81} />
+      {cone.scoops.map((f, i) => <Img key={i} n={`mini-${f}`} x={835.6} y={86.5 - i * 41.5} w={105.6} h={80.2} />)}
+      {cone.topping === 'cherry' && <Img n="mini-cherry" x={875} y={top - 43} w={47.4} h={69.8} />}
+      {cone.topping === 'chips' && CHIPS.map(([x, y, s, r], i) => (
+        <g key={i} transform={`translate(${888 + x * 0.53} ${top + y * 0.53}) rotate(${r}) scale(${s})`}><Img n="mini-chip" x={-15} y={-15.8} w={30} h={31.5} /></g>
+      ))}
+    </g>
+  )
+}
+
+/** 疊越高，整支就縮小一點，才不會擋到客人的泡泡 */
+const FIT = [1, 1, 0.88, 0.76]
+const fit = (n: number) => ({ transform: `translate(${TIP.x}px, ${TIP.y}px) scale(${FIT[n] ?? 0.76}) translate(${-TIP.x}px, ${-TIP.y}px)` })
+
+/** 冰盤六格：可以點的範圍 */
+const TUBS = FLAVORS.map((f, i) => {
+  const c = i % 3
+  return i < 3 ? { f, x: [408, 703, 996][c], y: 660, w: [270, 269, 271][c], h: 104 } : { f, x: [380, 696, 1006][c], y: 776, w: [287, 281, 285][c], h: 116 }
+})
+const BOX: Record<Topping, { x: number; y: number; w: number; h: number; name: string }> = {
+  cherry: { x: 102, y: 578, w: 222, h: 168, name: '櫻桃' },
+  chips: { x: 78, y: 748, w: 230, h: 158, name: '巧克力豆' },
+}
+
+/** 背景圖上一個可以點的東西；on 時亮一圈提示 */
+function Spot({ x, y, w, h, name, on, onTap }: { x: number; y: number; w: number; h: number; name: string; on: boolean; onTap: () => void }) {
+  return (
+    <g className={`ic-spot ${on ? 'on' : ''}`} role="button" aria-label={name} onClick={onTap}>
+      <rect className="ic-hit" x={x - 8} y={y - 6} width={w + 16} height={h + 12} />
+      <rect className="ic-ring" x={x} y={y} width={w} height={h} rx={34} />
+    </g>
+  )
+}
 
 export function IceCreamJob({ job }: { job: IceCreamJobDef }) {
   const shifts = useGame((s) => s.jobs[job.id]?.shifts ?? 0)
   const [phase, setPhase] = useState<'intro' | 'play' | 'result'>('intro')
-  const [st, setSt] = useState<IceState>(() => newShift(Math.random, undefined, RESIDENTS.length))
+  const [st, setSt] = useState<IceState>(openShift)
   const [hint, setHint] = useState<{ text: string; id: number } | null>(null)
   const [mood, setMood] = useState<{ slot: number; kind: 'no'; id: number } | null>(null)
   const [leaving, setLeaving] = useState<{ cust: Customer; id: number } | null>(null)
   const [coins, setCoins] = useState<{ id: number; pay: number }[]>([])
-  const [drag, setDrag] = useState<{ x: number; y: number; moved: boolean } | null>(null)
-  const svg = useRef<SVGSVGElement>(null)
   const paid = useRef(false)
   const stRef = useRef(st)
   stRef.current = st
@@ -161,262 +225,107 @@ export function IceCreamJob({ job }: { job: IceCreamJobDef }) {
     sfx('coin')
   }
 
-  const hand = (slot: number) => {
-    const s = stRef.current
-    const first = s.queue[0]
-    const r = deliver(s, slot)
-    if (r.result === 'ok') {
-      setLeaving({ cust: first, id: Math.random() })
+  const cone = st.cone
+  const n = cone?.scoops.length ?? 0
+  const first = st.queue[0]
+  // 做得跟泡泡裡一樣，就自動送給第一位客人（前一位還沒走完時先等一下）
+  const sending = phase === 'play' && !leaving && !!cone && !!first && sameCone(cone, first.order)
+  useEffect(() => {
+    if (!sending) return
+    const t = setTimeout(() => {
+      const s = stRef.current
+      const r = deliver(s, 0)
+      if (r.result !== 'ok') return
+      setLeaving({ cust: s.queue[0], id: Math.random() })
       setCoins((c) => [...c, { id: Math.random(), pay: r.pay }])
       setSt(r.state)
       setHint(null)
       setMood(null)
       sfx('coin')
       if (shiftDone(r.state)) setTimeout(finish, 1300)
-    } else if (r.result === 'wrong') {
-      shake(0)
-      say('不是這個喔，再看看泡泡裡的樣子')
-      sfx('fail')
-    } else if (r.result === 'notFirst') {
-      shake(1)
-      say('先給排第一的客人')
-      sfx('fail')
-    } else if (r.result === 'empty') say('先挖冰淇淋')
-  }
-
-  const toSvg = (e: RPointerEvent) => {
-    const m = svg.current?.getScreenCTM()
-    if (!m) return { x: 0, y: 0 }
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())
-    return { x: p.x, y: p.y }
-  }
-  const onConeDown = (e: RPointerEvent) => {
-    if (!st.cone || phase !== 'play') return
-    e.stopPropagation()
-    try {
-      svg.current?.setPointerCapture(e.pointerId)
-    } catch {
-      // 有些裝置拿不到指標，拖曳照樣可以用
-    }
-    const p = toSvg(e)
-    setDrag({ x: p.x, y: p.y, moved: false })
-  }
-  const onMove = (e: RPointerEvent) => {
-    if (!drag) return
-    const p = toSvg(e)
-    setDrag({ x: p.x, y: p.y, moved: drag.moved || Math.hypot(p.x - 800, p.y - 640) > 30 })
-  }
-  const onUp = (e: RPointerEvent) => {
-    if (!drag) return
-    const p = toSvg(e)
-    setDrag(null)
-    const slot = SLOT_X.findIndex((x) => Math.abs(p.x - x) < 135 && p.y > 110 && p.y < 470)
-    if (slot >= 0 && st.queue[slot]) hand(slot)
-    else if (!drag.moved && st.cone && st.cone.scoops.length) say('把甜筒拖到客人身上')
-  }
-
-  const cone = st.cone
-  const canScoop = !!cone && !cone.topping && cone.scoops.length < MAX_SCOOPS
-  const canTop = !!cone && cone.scoops.length > 0 && !cone.topping
-  const canGive = !!cone && cone.scoops.length > 0
-  const first = st.queue[0]
-  const guide =
-    st.served === 0 && phase === 'play'
-      ? !cone
-        ? '點右邊的甜筒架，拿一支甜筒'
-        : cone.scoops.length < 2
-          ? '照泡泡裡的順序，從下往上點冰淇淋桶'
-          : !cone.topping
-            ? '最後點左邊的櫻桃'
-            : '把甜筒拖到第一位客人身上'
-      : null
+    }, SEND_MS)
+    return () => clearTimeout(t)
+  }, [sending])
+  // 該放的都放了卻不一樣：客人搖搖頭，提醒怎麼改
+  const wrong = phase === 'play' && !leaving && !!cone && !!first && !sending
+    && (cone.scoops.length > first.order.scoops.length || (cone.scoops.length === first.order.scoops.length && (!!cone.topping || !first.order.topping || cone.scoops.some((f, i) => f !== first.order.scoops[i]))))
+  useEffect(() => {
+    if (!wrong) return
+    shake(0)
+    say('不太一樣喔，點一下甜筒拿掉最上面的')
+    sfx('fail')
+  }, [wrong])
+  // 第一位客人：用亮框帶著做一次
+  const teach = st.served === 0 && phase === 'play' && first ? first.order : null
+  const next = !teach || cone?.scoops.some((f, i) => f !== teach.scoops[i]) || (cone?.topping && cone.topping !== teach.topping) ? null
+    : !cone ? 'cone'
+      : n < teach.scoops.length && n < MAX_SCOOPS ? teach.scoops[n]
+        : teach.topping && !cone.topping ? teach.topping : null
+  const text = hint?.text
+  const tap = (f: () => void) => () => phase === 'play' && !sending && f()
 
   return (
     <div className="backdrop">
       <div className="ic-wrap">
-        <svg className="ic-scene ic-back" viewBox="0 0 1600 900" aria-hidden>
-          <defs>
-            <radialGradient id="icHalo">
-              <stop offset="0.45" stopColor="#fff6c8" stopOpacity={0.95} />
-              <stop offset="1" stopColor="#fff6c8" stopOpacity={0} />
-            </radialGradient>
-            <linearGradient id="icSky" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#8fcdf2" />
-              <stop offset="1" stopColor="#cfeefc" />
-            </linearGradient>
-            <linearGradient id="icWall" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#fff4e6" />
-              <stop offset="1" stopColor="#fbe6d2" />
-            </linearGradient>
-          </defs>
+        <img className="ic-scene" src={pic('bg')} alt="" draggable={false} />
 
-          {/* 牆、窗、店徽、盆栽 */}
-          <rect width={1600} height={430} fill="url(#icWall)" />
-          <rect y={330} width={1600} height={100} fill="#d9f1e6" />
-          <path d="M0 330 h1600" stroke="#bfe5d3" strokeWidth={6} />
-          <g>
-            <path d="M90 360 V 170 A 125 125 0 0 1 340 170 V 360 Z" fill="#7fb3dd" />
-            <path d="M108 350 V 172 A 107 107 0 0 1 322 172 V 350 Z" fill="url(#icSky)" />
-            <ellipse cx={170} cy={200} rx={40} ry={16} fill="#fff" opacity={0.9} />
-            <ellipse cx={262} cy={262} rx={34} ry={13} fill="#fff" opacity={0.85} />
-            <path d="M215 66 V 350 M108 220 H 322" stroke="#7fb3dd" strokeWidth={12} />
-            <rect x={78} y={350} width={274} height={22} rx={11} fill="#a9cfe9" />
-          </g>
-          <g transform="translate(1290 150)">
-            <circle r={72} fill="#bfe9d6" stroke="#93d2b6" strokeWidth={8} />
-            <g transform="translate(0 52) scale(0.42)">
-              <ConeArt cone={{ scoops: ['straw'], topping: 'cherry' }} />
-            </g>
-          </g>
-          <g transform="translate(1480 425)">
-            <path d="M-44 0 L -54 -86 H 54 L 44 0 Z" fill="#f2a98e" />
-            <rect x={-60} y={-100} width={120} height={22} rx={11} fill="#f6bba4" />
-            {[-60, -25, 10, 45].map((a, i) => (
-              <ellipse key={i} cx={Math.sin((a * Math.PI) / 180) * 70} cy={-150 - Math.cos((a * Math.PI) / 180) * 50} rx={26} ry={58} fill={i % 2 ? '#8fd0a0' : '#76c08c'} transform={`rotate(${a} ${Math.sin((a * Math.PI) / 180) * 70} ${-150 - Math.cos((a * Math.PI) / 180) * 50})`} />
-            ))}
-          </g>
-
-          {/* 可以交貨的客人身後有柔光 */}
-          {first && canGive && <ellipse className="ic-halo" cx={SLOT_X[0]} cy={BASE_Y - 120} rx={190} ry={170} fill="url(#icHalo)" />}
-        </svg>
-
-        {/* 排隊的客人：小鎮居民本來的 3D 模樣，四腳站在出餐檯前 */}
         <CustomerStage queue={st.queue} leaving={leaving} mood={mood} onLeft={() => setLeaving(null)} />
 
         <svg
-          ref={svg}
-          className="ic-scene ic-front"
-          viewBox="0 0 1600 900"
-          onPointerMove={onMove}
-          onPointerUp={onUp}
-          onPointerCancel={() => setDrag(null)}
+          className="ic-scene"
+          viewBox={`0 0 ${W} ${H}`}
         >
-          <defs>
-            <linearGradient id="icBench" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#f7e3c8" />
-              <stop offset="1" stopColor="#efd2ad" />
-            </linearGradient>
-          </defs>
-          <IceDefs />
           {first && !leaving && (
             <g key={first.id} className="ic-bubble">
-              <path d="M420 40 H 600 Q 625 40 625 65 V 200 L 668 236 L 625 236 V 306 Q 625 330 600 330 H 420 Q 395 330 395 306 V 65 Q 395 40 420 40 Z" fill="#f1faf5" stroke="#cfe9dc" strokeWidth={5} strokeLinejoin="round" />
-              <g transform="translate(510 312) scale(0.55)">
-                <ConeArt cone={first.order} />
-              </g>
+              <Img n="bubble" x={712} y={0} w={356} h={266} />
+              <MiniCone cone={first.order} />
             </g>
           )}
 
-          {/* 出餐檯 */}
-          <rect y={405} width={1600} height={50} fill="#bfe6d2" />
-          <rect y={405} width={1600} height={12} fill="#d8f2e5" />
-          <rect y={455} width={1600} height={445} fill="url(#icBench)" />
-          {st.queue.map((c, i) => (
-            <g key={c.id} className="ic-slot ic-name" style={{ transform: `translate(${SLOT_X[i]}px, 430px) scale(${i ? 0.86 : 1})` }}>
-              <rect x={-74} y={-22} width={148} height={42} rx={21} fill="#fff" opacity={0.94} stroke="#cfe9dc" strokeWidth={3} />
-              <text y={10} textAnchor="middle">{resident(c.who).name}</text>
-            </g>
-          ))}
-
-          {/* 收入 */}
-          <g transform={`translate(${COUNTER.x} ${COUNTER.y})`}>
-            <rect x={-46} y={-30} width={200} height={60} rx={30} fill="#fff" opacity={0.92} stroke="#f0dcc4" strokeWidth={4} />
-            <FishCoin />
-            <text x={34} y={12} className="ic-num">{st.earned}</text>
-          </g>
+          <text x={147} y={73} textAnchor="middle" className="ic-num">{st.earned}</text>
           {coins.map((c) => (
             <g key={c.id} className="ic-coin" onAnimationEnd={() => setCoins((cs) => cs.filter((x) => x.id !== c.id))}>
-              <FishCoin r={26} />
-              <text x={34} y={10} className="ic-plus">+{c.pay}</text>
+              <Img n="coin" x={-36} y={-36} w={72} h={72} />
+              <text x={42} y={14} className="ic-plus">+{c.pay}</text>
             </g>
           ))}
 
-          {/* 配料 */}
-          {(['cherry', 'chips'] as Topping[]).map((t, i) => (
-            <g
-              key={t}
-              transform={`translate(${210 + i * 190} 800)`}
-              className={`ic-btn ${canTop ? 'ic-glow' : ''}`}
-              role="button"
-              aria-label={t === 'cherry' ? '櫻桃' : '巧克力碎片'}
-              onClick={() => phase === 'play' && apply(addTopping(st, t), 'pour')}
-            >
-              {t === 'cherry' ? <CherryBowl /> : <ChipBowl />}
-            </g>
+          {/* 可以點的東西都已經在背景圖上，這裡只放感應範圍 */}
+          {(['cherry', 'chips'] as Topping[]).map((t) => (
+            <Spot key={t} {...BOX[t]} on={next === t} onTap={tap(() => apply(addTopping(st, t), 'pour'))} />
+          ))}
+          <Spot x={1338} y={552} w={262} h={350} name="甜筒盒" on={next === 'cone'} onTap={tap(() => apply(takeCone(st), 'ding'))} />
+          {TUBS.map(({ f, ...r }) => (
+            <Spot key={f} {...r} name={NAMES[f]} on={next === f} onTap={tap(() => apply(addScoop(st, f), 'pour'))} />
           ))}
 
-          {/* 甜筒架 */}
-          <g
-            transform="translate(1310 770)"
-            className={`ic-btn ${!cone ? 'ic-glow' : ''}`}
-            role="button"
-            aria-label="甜筒架"
-            onClick={() => phase === 'play' && apply(takeCone(st), 'ding')}
-          >
-            <ConeRack />
-          </g>
-
-          {/* 冰淇淋桶 */}
-          {TUB_POS.map(({ f, x, y }) => (
-            <g
-              key={f}
-              transform={`translate(${x} ${y})`}
-              className={`ic-btn ${canScoop ? 'ic-glow' : ''}`}
-              role="button"
-              aria-label={SCOOP[f].name}
-              onClick={() => phase === 'play' && apply(addScoop(st, f), 'pour')}
-            >
-              <g transform="scale(0.9)">
-                <Tub f={f} />
+          {/* 甜筒座的環：沒有甜筒時平放在底座上 */}
+          {(!cone || sending) && (
+            <g transform="translate(0 46)">
+              <ellipse cx={833} cy={521} rx={49} ry={9.5} fill="none" stroke="#a3d3a2" strokeWidth={10} />
+              <Img n="ring" x={774} y={508} w={118} h={46} />
+            </g>
+          )}
+          {cone && (
+            <g className={sending ? 'ic-send' : undefined}>
+              <g className="ic-cone" style={fit(n)} role="button" aria-label="拿掉最上面那一個" onClick={tap(() => (setSt(undo(st)), setHint(null), sfx('pour')))}>
+                <BigCone cone={cone} held={sending} />
+                {!sending && <Img n="ring" x={774} y={508} w={118} h={46} />}
               </g>
             </g>
-          ))}
-
-          {/* 甜筒座和手上的甜筒 */}
-          <g transform="translate(800 612)">
-            <StandBack />
-          </g>
-          {cone && !drag && (
-            <g transform="translate(800 662) scale(0.95)" className={`ic-btn ${canGive ? 'ic-glow' : ''}`} onPointerDown={onConeDown}>
-              <ConeArt cone={cone} />
-            </g>
-          )}
-          <g transform="translate(800 612)">
-            <StandFront />
-          </g>
-          {cone && drag && (
-            <g transform={`translate(${drag.x} ${drag.y + 90}) scale(0.95)`} className="ic-drag">
-              <ConeArt cone={cone} />
-            </g>
           )}
 
-          {/* 撤銷 */}
-          <g
-            transform="translate(990 640)"
-            className={`ic-btn ${cone ? '' : 'ic-off'}`}
-            role="button"
-            aria-label="撤銷"
-            onClick={() => phase === 'play' && cone && (setSt(undo(st)), sfx('pour'))}
-          >
-            <circle r={36} fill="#fff" stroke="#e6d3bf" strokeWidth={4} />
-            <path d="M-14 -10 H 6 A 14 14 0 0 1 6 18 H -8" stroke="#8a6a55" strokeWidth={6} fill="none" strokeLinecap="round" />
-            <path d="M-6 -22 L -20 -10 L -6 2" stroke="#8a6a55" strokeWidth={6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          </g>
-
-          {(hint || guide) && (
-            <g key={hint?.id ?? guide ?? ''} className="ic-hint" transform="translate(1200 520)">
-              <rect x={-270} y={-28} width={540} height={56} rx={28} fill={hint ? '#fff1ee' : '#ffffff'} stroke={hint ? '#f1b9ad' : '#e7d7c6'} strokeWidth={3} />
-              <text y={11} textAnchor="middle" className="ic-hint-t">{hint?.text ?? guide}</text>
+          {text && (
+            <g key={text + (hint?.id ?? '')} className="ic-hint">
+              <rect x={1290 - text.length * 14 - 30} y={478} width={text.length * 28 + 60} height={58} rx={29} />
+              <text x={1290} y={517} textAnchor="middle">{text}</text>
             </g>
           )}
         </svg>
 
-        <div className="ic-top">
-          <span className="ic-left">{st.served}/{st.total}</span>
-          <button className="btn small" onClick={() => (phase === 'play' ? finish() : useUi.getState().setModal(null))}>
-            {phase === 'play' ? '下班' : '✕'}
-          </button>
-        </div>
+        <button className="ic-close" aria-label={phase === 'play' ? '下班' : '關閉'} title={phase === 'play' ? '下班' : '關閉'} onClick={() => (phase === 'play' ? finish() : useUi.getState().setModal(null))}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" /></svg>
+        </button>
 
         {phase === 'intro' && (
           <div className="ic-card">

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BUILDINGS, footD, footW } from '../data/buildings'
+import { MAP_H, MAP_W, mapX, mapY } from '../data/clayMap'
 import { PLAY_BOUNDS, shoreDist } from '../data/island'
 import { PIER_GAP, PLAZA_GATE, RACE_CENTER, RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, TOWN_ARCH, raceShoreDist } from '../data/raceway'
 import { AVENUES, BRIDGES, BRIDGE_HALF, CANAL, FOUNTAIN, PATHS, PLAYGROUND, PLAZA, ROAD_HALF, STREETS, TRACK as FIELD } from '../data/townMap'
@@ -13,6 +14,7 @@ import { WHEEL } from '../scenes/raceway/layout'
 import { BOOTH, CAROUSEL, CART, FUN_PLAZA } from '../scenes/raceway/FunPark'
 import { PATH_LINE, PHOTO_BOARD, RINGTOSS } from '../scenes/raceway/FunGames'
 import { useGame } from '../store/game'
+import { sfx } from '../systems/audio'
 
 type MapScene = 'world' | 'raceway'
 
@@ -25,7 +27,7 @@ const VIEW: Record<MapScene, { x0: number; z0: number; x1: number; z1: number; m
   raceway: { x0: RACE_ISLAND.cx - RACE_ISLAND.hx - 4, z0: RACE_ISLAND.cz - RACE_ISLAND.hz - 4, x1: RACE_ISLAND.cx + RACE_ISLAND.hx + 4, z1: RACE_ISLAND.cz + RACE_ISLAND.hz + 4, mark: 3.2 },
 }
 
-function TownMap({ named }: { named?: boolean }) {
+function TownMap() {
   const land = useMemo(() => poly(shoreLine(220, shoreDist, 0)), [])
   const lawn = useMemo(() => poly(shoreLine(220, shoreDist, -6)), [])
   return (
@@ -44,7 +46,7 @@ function TownMap({ named }: { named?: boolean }) {
       <rect x={FIELD.x - FIELD.half - FIELD.outer} y={FIELD.z - FIELD.outer} width={(FIELD.half + FIELD.outer) * 2} height={FIELD.outer * 2} rx={FIELD.outer} fill="#e9a98a" />
       <rect x={FIELD.x - FIELD.half - FIELD.inner} y={FIELD.z - FIELD.inner} width={(FIELD.half + FIELD.inner) * 2} height={FIELD.inner * 2} rx={FIELD.inner} fill={C.grass} />
       <circle cx={PLAYGROUND.x} cy={PLAYGROUND.z} r={1.8} fill="#ffd08a" />
-      {!named && BUILDINGS.map((b) => {
+      {BUILDINGS.map((b) => {
         const w = footW(b)
         const d = footD(b)
         return <rect key={b.id} x={b.x - w / 2} y={b.z - d / 2} width={w} height={d} rx={0.5} fill={b.id === 'home' ? C.home : C.house} stroke={C.line} strokeWidth={0.25} />
@@ -103,9 +105,9 @@ function Marker({ size }: { size: number }) {
 }
 
 /** 地圖上的字：最多兩行，置中 */
-function Label({ x, z, lines, size, soft }: { x: number; z: number; lines: string[]; size: number; soft?: boolean }) {
+function Label({ x, z, lines, size }: { x: number; z: number; lines: string[]; size: number }) {
   return (
-    <text className={`map-label${soft ? ' soft' : ''}`} fontSize={size} textAnchor="middle">
+    <text className="map-label" fontSize={size} textAnchor="middle">
       {lines.map((t, i) => <tspan key={i} x={x} y={z + size * (0.36 + (i - (lines.length - 1) / 2) * 1.08)}>{t}</tspan>)}
     </text>
   )
@@ -113,61 +115,87 @@ function Label({ x, z, lines, size, soft }: { x: number; z: number; lines: strin
 /** 店名太長就拆兩行，才不會和隔壁的店擠在一起（貓咪咖啡廳 → 貓咪／咖啡廳） */
 const split = (name: string) => (name.length <= 3 ? [name] : name.length > 6 ? [name.slice(0, 4), name.slice(4)] : [name.slice(0, 2), name.slice(2)])
 
-/** 名牌比房子寬，北邊一排靠得近的店左右挪一點才不會疊在一起 */
-const NUDGE: Record<string, number> = { bar: -0.5, clinic: 0.6 }
+const pic = (name: string) => `${import.meta.env.BASE_URL}map/${name}.webp`
 
-function Names({ scene }: { scene: MapScene }) {
-  if (scene === 'world')
-    return (
-      <>
-        {/* 每間店一塊名牌，邊框是那間店的屋頂色 */}
-        {BUILDINGS.map((b) => {
-          const lines = split(b.name)
-          const w = Math.max(...lines.map((t) => t.length)) * 1.6 + 1
-          const h = lines.length * 1.73 + 0.7
-          const x = b.x + (NUDGE[b.id] ?? 0)
-          return (
-            <g key={b.id}>
-              <rect className="map-plate" x={x - w / 2} y={b.z - h / 2} width={w} height={h} rx={0.8} fill={b.id === 'home' ? '#ffe3e0' : '#fffaf0'} stroke={b.style.roof} strokeWidth={0.4} />
-              <Label x={x} z={b.z} lines={lines} size={1.6} />
-            </g>
-          )
-        })}
-        <Label soft x={FOUNTAIN.x} z={FOUNTAIN.z + 2.4} lines={['招財貓噴水池']} size={1.25} />
-        <Label soft x={PLAYGROUND.x} z={PLAYGROUND.z + 2.7} lines={['遊樂場']} size={1.25} />
-        <Label soft x={FIELD.x} z={FIELD.z} lines={['操場']} size={1.25} />
-        <Label soft x={TOWN_ARCH.x + 0.6} z={TOWN_ARCH.z} lines={['往賽車島']} size={1.25} />
-      </>
-    )
-  const spots: [string, { x: number; z: number }, number][] = [
-    ['賽車報名', RACE_KIOSK, 0], ['頒獎台', RACE_PODIUM, 0], ['摩天輪', WHEEL, 0], ['旋轉木馬', CAROUSEL, 0],
-    ['套圈圈', RINGTOSS, -1.8], ['探頭拍照', PHOTO_BOARD, 1.6], ['點心車', CART, 1.9], ['往小鎮', { x: RACE_PLAZA.x1 + 5, z: RACE_EXIT.z }, 0],
-  ]
-  return <>{spots.map(([t, p, dz]) => <Label key={t} x={p.x} z={p.z + dz} lines={[t]} size={1.7} />)}</>
+/** 黏土名牌：y 是上緣 */
+function Plate({ x, y, lines, size = 25 }: { x: number; y: number; lines: string[]; size?: number }) {
+  const w = Math.max(...lines.map((t) => t.length)) * size * 1.02 + size * 0.75
+  const h = lines.length * size * 1.1 + size * 0.42
+  return (
+    <g className="map-plate">
+      <rect x={x - w / 2} y={y} width={w} height={h} rx={size * 0.55} />
+      <Label x={x} z={y + h / 2} lines={lines} size={size} />
+    </g>
+  )
 }
+
+/** 小鎮大地圖：預先算好的黏土圖＋名牌 */
+function ClayTown() {
+  const pin = useRef<SVGGElement>(null)
+  const arrow = useRef<SVGGElement>(null)
+  useEffect(() => {
+    let id = 0
+    const tick = () => {
+      pin.current?.setAttribute('transform', `translate(${mapX(playerPos.x).toFixed(1)} ${mapY(playerPos.z).toFixed(1)})`)
+      arrow.current?.setAttribute('transform', `rotate(${((-playerPos.yaw * 180) / Math.PI).toFixed(1)})`)
+      id = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => cancelAnimationFrame(id)
+  }, [])
+  return (
+    <>
+      <image href={pic('town')} width={MAP_W} height={MAP_H} />
+      {BUILDINGS.map((b) => <Plate key={b.id} x={mapX(b.x) + (b.id === 'bar' ? -5 : 0)} y={mapY(b.z + footD(b) / 2) + 5} lines={split(b.name)} />)}
+      <Plate x={mapX(FOUNTAIN.x)} y={mapY(FOUNTAIN.z) + 42} lines={['招財貓噴水池']} size={16} />
+      <Plate x={mapX(PLAYGROUND.x)} y={1093} lines={['遊樂場']} size={20} />
+      <Plate x={mapX(FIELD.x)} y={(mapY(FIELD.z - FIELD.outer) + mapY(FIELD.z + FIELD.outer)) / 2 - 17} lines={['操場']} size={24} />
+      <Plate x={60} y={370} lines={['←賽車島']} size={20} />
+      <g ref={pin}>
+        <g ref={arrow}><path d="M0 40 L15 19 Q0 27 -15 19 Z" fill="#ec6f6a" stroke="#fff" strokeWidth={4} strokeLinejoin="round" /></g>
+        <circle r={11} fill="#fff" opacity={0.9} />
+        <image className="map-pin" href={pic('pin')} x={-57} y={-81} width={114} height={85.5} />
+      </g>
+    </>
+  )
+}
+
+const RACE_SPOTS: [string, { x: number; z: number }, number][] = [
+  ['賽車報名', RACE_KIOSK, 0], ['頒獎台', RACE_PODIUM, 0], ['摩天輪', WHEEL, 0], ['旋轉木馬', CAROUSEL, 0],
+  ['套圈圈', RINGTOSS, -1.8], ['探頭拍照', PHOTO_BOARD, 1.6], ['點心車', CART, 1.9], ['往小鎮', { x: RACE_PLAZA.x1 + 5, z: RACE_EXIT.z }, 0],
+]
 
 /** 置中放大的地圖。小螢幕上維持看得清楚的大小，可以拖動，一打開先對準貓的位置 */
 function BigMap({ scene, onClose }: { scene: MapScene; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null)
+  const town = scene === 'world'
   const v = VIEW[scene]
-  const w = v.x1 - v.x0
-  const h = v.z1 - v.z0
+  const w = town ? MAP_W : v.x1 - v.x0
+  const h = town ? MAP_H : v.z1 - v.z0
   useLayoutEffect(() => {
     const b = box.current
     if (!b) return
-    b.scrollLeft = ((playerPos.x - v.x0) / w) * b.scrollWidth - b.clientWidth / 2
-    b.scrollTop = ((playerPos.z - v.z0) / h) * b.scrollHeight - b.clientHeight / 2
-  }, [v, w, h])
+    b.scrollLeft = (town ? mapX(playerPos.x) / w : (playerPos.x - v.x0) / w) * b.scrollWidth - b.clientWidth / 2
+    b.scrollTop = (town ? mapY(playerPos.z) / h : (playerPos.z - v.z0) / h) * b.scrollHeight - b.clientHeight / 2
+  }, [v, w, h, town])
+  const title = town ? '貓咪小鎮' : '賽車島'
   return createPortal(
     <div className="backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="card bigmap" role="dialog" aria-label={scene === 'world' ? '小鎮地圖' : '賽車島地圖'}>
-        <button className="btn round small bigmap-close" onClick={onClose} aria-label="關閉地圖">✕</button>
+      <div className="bigmap" role="dialog" aria-label={`${title}地圖`}>
+        <h2 className="bigmap-title"><img src={pic('pin')} alt="" width={400} height={300} />{title}</h2>
+        <button className="bigmap-close" onClick={() => (sfx('press'), onClose())} aria-label="關閉地圖">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" /></svg>
+        </button>
         <div className="bigmap-view" ref={box}>
-          <svg viewBox={`${v.x0} ${v.z0} ${w} ${h}`} style={{ ['--k' as string]: w / h }}>
-            <rect x={v.x0} y={v.z0} width={w} height={h} fill={C.sea} />
-            {scene === 'world' ? <TownMap named /> : <RaceMap />}
-            <Names scene={scene} />
-            <Marker size={1.1} />
+          <svg className="bigmap-art" viewBox={town ? `0 0 ${w} ${h}` : `${v.x0} ${v.z0} ${w} ${h}`} style={{ ['--k' as string]: w / h }}>
+            {town ? <ClayTown /> : (
+              <>
+                <rect x={v.x0} y={v.z0} width={w} height={h} fill={C.sea} />
+                <RaceMap />
+                {RACE_SPOTS.map(([t, p, dz]) => <Label key={t} x={p.x} z={p.z + dz} lines={[t]} size={1.7} />)}
+                <Marker size={1.1} />
+              </>
+            )}
           </svg>
         </div>
       </div>
@@ -203,7 +231,7 @@ export function MiniMap({ scene }: { scene: MapScene }) {
   const h = v.z1 - v.z0
   return (
     <div className={`card minimap ${w > h ? 'wide' : 'tall'}`}>
-      <button className="minimap-open" onClick={(e) => (e.currentTarget.blur(), setBig(true))} title="放大地圖" aria-label={scene === 'world' ? '放大小鎮地圖' : '放大賽車島地圖'}>
+      <button className="minimap-open" onClick={(e) => (e.currentTarget.blur(), sfx('press'), setBig(true))} title="放大地圖" aria-label={scene === 'world' ? '放大小鎮地圖' : '放大賽車島地圖'}>
       <svg viewBox={`${v.x0} ${v.z0} ${w} ${h}`} style={{ aspectRatio: `${w} / ${h}` }}>
         <rect x={v.x0} y={v.z0} width={w} height={h} fill={C.sea} />
         {scene === 'world' ? <TownMap /> : <RaceMap />}

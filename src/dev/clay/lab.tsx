@@ -7,6 +7,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { FURNITURE, type FurnitureId } from '../../data/furniture'
 import { FurnitureModel } from '../../scenes/home/FurnitureModel'
 import { Clay, clayTexture } from './kit'
+import { MAP_H, MAP_W } from '../../data/clayMap'
+import { ground, SPRITES } from './ground'
 import { MODELS } from './models'
 
 const W = 400
@@ -29,6 +31,39 @@ function setup() {
   env = new THREE.PMREMGenerator(gl).fromScene(new RoomEnvironment(), 0.04).texture
   target = new THREE.WebGLRenderTarget(W * SS, H * SS, { type: THREE.FloatType })
 }
+
+/** 很多方向的光疊起來平均 */
+function accumulate(scene: THREE.Scene, cam: THREE.PerspectiveCamera | THREE.OrthographicCamera, sun: THREE.DirectionalLight, rt: THREE.WebGLRenderTarget, w: number, h: number, at = new THREE.Vector3(), k = 1) {
+  gl.setSize(w, h, false)
+  gl.toneMapping = THREE.NoToneMapping
+  const n = w * h * 4
+  const sum = new Float32Array(n)
+  const buf = new Float32Array(n)
+  for (let i = 0; i < PASSES; i++) {
+    const a = halton(i + 1, 2), b = halton(i + 1, 3)
+    if (i % 2) {
+      // 主光：左上前方的一大片柔光箱
+      sun.position.set(-3.6 + (a - 0.5) * 4.2, 6.8, 3.4 + (b - 0.5) * 4.2)
+      sun.color.set('#fff3e2')
+      sun.intensity = 3.3
+    } else {
+      // 天光：整個半球，角落自然變暗
+      const r = Math.sqrt(a) * 0.97, t = b * Math.PI * 2
+      sun.position.set(Math.cos(t) * r * 8, 0.6 + Math.sqrt(1 - r * r) * 8, Math.sin(t) * r * 8 + 1)
+      sun.color.set('#fff6f0')
+      sun.intensity = 2.6
+    }
+    sun.position.multiplyScalar(k).add(at)
+    cam.setViewOffset(w, h, halton(i + 1, 5) - 0.5, halton(i + 1, 7) - 0.5, w, h)
+    gl.setRenderTarget(rt)
+    gl.clear()
+    gl.render(scene, cam)
+    gl.readRenderTargetPixels(rt, 0, 0, w, h, buf)
+    for (let j = 0; j < n; j++) sum[j] += buf[j]
+  }
+  return sum
+}
+const enc = (v: number) => { v = v < 0.76 ? v : 0.76 + 0.24 * (1 - Math.exp(-(v - 0.76) / 0.24)); return 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) }
 
 function shoot(obj: THREE.Object3D, view: { yaw?: number; pitch?: number }) {
   setup()
@@ -86,39 +121,13 @@ function shoot(obj: THREE.Object3D, view: { yaw?: number; pitch?: number }) {
   sun.shadow.normalBias = 0.012
   scene.add(sun, sun.target)
   sun.target.position.set(0, 0.6, 0)
-  gl.setSize(W * SS, H * SS, false)
-  gl.toneMapping = THREE.NoToneMapping
-  const n = W * SS * H * SS * 4
-  const sum = new Float32Array(n)
-  const buf = new Float32Array(n)
-  for (let i = 0; i < PASSES; i++) {
-    const a = halton(i + 1, 2), b = halton(i + 1, 3)
-    if (i % 2) {
-      // 主光：左上前方的一大片柔光箱
-      sun.position.set(-3.6 + (a - 0.5) * 4.2, 6.8, 3.4 + (b - 0.5) * 4.2)
-      sun.color.set('#fff3e2')
-      sun.intensity = 3.3
-    } else {
-      // 天光：整個半球，角落自然變暗
-      const r = Math.sqrt(a) * 0.97, t = b * Math.PI * 2
-      sun.position.set(Math.cos(t) * r * 8, 0.6 + Math.sqrt(1 - r * r) * 8, Math.sin(t) * r * 8 + 1)
-      sun.color.set('#fff6f0')
-      sun.intensity = 2.6
-    }
-    cam.setViewOffset(W * SS, H * SS, halton(i + 1, 5) - 0.5, halton(i + 1, 7) - 0.5, W * SS, H * SS)
-    gl.setRenderTarget(target)
-    gl.clear()
-    gl.render(scene, cam)
-    gl.readRenderTargetPixels(target, 0, 0, W * SS, H * SS, buf)
-    for (let j = 0; j < n; j++) sum[j] += buf[j]
-  }
+  const sum = accumulate(scene, cam, sun, target, W * SS, H * SS)
   gl.setRenderTarget(null)
   const big = document.createElement('canvas')
   big.width = W * SS
   big.height = H * SS
   const ctx = big.getContext('2d')!
   const img = ctx.createImageData(W * SS, H * SS)
-  const enc = (v: number) => { v = v < 0.76 ? v : 0.76 + 0.24 * (1 - Math.exp(-(v - 0.76) / 0.24)); return 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) }
   for (let y = 0; y < H * SS; y++) for (let x = 0; x < W * SS; x++) {
     const s = ((H * SS - 1 - y) * W * SS + x) * 4, d = (y * W * SS + x) * 4
     let al = Math.min(1, sum[s + 3] / PASSES)
@@ -140,6 +149,66 @@ function shoot(obj: THREE.Object3D, view: { yaw?: number; pitch?: number }) {
   o2.imageSmoothingQuality = 'high'
   o2.drawImage(big, 0, 0, W, H)
   floor.geometry.dispose()
+  return out
+}
+
+/** 大地圖：先算俯視的底圖，再把小房子和樹一棟一棟貼上去 */
+function town() {
+  setup()
+  const w = 1200, h = Math.round((MAP_H / MAP_W) * w)
+  const c = new Clay()
+  ground(c)
+  // 地面很大一片，黏土紋路要比商品細
+  c.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = (m.material as THREE.Material).clone(); clayTexture(m.material, 0.013) } })
+  const scene = new THREE.Scene()
+  scene.environment = env
+  scene.environmentIntensity = 0.45
+  scene.add(c.root)
+  const mw = MAP_W / 100, mh = MAP_H / 100
+  const cam = new THREE.OrthographicCamera(-mw / 2, mw / 2, mh / 2, -mh / 2, 0.1, 40)
+  cam.position.set(mw / 2, 20, mh / 2)
+  cam.up.set(0, 0, -1)
+  cam.lookAt(mw / 2, 0, mh / 2)
+  cam.updateMatrixWorld(true)
+  const sun = new THREE.DirectionalLight('#fff', 1)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(4096, 4096)
+  Object.assign(sun.shadow.camera, { left: -9.5, right: 9.5, top: 9.5, bottom: -9.5, near: 0.5, far: 60 })
+  sun.shadow.bias = -0.0006
+  sun.shadow.normalBias = 0.012
+  const mid = new THREE.Vector3(mw / 2, 0, mh / 2)
+  sun.target.position.copy(mid)
+  scene.add(sun, sun.target)
+  const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType })
+  const sum = accumulate(scene, cam, sun, rt, w, h, mid, 3)
+  gl.setRenderTarget(null)
+  rt.dispose()
+  const out = document.createElement('canvas')
+  out.width = w
+  out.height = h
+  const ctx = out.getContext('2d')!
+  const img = ctx.createImageData(w, h)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const s = ((h - 1 - y) * w + x) * 4, d = (y * w + x) * 4
+    for (let k = 0; k < 3; k++) img.data[d + k] = enc((sum[s + k] / PASSES) * 0.8)
+    img.data[d + 3] = 255
+  }
+  ctx.putImageData(img, 0, 0)
+  ctx.imageSmoothingQuality = 'high'
+  const cache: Record<string, { cv: HTMLCanvasElement; x: number; y: number; w: number; h: number }> = {}
+  for (const [id, cx, base, size] of [...SPRITES].sort((a, b) => a[2] - b[2])) {
+    const sp = (cache[id] ??= (() => {
+      const m = new Clay()
+      const v = MODELS['town-' + id](m) as { yaw?: number; pitch?: number } | void
+      const cv = shoot(m.root, v ?? {})
+      const p = cv.getContext('2d')!.getImageData(0, 0, W, H).data
+      let x0 = W, x1 = 0, y0 = H, y1 = 0
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (p[(y * W + x) * 4 + 3] > 200) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+      return { cv, x: (x0 + x1) / 2, y: y1, w: x1 - x0, h: y1 - y0 }
+    })())
+    const k = ((size / sp.w) * w) / MAP_W, u = w / MAP_W
+    ctx.drawImage(sp.cv, cx * u - sp.x * k, base * u - sp.y * k, W * k, H * k)
+  }
   return out
 }
 
@@ -173,13 +242,13 @@ export function ClayLab() {
       g.position.set(0, 0, 0)
       return shoot(reclay(g), { yaw: 0.5, pitch: 0.42 }).toDataURL('image/webp', 0.86)
     }
-    Object.assign(window, { clayShot: shot, clayIds: Object.keys(MODELS) })
+    Object.assign(window, { clayShot: shot, clayIds: Object.keys(MODELS), clayTown: () => town().toDataURL('image/webp', 0.86) })
     const want = new URLSearchParams(location.search).get('clay')
-    if (want) setTimeout(() => setShots(want.split(',').map((id) => [id, shot(id)])), 1500)
+    if (want) setTimeout(() => setShots(want.split(',').map((id) => [id, id === 'town' ? town().toDataURL('image/webp', 0.86) : shot(id)])), 1500)
   }, [])
   return (
     <div style={{ background: '#fdf0e2', height: '100%', overflow: 'auto', display: 'flex', flexWrap: 'wrap', alignContent: 'start' }}>
-      {shots.map(([id, src]) => <figure key={id} style={{ margin: 6, textAlign: 'center' }}><img src={src} width={W * 0.75} alt={id} /><figcaption>{id}</figcaption></figure>)}
+      {shots.map(([id, src]) => <figure key={id} style={{ margin: 6, textAlign: 'center' }}><img src={src} width={id === 'town' ? 900 : W * 0.75} alt={id} /><figcaption>{id}</figcaption></figure>)}
       <div style={{ position: 'fixed', width: 60, height: 40, right: 0, bottom: 0, opacity: 0.01 }}>
         <Canvas>{ids.map((id) => <group key={id} ref={(g) => { refs.current[id] = g }}><FurnitureModel type={id} /></group>)}</Canvas>
       </div>
