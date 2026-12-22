@@ -18,6 +18,17 @@ describe('店員在自己店裡的服務', () => {
     expect(kinds).toContain('shop')
   })
 
+  /** 其他店家：店長、店、對話裡一定要有的服務 */
+  const TOWN: [string, SceneKey, string[]][] = [
+    ['mumu', 'furniture', ['furniture', 'recipe', 'expand']], ['nini', 'boutique', ['shop']], ['mimi', 'supermarket', ['shop']],
+    ['feifei', 'post', ['post', 'shop']], ['amo', 'library', ['library']], ['jianjian', 'salon', ['salon']], ['laoye', 'townhall', ['townhall']],
+    ['boshi', 'museum', ['museum']], ['baibai', 'clinic', ['shop']], ['alu', 'greenhouse', ['shop']], ['ayu', 'tackle', ['shop']],
+  ]
+  it.each(TOWN)('%s 在 %s 上班時，保留原本的服務', (id, scene, kinds) => {
+    expect(isAtWork(NPCS[id], scene)).toBe(true)
+    expect((NPCS[id].actions ?? []).map((a) => a.kind)).toEqual(expect.arrayContaining(kinds))
+  })
+
   it('每一份打工的老闆，都在那份工作的店裡提供打工選項', () => {
     for (const job of Object.values(JOBS)) {
       const npc = NPCS[job.npc]

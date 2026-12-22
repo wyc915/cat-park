@@ -65,7 +65,7 @@ export function Puck({ r, h, y = 0, x = 0, z = 0, color, b, sx = 1, sz = 1 }: { 
 }
 
 /** 拱形（下方長方形＋上方半圓）的外框形狀，高 h、寬 w */
-function archPath<T extends THREE.Path>(p: T, w: number, h: number): T {
+export function archPath<T extends THREE.Path>(p: T, w: number, h: number): T {
   const r = w / 2
   p.moveTo(-r, 0)
   p.lineTo(r, 0)
