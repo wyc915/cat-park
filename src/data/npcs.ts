@@ -406,6 +406,16 @@ export function inRange(h: number, from: number, to: number) {
   return from <= to ? h >= from && h < to : h >= from || h < to
 }
 
+/** 店員上班的地方：排班裡第一個室內地點（店長的店）；旅行商人到哪都能做生意 */
+export function workScene(npc: NpcDef): SceneKey | null {
+  return npc.schedule.find((e) => e.scene !== 'world')?.scene ?? null
+}
+
+/** 這位居民現在在這個場景裡，能不能提供店家服務（打工、點餐、買東西） */
+export function isAtWork(npc: NpcDef, scene: string) {
+  return !!npc.visitDays || (scene !== 'world' && workScene(npc) === scene)
+}
+
 export function activeEntry(npc: NpcDef, hour: number) {
   if (npc.visitDays && !npc.visitDays.includes(new Date().getDay())) return null
   return npc.schedule.find((e) => inRange(hour, e.from, e.to)) ?? null

@@ -535,8 +535,9 @@ export function SweetsScene() {
   const shop = open({ kind: 'shop', shopId: 'sweets' })
   const inter = useMemo<Interactable[]>(
     () => [
-      { id: 'sw-case', label: '看看冰淇淋櫃', pos: { x: 0.95, z: -1.0 }, r: 1.2, action: shop },
-      msgInteract('sw-menu', '看看今天的季節菜單', -0.75, -1.0, '季節菜單', '薄荷說：夏天有芒果刨冰和冰淇淋蘇打，秋冬會換成熱可可和小魚燒。香草甜筒和聖代一年四季都有。', 1.0),
+      { id: 'sw-case', label: '看看冰淇淋櫃', pos: { x: 0.95, z: -1.0 }, r: 1.2, area: [{ kind: 'box', x: 0.95, z: -1.6, w: 1.7, d: 0.85 }], action: shop },
+      // 和冰淇淋櫃同一座長櫃台：左半邊看菜單，右半邊點冰
+      { ...msgInteract('sw-menu', '看看今天的季節菜單', -0.75, -1.0, '季節菜單', '薄荷說：夏天有芒果刨冰和冰淇淋蘇打，秋冬會換成熱可可和小魚燒。香草甜筒和聖代一年四季都有。', 1.0), area: [{ kind: 'box', x: -0.75, z: -1.6, w: 1.7, d: 0.85 }] },
     ],
     [shop],
   )

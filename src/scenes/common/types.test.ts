@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attachAreas, reachDist, type Collider, type Interactable } from './types'
+import { attachAreas, pickNearest, reachDist, type Collider, type Interactable } from './types'
 
 const noop = () => {}
 
@@ -45,5 +45,18 @@ describe('互動範圍：繞著物件四周都能互動', () => {
     const wall: Collider = { kind: 'box', x: 0, z: 0, w: 12, d: 0.4 }
     const [a] = attachAreas([{ ...stall, pos: { x: 0, z: 0.8 } }], [wall])
     expect(a.area).toBeUndefined()
+  })
+})
+
+describe('店員優先', () => {
+  const staff: Interactable = { id: 'npc', label: '', pos: { x: 0, z: 0 }, r: 3.2, near: 1, action: noop }
+  // 菜單掛在店員旁邊的櫃台上，貼著櫃台時距離是 0
+  const menu: Interactable = { id: 'menu', label: '', pos: { x: 1, z: 0 }, r: 1, area: [{ kind: 'box', x: 1.5, z: 0, w: 2.4, d: 1 }], action: noop }
+
+  it('站在店員旁邊選店員，走到菜單前選菜單，離開物件但還在店裡仍能找店員', () => {
+    expect(pickNearest([[menu], [staff]], 0, 0.6)?.id).toBe('npc')
+    expect(pickNearest([[menu], [staff]], 1.6, 0.85)?.id).toBe('menu')
+    expect(pickNearest([[menu], [staff]], -1.5, 2)?.id).toBe('npc')
+    expect(pickNearest([[menu], [staff]], -3, 3)).toBeNull()
   })
 })

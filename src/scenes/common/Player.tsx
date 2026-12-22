@@ -9,7 +9,7 @@ import { act, standUp } from '../../systems/playerAction'
 import { footstep, type Surface } from '../../systems/audio'
 import { Emote } from './Emote'
 import { pinch, scaleZoom, useZoom, zoomToScale } from '../../systems/zoom'
-import { PLAYER_R, attachAreas, reachDist, resolveCollisions, type Bounds, type Collider, type Interactable, type Trigger } from './types'
+import { PLAYER_R, attachAreas, pickNearest, resolveCollisions, type Bounds, type Collider, type Interactable, type Trigger } from './types'
 
 /** 玩家目前位置（給居民轉頭、蝴蝶逃跑等使用） */
 export const playerPos = { x: 0, z: 0, yaw: 0 } // yaw：面向（小地圖用）
@@ -342,23 +342,10 @@ export function Player({ colliders, bounds, interactables: rawInteractables, tri
     }
 
     // 最近的可互動物件（坐著時不顯示，避免一直跳出「坐下」）
-    let best: Interactable | null = null
-    let bestD = Infinity
-    const check = (it: Interactable) => {
-      const d = reachDist(it, pos.current.x, pos.current.z)
-      if (d < it.r && d < bestD) {
-        best = it
-        bestD = d
-      }
-    }
-    if (!sitting && !anim) {
-      interactables.forEach(check)
-      dynamicInteractables.forEach(check)
-    }
+    const b = !sitting && !anim ? pickNearest([interactables, dynamicInteractables.values()], pos.current.x, pos.current.z) : null
     playerPos.x = pos.current.x
     playerPos.z = pos.current.z
     playerPos.yaw = yaw.current
-    const b = best as Interactable | null
     ui.setNearby(b && !ui.decor ? { id: b.id, label: b.label } : null)
 
     const o = orbit.current

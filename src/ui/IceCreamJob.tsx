@@ -18,7 +18,7 @@ const SLOT_X = [760, 1065]
 const BASE_Y = 425
 const COUNTER = { x: 92, y: 52 }
 
-/** 來店裡的客人只會是小鎮居民（不含店長哈卡和旅行商人） */
+/** 來店裡的客人只會是小鎮居民（不含店長薄荷和旅行商人） */
 const RESIDENTS = Object.values(NPCS).filter((n) => n.id !== 'hakka' && !n.visitDays)
 const resident = (who: number) => RESIDENTS[who % RESIDENTS.length]
 

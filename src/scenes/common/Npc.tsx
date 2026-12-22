@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CatModel, type CatMotion, type Pose } from '../../cat/CatModel'
-import { activeEntry, NPCS, type NpcDef, type SceneKey, type ScheduleEntry } from '../../data/npcs'
+import { activeEntry, isAtWork, NPCS, type NpcDef, type SceneKey, type ScheduleEntry } from '../../data/npcs'
 import { registerInteractables, useUi } from '../../store/ui'
 import { openNpcDialog } from '../../systems/npc'
 import { NameTag } from './Props'
@@ -211,12 +211,14 @@ export function SceneNpcs({ scene }: { scene: SceneKey }) {
 function ScheduledNpc({ npc, entry }: { npc: NpcDef; entry: ScheduleEntry }) {
   const pos = useRef({ x: entry.x, z: entry.z })
   useEffect(() => {
-    // 櫃台後的店員：互動距離放大，讓玩家隔著櫃台也能說話
+    // 上班中的店員：互動距離放大，隔著櫃台、工作台也能說話；站在旁邊時優先選店員
+    const atWork = isAtWork(npc, entry.scene)
     const it: Interactable = {
       id: `npc-${npc.id}`,
       label: entry.pose === 'sleep' ? `叫醒${npc.name}` : `和${npc.name}說話`,
       pos: pos.current,
-      r: entry.y ? 3.2 : 1.4, // 櫃台後的：站在櫃台前面哪裡都能說話，不用擠到正前方那一小格
+      r: entry.scene !== 'world' && atWork || entry.y ? 3.2 : 1.4, // 站在櫃台前面哪裡都能說話，不用擠到正前方那一小格
+      near: entry.scene !== 'world' && atWork ? 1.15 : undefined,
       action: () => openNpcDialog(npc.id, entry.note),
     }
     return registerInteractables([it], true)

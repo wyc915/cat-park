@@ -2,7 +2,7 @@ import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, type R
 import { CATALOG_ORDER, FURNITURE, STORE_ALWAYS, STORE_PER_DAY, STORE_WEEKLY } from '../data/furniture'
 import { CAT_LABEL, ITEMS, type ItemCat, type WearSlot } from '../data/items'
 import { JOBS, JOB_NAME, canStartJob } from '../data/jobs'
-import { NPCS, friendshipHearts, type NpcAction } from '../data/npcs'
+import { NPCS, friendshipHearts, isAtWork, type NpcAction } from '../data/npcs'
 import { SHOPS, shopToday, shopWeekday, type ShopId } from '../data/shops'
 import { SALE_RATE, WEEKDAYS, dailySale, weeklyPick } from '../systems/daily'
 import { hotPicks, marketRate } from '../systems/market'
@@ -230,8 +230,8 @@ function NpcDialog({ npcId, text }: { npcId: string; text: string }) {
   const f = useGame((s) => s.friendship[npcId] ?? 0)
   const scene = useUi((s) => s.scene)
   const ui = useUi.getState()
-  // 店員只有在自己店裡才提供店家服務
-  const atWork = npc.schedule.some((e) => e.scene === scene && e.scene !== 'world' && e.y) || !!npc.visitDays
+  // 店員只有在自己店裡才提供店家服務（去別家店當客人時不會）
+  const atWork = isAtWork(npc, scene)
   const actions = atWork ? npc.actions ?? [] : []
   const inv = useGame((s) => s.inventory)
   const asked = useGame((s) => s.stats)

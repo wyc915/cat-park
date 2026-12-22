@@ -18,6 +18,8 @@ export interface Interactable {
   ring?: number
   /** 物件本身佔的範圍（通常就是它的碰撞形狀）：繞著物件四周哪一邊靠近都算，r 是離物件邊緣多遠內 */
   area?: Collider[]
+  /** 站在這個距離內時優先選它，不會被旁邊的貨架、菜單搶走（店員用） */
+  near?: number
   action: () => void
 }
 
@@ -43,6 +45,22 @@ export function reachDist(it: { pos: { x: number; z: number }; r?: number; ring?
   for (const c of it.area) e = Math.min(e, edgeDist(c, x, z))
   // 換算成和 r 同一把尺：貼著邊再往外 AREA_REACH 時剛好等於 r
   return Math.min(d, Math.max(0, e - BODY) + Math.max(0, (it.r ?? 0) - AREA_REACH))
+}
+
+/** 玩家站在 (x, z) 時選到的互動點：在 near 內的優先，其餘選最近的 */
+export function pickNearest(lists: Iterable<Interactable>[], x: number, z: number): Interactable | null {
+  let best: Interactable | null = null
+  let bestD = Infinity
+  for (const list of lists) for (const it of list) {
+    const d = reachDist(it, x, z)
+    if (d >= it.r) continue
+    const rank = it.near && d < it.near ? d - 1000 : d
+    if (rank < bestD) {
+      best = it
+      bestD = rank
+    }
+  }
+  return best
 }
 
 const isBig = (c: Collider) => (c.kind === 'circle' ? c.r > 4 : c.w > 7 || c.d > 7)
