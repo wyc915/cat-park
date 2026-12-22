@@ -569,6 +569,15 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
   .minimap.wide svg { width: clamp(150px, 26vw, 220px); }
 }
 
+.minimap-open { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 10px; }
+/* 置中放大的地圖：盡量塞滿畫面；小螢幕至少 600px 寬，看不完就拖動 */
+.bigmap { position: relative; padding: 8px; line-height: 0; box-sizing: border-box; max-width: 100%; max-height: 100%; display: flex; }
+.bigmap-view { overflow: auto; border-radius: 12px; overscroll-behavior: contain; scrollbar-width: none; }
+.bigmap-view svg { display: block; height: auto; aspect-ratio: var(--k); width: max(600px, min(100vw - 60px, (100vh - 60px) * var(--k))); }
+.bigmap-close { position: absolute; top: 14px; right: 14px; z-index: 1; }
+.map-label { font-weight: 800; fill: #4a372a; stroke: #fffaf0; stroke-width: 0.42px; stroke-linejoin: round; paint-order: stroke; pointer-events: none; user-select: none; }
+.map-label.soft { fill: #7d6250; }
+
 /* ---------- 點貓跳出的角色卡 ---------- */
 .catcard { position: relative; display: flex; gap: 18px; width: min(760px, 94vw); max-height: 90vh; background: var(--cream); border: 3px solid var(--line); border-radius: 26px; padding: 18px; box-shadow: 0 14px 40px rgba(90, 60, 40, 0.25); overflow: auto; }
 .catcard-x { position: absolute; top: 12px; right: 12px; z-index: 2; }

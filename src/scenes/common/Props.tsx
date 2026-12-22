@@ -296,11 +296,12 @@ export function Sign({
   )
 }
 
-/** 頭上的名牌 */
-export function NameTag({ text, y = 1.25 }: { text: string; y?: number }) {
-  const tex = useMemo(() => signTexture(text, 'rgba(255,250,240,0.92)', '#5a4636', 256, 80), [text])
+/** 頭上的名牌：牌子剛好包住名字，字盡量大；y 是牌子底邊 */
+export function NameTag({ text, y = 1.25, size = 0.3 }: { text: string; y?: number; size?: number }) {
+  const w = 44 + [...text].length * 62
+  const tex = useMemo(() => signTexture(text, 'rgba(255,250,240,0.95)', '#5a4636', w, 88, 0.68), [text, w])
   return (
-    <sprite position-y={y} scale={[0.9, 0.28, 1]}>
+    <sprite position-y={y + size / 2} scale={[(size * w) / 88, size, 1]}>
       <spriteMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
     </sprite>
   )

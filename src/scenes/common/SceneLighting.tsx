@@ -30,7 +30,7 @@ export const glowMats = {
   bulb: new THREE.MeshStandardMaterial({ color: '#fff4c4', emissive: '#ffcf6b', emissiveIntensity: 0.55 }),
   /** 玻璃櫃、魚缸等（室內多處共用） */
   fountain: new THREE.MeshStandardMaterial({ color: '#8fd3f0', emissive: '#6fc6ff', emissiveIntensity: 0, transparent: true, opacity: 0.85 }),
-  /** 鯨魚噴水池的水 */
+  /** 招財貓噴水池的水 */
   pond: new THREE.MeshStandardMaterial({ color: '#32dfe6', emissive: '#6fc6ff', emissiveIntensity: 0, transparent: true, opacity: 0.95 }),
   /** 路燈照在地上的光暈 */
   pool: new THREE.MeshBasicMaterial({ color: '#ffc76a', map: radialTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),

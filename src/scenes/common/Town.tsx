@@ -1,4 +1,4 @@
-// 小鎮街景：車道、人行道、斑馬線、廣場、運河與橋、公車站、遊樂場、鯨魚噴水池、來回行駛的車子
+// 小鎮街景：車道、人行道、斑馬線、廣場、運河與橋、公車站、遊樂場、來回行駛的車子
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
@@ -11,7 +11,6 @@ import {
   BRIDGE_HALF,
   BUS_STOP,
   CANAL,
-  CAR_LOOP,
   CROSSWALKS,
   FOUNTAIN,
   PATHS,
@@ -24,6 +23,8 @@ import {
 import { clay } from './Building'
 import { profile, ribbon, type P2 } from './shapes'
 import { Fence } from './Props'
+import { Merged } from './Merged'
+import { makeTraffic } from '../../systems/traffic'
 
 import { glowMats } from './SceneLighting'
 import { playerPos } from './Player'
@@ -393,201 +394,39 @@ function Swing({ x, phase }: { x: number; phase: number }) {
   )
 }
 
-const BASIN = [
-  [1.78, 0], [1.82, 0.04], [1.82, 0.56], [1.78, 0.66], [1.7, 0.71], [1.42, 0.71], [1.35, 0.67], [1.32, 0.58], [1.32, 0.3], [0, 0.3],
-].map(([r, y]) => new THREE.Vector2(r, y))
-const whaleBody = (() => {
-  const g = new THREE.SphereGeometry(1, 40, 28)
-  const p = g.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const z = p.getZ(i)
-    const back = Math.max(0, -z)
-    const k = 1 - 0.62 * back * back // 後半段收細
-    p.setXYZ(i, p.getX(i) * 0.56 * k, p.getY(i) * 0.5 * k + back * back * 0.16, z * (z > 0 ? 0.62 : 0.94))
-  }
-  g.computeVertexNormals()
-  return g
-})()
-const spoutArms = (() => {
-  const line = (s: number) =>
-    new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3([new THREE.Vector3(0, 1.8, 0), new THREE.Vector3(s * 0.12, 2.06, 0), new THREE.Vector3(s * 0.32, 2.28, 0), new THREE.Vector3(s * 0.54, 2.28, 0)]),
-      14,
-      0.065,
-      10,
-    )
-  const mid = new THREE.CylinderGeometry(0.07, 0.085, 0.66, 14).translate(0, 2.2, 0)
-  return mergeGeometries([line(-1), line(1), mid])!
-})()
-/** 鯨魚噴水池 */
-export function WhaleFountain() {
-  const spout = useRef<THREE.Group>(null)
-  useFrame((s) => {
-    const t = s.clock.elapsedTime
-    if (spout.current)
-      spout.current.children.forEach((c, i) => {
-        const k = (t * 0.9 + i / 3) % 1
-        c.position.y = 2.85 + k * 0.45
-        c.position.x = Math.sin(i * 2.1) * k * 0.35
-        c.scale.setScalar(1 - k * 0.6)
-      })
-  })
-  const blue = '#9ad8fb'
-  return (
-    <group position={[FOUNTAIN.x, 0, FOUNTAIN.z]}>
-      {/* 一體成型的圓石盆 */}
-      <mesh receiveShadow castShadow material={clay('#ffecd4')}>
-        <latheGeometry args={[BASIN, 48]} />
-      </mesh>
-      <mesh position-y={0.5} rotation-x={-Math.PI / 2} material={glowMats.pond}>
-        <circleGeometry args={[1.34, 40]} />
-      </mesh>
-      {[0.9, 1.12].map((r) => (
-        <mesh key={r} position-y={0.505} rotation-x={-Math.PI / 2} material={clay('#a6f3f2')}>
-          <ringGeometry args={[r, r + 0.03, 40]} />
-        </mesh>
-      ))}
-      {/* 鯨魚：圓滾滾的身體往後收成尾鰭 */}
-      <group position-y={0.86} rotation-y={-0.5}>
-        <mesh castShadow material={clay(blue)} geometry={whaleBody} />
-        {[-1, 1].map((s) => (
-          <group key={s}>
-            <mesh position={[s * 0.17, 0.2, -0.98]} rotation={[0.5, s * 0.7, s * 0.35]} castShadow material={clay(blue)} scale={[1, 0.42, 0.62]}>
-              <sphereGeometry args={[0.2, 16, 12]} />
-            </mesh>
-            <mesh position={[s * 0.53, -0.16, 0.02]} rotation={[0, s * 0.5, -s * 0.5]} castShadow material={clay('#86cbf4')} scale={[1, 0.35, 0.62]}>
-              <sphereGeometry args={[0.2, 14, 10]} />
-            </mesh>
-            {/* 眼睛、腮紅 */}
-            <mesh position={[s * 0.41, 0.09, 0.4]} material={clay('#3a3438')}>
-              <sphereGeometry args={[0.062, 14, 10]} />
-            </mesh>
-            <mesh position={[s * 0.45, -0.06, 0.36]} material={clay('#ffb3b8')} scale={[0.4, 0.6, 1]}>
-              <sphereGeometry args={[0.08, 12, 8]} />
-            </mesh>
-          </group>
-        ))}
-        {/* 微笑 */}
-        <mesh position={[0, 0, 0.615]} rotation-z={Math.PI} material={clay('#3a3438')}>
-          <torusGeometry args={[0.1, 0.016, 8, 18, Math.PI]} />
-        </mesh>
-      </group>
-      {/* 三叉噴水，末端是圓水珠 */}
-      <mesh position-y={1.62} castShadow material={clay('#a9defb')}>
-        <cylinderGeometry args={[0.085, 0.12, 0.72, 14]} />
-      </mesh>
-      <mesh geometry={spoutArms} castShadow material={clay('#a9defb')} />
-      {[
-        [0, 2.64, 0.215],
-        [-0.6, 2.3, 0.19],
-        [0.6, 2.3, 0.19],
-      ].map(([sx, sy, r]) => (
-        <mesh key={sx} position={[sx, sy, 0]} castShadow material={clay('#a9defb')}>
-          <sphereGeometry args={[r, 20, 14]} />
-        </mesh>
-      ))}
-      {/* 噴出的水柱 */}
-      <group ref={spout} userData={{ noMerge: true }}>
-        {[0, 1, 2].map((i) => (
-          <mesh key={i} position-y={2.2} material={glowMats.pond}>
-            <sphereGeometry args={[0.09, 12, 10]} />
-          </mesh>
-        ))}
-      </group>
-    </group>
-  )
-}
-
-// ── 車子：沿著環狀道路行駛，前方有貓就停下來 ──
-const loopLen = (() => {
-  let s = 0
-  for (let i = 0; i < CAR_LOOP.length; i++) {
-    const a = CAR_LOOP[i]
-    const b = CAR_LOOP[(i + 1) % CAR_LOOP.length]
-    s += Math.hypot(b[0] - a[0], b[1] - a[1])
-  }
-  return s
-})()
-function loopAt(s: number, out: { x: number; z: number }) {
-  s = ((s % loopLen) + loopLen) % loopLen
-  for (let i = 0; i < CAR_LOOP.length; i++) {
-    const a = CAR_LOOP[i]
-    const b = CAR_LOOP[(i + 1) % CAR_LOOP.length]
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1])
-    if (s <= l) {
-      out.x = a[0] + ((b[0] - a[0]) * s) / l
-      out.z = a[1] + ((b[1] - a[1]) * s) / l
-      return out
-    }
-    s -= l
-  }
-  return out
-}
-/** 公車站在環線上的位置 */
-const BUS_S = BUS_STOP.x - CAR_LOOP[0][0]
-
-interface Vehicle {
-  kind: 'car' | 'bus' | 'truck'
-  color: string
-  s: number
-  speed: number
-  v: number
-  wait: number
-  len: number
-}
-const VEHICLES: Vehicle[] = [
-  { kind: 'bus', color: '#ffd45c', s: 4, speed: 2.6, v: 0, wait: 0, len: 5 },
-  { kind: 'car', color: '#ffb07c', s: 30, speed: 3.4, v: 0, wait: 0, len: 2.9 },
-  { kind: 'car', color: '#93e6d2', s: 52, speed: 3.2, v: 0, wait: 0, len: 2.9 },
-  { kind: 'truck', color: '#ff9d8e', s: 72, speed: 2.9, v: 0, wait: 0, len: 3.6 },
-  { kind: 'car', color: '#ffa3b8', s: 90, speed: 3.3, v: 0, wait: 0, len: 2.9 },
-]
-
+// ── 車子：在路網裡自己開（規則在 systems/traffic.ts），前方有貓就停下來 ──
+/** 車道寬 1.6，車子縮小一點才能會車 */
+const CAR_K = 0.88
 export function Traffic() {
   const refs = useRef<(THREE.Group | null)[]>([])
-  const tmp = useMemo(() => ({ a: { x: 0, z: 0 }, b: { x: 0, z: 0 }, c: { x: 0, z: 0 } }), [])
-  useFrame((_, rawDt) => {
-    const dt = Math.min(rawDt, 0.05)
-    VEHICLES.forEach((v, i) => {
-      // 前方有貓（玩家或居民）→ 停車；跟前車保持距離
-      loopAt(v.s + v.len / 2 + 1.6, tmp.a)
-      let blocked = Math.hypot(tmp.a.x - playerPos.x, tmp.a.z - playerPos.z) < 2.2
-      if (!blocked) for (const p of npcPositions.values()) if (Math.hypot(tmp.a.x - p.x, tmp.a.z - p.z) < 1.5) blocked = true
-      for (const o of VEHICLES) {
-        if (o === v) continue
-        const gap = (((o.s - v.s) % loopLen) + loopLen) % loopLen
-        if (gap < (o.len + v.len) / 2 + 2) blocked = true
-      }
-      // 公車到站停一下
-      if (v.kind === 'bus') {
-        const d = (((BUS_S - v.s) % loopLen) + loopLen) % loopLen
-        if (d < 0.15 && v.wait <= 0) v.wait = 4
-      }
-      if (v.wait > 0) {
-        v.wait -= dt
-        blocked = true
-        if (v.wait <= 0) v.s += 0.2
-      }
-      const target = blocked ? 0 : v.speed
-      v.v += (target - v.v) * Math.min(1, dt * (blocked ? 6 : 1.5))
-      v.s = (v.s + v.v * dt) % loopLen
+  const traffic = useMemo(() => makeTraffic(), [])
+  const tmp = useMemo(() => ({ a: { x: 0, z: 0 }, b: { x: 0, z: 0 } }), [])
+  useFrame(({ clock }, dt) => {
+    traffic.step(Math.min(dt, 0.05), [playerPos, ...npcPositions.values()])
+    traffic.cars.forEach((v, i) => {
       const g = refs.current[i]
       if (!g) return
-      loopAt(v.s, tmp.b)
-      loopAt(v.s + 1.4, tmp.c)
-      g.position.set(tmp.b.x, 0, tmp.b.z)
-      const yaw = Math.atan2(tmp.c.x - tmp.b.x, tmp.c.z - tmp.b.z)
-      let diff = yaw - g.rotation.y
-      diff = Math.atan2(Math.sin(diff), Math.cos(diff))
-      g.rotation.y += diff * Math.min(1, dt * 6)
-      g.children[0].position.y = v.v > 0.2 ? Math.abs(Math.sin(v.s * 3)) * 0.02 : 0
+      // 前後輪各自落在路線上，轉彎時車身自然跟著轉
+      const { a, b } = tmp
+      traffic.ahead(v, v.len * 0.3, a)
+      traffic.ahead(v, -v.len * 0.3, b)
+      g.position.set((a.x + b.x) / 2, v.v > 0.2 ? Math.abs(Math.sin(clock.elapsedTime * 7 + i)) * 0.018 : 0, (a.z + b.z) / 2)
+      g.rotation.y = Math.atan2(a.x - b.x, a.z - b.z)
     })
   })
   return (
     <group userData={{ noMerge: true }}>
-      {VEHICLES.map((v, i) => (
-        <group key={i} ref={(el) => void (refs.current[i] = el)}>
-          <group>{v.kind === 'bus' ? <Bus color={v.color} /> : v.kind === 'truck' ? <Truck color={v.color} /> : <Car color={v.color} />}</group>
+      {traffic.cars.map((v, i) => (
+        <group key={i} ref={(el) => void (refs.current[i] = el)} scale={CAR_K}>
+          <Merged>
+            {v.kind === 'bus' ? <Bus color={v.color} />
+              : v.kind === 'truck' ? <Truck color={v.color} />
+              : v.kind === 'taxi' ? <Taxi color={v.color} />
+              : v.kind === 'icecream' ? <IceCreamVan color={v.color} />
+              : v.kind === 'mail' ? <MailVan color={v.color} />
+              : v.kind === 'pickup' ? <Pickup color={v.color} />
+              : <Car color={v.color} />}
+          </Merged>
         </group>
       ))}
     </group>
@@ -666,16 +505,16 @@ export function Car({ color }: { color: string }) {
 const TRUCK_T: [number, number] = [1.0, 0.16]
 const cabBody = profile([[0.3, 0.34], [1.78, 0.34], [1.86, 0.86], [1.66, 1.04], [1.3, 1.84], [0.3, 1.84]], 1.5, 0.18, 0.14, TRUCK_T)
 const cabGlass = profile([[1.42, 1.1], [1.16, 1.66], [0.68, 1.66], [0.68, 1.1]], 1.52, 0.07, 0.015, TRUCK_T)
-export function Truck({ color }: { color: string }) {
+export function Truck({ color, box = '#fff0de', plain }: { color: string; box?: string; plain?: boolean }) {
   return (
     <group>
       <RoundedBox args={[1.46, 0.34, 3.4]} radius={0.1} smoothness={3} position={[0, 0.5, -0.1]} castShadow material={clay(color)} />
       <mesh geometry={cabBody} castShadow material={clay(color)} />
       <mesh geometry={cabGlass} material={clay(GLASS_V)} />
       <Pane a={[1.66, 1.04]} b={[1.3, 1.84]} w={1.14} color={GLASS_V} />
-      <RoundedBox args={[1.6, 1.6, 2.2]} radius={0.15} smoothness={5} position={[0, 1.46, -0.78]} castShadow material={clay('#fff0de')} />
+      <RoundedBox args={[1.6, 1.6, 2.2]} radius={0.15} smoothness={5} position={[0, 1.46, -0.78]} castShadow material={clay(box)} />
       {/* 車廂側面三道浮雕 */}
-      {[1.3, 1.55, 1.8].map((y) => (
+      {!plain && [1.3, 1.55, 1.8].map((y) => (
         <mesh key={y} position={[0, y, -0.86]} rotation-x={Math.PI / 2} geometry={ribs} material={clay('#fff6ea')} />
       ))}
       <Wheels len={1.2} w={0.7} />
@@ -701,6 +540,86 @@ export function Bus({ color }: { color: string }) {
       <Pane a={[-2.44, 0.98]} b={[-2.4, 2.1]} w={1.26} color={GLASS_V} />
       <Wheels len={1.55} w={0.76} r={0.37} />
       <Lights z={2.46} w={0.52} y={0.76} />
+    </group>
+  )
+}
+
+/** 計程車：腰線一圈黑白格，車頂小燈 */
+function Taxi({ color }: { color: string }) {
+  return (
+    <group>
+      <Car color={color} />
+      {[-1, 1].flatMap((s) => Array.from({ length: 12 }, (_, i) => (
+        <RoundedBox key={`${s}${i}`} args={[0.03, 0.12, 0.17]} radius={0.01} smoothness={1} position={[s * 0.775, 0.86 + (i % 2) * 0.06 - 0.03, -0.94 + i * 0.17]} material={clay(i % 2 ? '#4b4548' : '#fffaf0')} />
+      )))}
+      <RoundedBox args={[0.5, 0.2, 0.24]} radius={0.07} smoothness={3} position={[0, 1.83, -0.22]} castShadow material={glowMats.bulb} />
+    </group>
+  )
+}
+
+/** 冰淇淋車：粉色車廂、條紋雨棚，車頂一支大甜筒 */
+function IceCreamVan({ color }: { color: string }) {
+  return (
+    <group>
+      <Truck color="#a8e0cc" box={color} plain />
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <RoundedBox args={[0.06, 0.62, 1.3]} radius={0.025} smoothness={2} position={[s * 0.8, 1.5, -0.8]} material={clay('#fffaf0')} />
+          <RoundedBox args={[0.06, 0.48, 1.14]} radius={0.02} smoothness={2} position={[s * 0.82, 1.5, -0.8]} material={clay(GLASS)} />
+          {Array.from({ length: 6 }, (_, i) => (
+            <RoundedBox key={i} args={[0.36, 0.05, 0.25]} radius={0.02} smoothness={2} position={[s * 0.94, 1.88, -1.425 + i * 0.25]} rotation-z={-s * 0.45} material={clay(i % 2 ? '#fffaf0' : '#f2788f')} />
+          ))}
+        </group>
+      ))}
+      <group position={[0, 2.26, -0.8]}>
+        <mesh position-y={0.3} rotation-x={Math.PI} castShadow material={clay('#e0a45c')}><coneGeometry args={[0.32, 0.72, 20]} /></mesh>
+        <mesh position-y={0.78} castShadow material={clay('#fff3dc')}><sphereGeometry args={[0.38, 20, 16]} /></mesh>
+        <mesh position-y={1.12} castShadow material={clay('#ff9fb6')}><sphereGeometry args={[0.28, 20, 16]} /></mesh>
+        <mesh position-y={1.42} material={clay('#e2574c')}><sphereGeometry args={[0.1, 12, 10]} /></mesh>
+      </group>
+    </group>
+  )
+}
+
+/** 郵務車：紅車廂，兩側和車頂一個信封 */
+function MailVan({ color }: { color: string }) {
+  const letter = (
+    <>
+      <RoundedBox args={[0.9, 0.6, 0.06]} radius={0.028} smoothness={2} material={clay('#fffaf0')} />
+      {[-1, 1].map((s) => (
+        <RoundedBox key={s} args={[0.54, 0.05, 0.04]} radius={0.018} smoothness={1} position={[s * 0.21, 0.1, 0.035]} rotation-z={s * 0.6} material={clay('#e8a08f')} />
+      ))}
+    </>
+  )
+  return (
+    <group>
+      <Truck color="#fff0de" box={color} plain />
+      {[-1, 1].map((s) => <group key={s} position={[s * 0.81, 1.5, -0.8]} rotation-y={(s * Math.PI) / 2}>{letter}</group>)}
+      <group position={[0, 2.28, -0.8]} rotation-x={-Math.PI / 2}>{letter}</group>
+    </group>
+  )
+}
+
+/** 小貨卡：開放車斗，載著花和水果 */
+function Pickup({ color }: { color: string }) {
+  return (
+    <group>
+      <RoundedBox args={[1.46, 0.34, 3.4]} radius={0.1} smoothness={3} position={[0, 0.5, -0.1]} castShadow material={clay(color)} />
+      <mesh geometry={cabBody} castShadow material={clay(color)} />
+      <mesh geometry={cabGlass} material={clay(GLASS_V)} />
+      <Pane a={[1.66, 1.04]} b={[1.3, 1.84]} w={1.14} color={GLASS_V} />
+      {[-1, 1].map((s) => <RoundedBox key={s} args={[0.12, 0.46, 2.0]} radius={0.05} smoothness={2} position={[s * 0.7, 0.86, -0.78]} castShadow material={clay(color)} />)}
+      <RoundedBox args={[1.46, 0.46, 0.12]} radius={0.05} smoothness={2} position={[0, 0.86, -1.76]} castShadow material={clay(color)} />
+      {[[-0.32, -0.3, '#ff9a4a'], [0.32, -0.3, '#f2788f'], [-0.32, -1.2, '#ffd45c'], [0.32, -1.2, '#e2574c']].map(([x, z, c]) => (
+        <group key={`${x}${z}`} position={[x as number, 0.86, z as number]}>
+          <RoundedBox args={[0.56, 0.4, 0.74]} radius={0.05} smoothness={2} castShadow material={clay('#d8a272')} />
+          {[[-0.13, -0.19], [0.13, -0.19], [-0.13, 0.04], [0.13, 0.04], [0, 0.24], [0, -0.07]].map(([a, b], i) => (
+            <mesh key={i} position={[a, 0.24 + (i === 5 ? 0.12 : 0), b]} castShadow material={clay(c as string)}><sphereGeometry args={[0.13, 12, 10]} /></mesh>
+          ))}
+        </group>
+      ))}
+      <Wheels len={1.2} w={0.7} />
+      <Lights z={1.83} w={0.48} y={0.74} />
     </group>
   )
 }

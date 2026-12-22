@@ -25,7 +25,7 @@ export function toonMat(color: string, opts: THREE.MeshToonMaterialParameters = 
 }
 
 /** 用 2D canvas 畫中文招牌，當成貼圖（不需要載入字型檔） */
-export function signTexture(text: string, bg: string, fg: string, w = 512, h = 160) {
+export function signTexture(text: string, bg: string, fg: string, w = 512, h = 160, fill = 0.5) {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
@@ -37,9 +37,9 @@ export function signTexture(text: string, bg: string, fg: string, w = 512, h = 1
   g.fill()
   g.fillStyle = fg
   const family = '"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif'
-  let size = Math.floor(h * 0.5)
+  let size = Math.floor(h * fill)
   g.font = `bold ${size}px ${family}`
-  const maxW = w - h * 0.6
+  const maxW = w - h * (fill > 0.5 ? 0.3 : 0.6)
   const tw = g.measureText(text).width
   if (tw > maxW) {
     size = Math.floor((size * maxW) / tw)

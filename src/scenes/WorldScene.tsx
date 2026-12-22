@@ -23,7 +23,8 @@ import { SceneLighting } from './common/SceneLighting'
 import { BENCH_SCALE, Bench, Bush, Flowers, LampPost, Tree, tm } from './common/Props'
 import { clay } from './common/Building'
 import { RoundedBox } from '@react-three/drei'
-import { TownGround, Traffic, WhaleFountain, bridgeHeight, canalSegments } from './common/Town'
+import { FortuneFountain, fortuneWave } from './common/FortuneCat'
+import { TownGround, Traffic, bridgeHeight, canalSegments } from './common/Town'
 import { BuoyLine, IslandGround, IslandProps, LOUNGER_S, LOUNGER_Y } from './common/Island'
 import { GATE, LOUNGERS, PALMS, PLAY_BOUNDS, REEF, SEA_SPOTS, SEA_STANDS, SEA_STAND_Z, groundY, shoreDist } from '../data/island'
 import {
@@ -177,10 +178,11 @@ export function WorldScene() {
           emote('player', '✨')
           const said = `你許了願：「${WISHES[Math.floor(Math.random() * WISHES.length)]}」`
           if (!back) return ui().showToast(`${said}（-🐟1）`)
-          // 池子回禮：水面閃一下，撈到幾枚魚乾幣
+          // 池子回禮：招財貓揮揮手，撈到幾枚魚乾幣
+          fortuneWave(back >= 20)
           useGame.getState().addMoney(back)
           sfx('coin')
-          ui().showToast(back >= 20 ? `${said}……池底亮晶晶的，撈到一小袋魚乾幣！（+🐟${back}）` : `${said}……水面閃了一下，池子回了禮！（+🐟${back}）`)
+          ui().showToast(back >= 20 ? `${said}……招財貓開心地猛揮手，撈到一小袋魚乾幣！（+🐟${back}）` : `${said}……招財貓揮了揮手，池子回了禮！（+🐟${back}）`)
         }, 1100)
       } },
       { id: 'mailbox', label: '看信箱', pos: { x: MAILBOX.x, z: MAILBOX.z + 0.3 }, r: 1.4, action: () => ui().setModal({ kind: 'mailbox' }) },
@@ -271,7 +273,7 @@ export function WorldScene() {
       {BUILDINGS.map((b) => (
         <Building key={b.id} x={b.x} z={b.z} s={b.style} scale={BUILDING_SCALE} />
       ))}
-      <WhaleFountain />
+      <FortuneFountain />
       <WishCoin />
       {TREES.map(([x, z, s], i) => (
         <Tree key={i} x={x} z={z} s={s} color={look.trees[i % 3]} />

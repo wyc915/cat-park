@@ -1,5 +1,7 @@
-// 左下角的小地圖：小鎮與賽車島。平時收成一顆按鈕，打開後一直顯示（記在設定裡），M 鍵也能開關
-import { useEffect, useMemo, useRef } from 'react'
+// 左下角的小地圖：小鎮與賽車島。平時收成一顆按鈕，打開後一直顯示（記在設定裡），M 鍵也能開關；
+// 點一下小地圖，就在畫面中央放大，並標上店名
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { BUILDINGS, footD, footW } from '../data/buildings'
 import { PLAY_BOUNDS, shoreDist } from '../data/island'
 import { PIER_GAP, PLAZA_GATE, RACE_CENTER, RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, TOWN_ARCH, raceShoreDist } from '../data/raceway'
@@ -23,7 +25,7 @@ const VIEW: Record<MapScene, { x0: number; z0: number; x1: number; z1: number; m
   raceway: { x0: RACE_ISLAND.cx - RACE_ISLAND.hx - 4, z0: RACE_ISLAND.cz - RACE_ISLAND.hz - 4, x1: RACE_ISLAND.cx + RACE_ISLAND.hx + 4, z1: RACE_ISLAND.cz + RACE_ISLAND.hz + 4, mark: 3.2 },
 }
 
-function TownMap() {
+function TownMap({ named }: { named?: boolean }) {
   const land = useMemo(() => poly(shoreLine(220, shoreDist, 0)), [])
   const lawn = useMemo(() => poly(shoreLine(220, shoreDist, -6)), [])
   return (
@@ -42,7 +44,7 @@ function TownMap() {
       <rect x={FIELD.x - FIELD.half - FIELD.outer} y={FIELD.z - FIELD.outer} width={(FIELD.half + FIELD.outer) * 2} height={FIELD.outer * 2} rx={FIELD.outer} fill="#e9a98a" />
       <rect x={FIELD.x - FIELD.half - FIELD.inner} y={FIELD.z - FIELD.inner} width={(FIELD.half + FIELD.inner) * 2} height={FIELD.inner * 2} rx={FIELD.inner} fill={C.grass} />
       <circle cx={PLAYGROUND.x} cy={PLAYGROUND.z} r={1.8} fill="#ffd08a" />
-      {BUILDINGS.map((b) => {
+      {!named && BUILDINGS.map((b) => {
         const w = footW(b)
         const d = footD(b)
         return <rect key={b.id} x={b.x - w / 2} y={b.z - d / 2} width={w} height={d} rx={0.5} fill={b.id === 'home' ? C.home : C.house} stroke={C.line} strokeWidth={0.25} />
@@ -100,17 +102,96 @@ function Marker({ size }: { size: number }) {
   )
 }
 
+/** 地圖上的字：最多兩行，置中 */
+function Label({ x, z, lines, size, soft }: { x: number; z: number; lines: string[]; size: number; soft?: boolean }) {
+  return (
+    <text className={`map-label${soft ? ' soft' : ''}`} fontSize={size} textAnchor="middle">
+      {lines.map((t, i) => <tspan key={i} x={x} y={z + size * (0.36 + (i - (lines.length - 1) / 2) * 1.08)}>{t}</tspan>)}
+    </text>
+  )
+}
+/** 店名太長就拆兩行，才不會和隔壁的店擠在一起（貓咪咖啡廳 → 貓咪／咖啡廳） */
+const split = (name: string) => (name.length <= 3 ? [name] : name.length > 6 ? [name.slice(0, 4), name.slice(4)] : [name.slice(0, 2), name.slice(2)])
+
+/** 名牌比房子寬，北邊一排靠得近的店左右挪一點才不會疊在一起 */
+const NUDGE: Record<string, number> = { bar: -0.5, clinic: 0.6 }
+
+function Names({ scene }: { scene: MapScene }) {
+  if (scene === 'world')
+    return (
+      <>
+        {/* 每間店一塊名牌，邊框是那間店的屋頂色 */}
+        {BUILDINGS.map((b) => {
+          const lines = split(b.name)
+          const w = Math.max(...lines.map((t) => t.length)) * 1.6 + 1
+          const h = lines.length * 1.73 + 0.7
+          const x = b.x + (NUDGE[b.id] ?? 0)
+          return (
+            <g key={b.id}>
+              <rect className="map-plate" x={x - w / 2} y={b.z - h / 2} width={w} height={h} rx={0.8} fill={b.id === 'home' ? '#ffe3e0' : '#fffaf0'} stroke={b.style.roof} strokeWidth={0.4} />
+              <Label x={x} z={b.z} lines={lines} size={1.6} />
+            </g>
+          )
+        })}
+        <Label soft x={FOUNTAIN.x} z={FOUNTAIN.z + 2.4} lines={['招財貓噴水池']} size={1.25} />
+        <Label soft x={PLAYGROUND.x} z={PLAYGROUND.z + 2.7} lines={['遊樂場']} size={1.25} />
+        <Label soft x={FIELD.x} z={FIELD.z} lines={['操場']} size={1.25} />
+        <Label soft x={TOWN_ARCH.x + 0.6} z={TOWN_ARCH.z} lines={['往賽車島']} size={1.25} />
+      </>
+    )
+  const spots: [string, { x: number; z: number }, number][] = [
+    ['賽車報名', RACE_KIOSK, 0], ['頒獎台', RACE_PODIUM, 0], ['摩天輪', WHEEL, 0], ['旋轉木馬', CAROUSEL, 0],
+    ['套圈圈', RINGTOSS, -1.8], ['探頭拍照', PHOTO_BOARD, 1.6], ['點心車', CART, 1.9], ['往小鎮', { x: RACE_PLAZA.x1 + 5, z: RACE_EXIT.z }, 0],
+  ]
+  return <>{spots.map(([t, p, dz]) => <Label key={t} x={p.x} z={p.z + dz} lines={[t]} size={1.7} />)}</>
+}
+
+/** 置中放大的地圖。小螢幕上維持看得清楚的大小，可以拖動，一打開先對準貓的位置 */
+function BigMap({ scene, onClose }: { scene: MapScene; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  const v = VIEW[scene]
+  const w = v.x1 - v.x0
+  const h = v.z1 - v.z0
+  useLayoutEffect(() => {
+    const b = box.current
+    if (!b) return
+    b.scrollLeft = ((playerPos.x - v.x0) / w) * b.scrollWidth - b.clientWidth / 2
+    b.scrollTop = ((playerPos.z - v.z0) / h) * b.scrollHeight - b.clientHeight / 2
+  }, [v, w, h])
+  return createPortal(
+    <div className="backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="card bigmap" role="dialog" aria-label={scene === 'world' ? '小鎮地圖' : '賽車島地圖'}>
+        <button className="btn round small bigmap-close" onClick={onClose} aria-label="關閉地圖">✕</button>
+        <div className="bigmap-view" ref={box}>
+          <svg viewBox={`${v.x0} ${v.z0} ${w} ${h}`} style={{ ['--k' as string]: w / h }}>
+            <rect x={v.x0} y={v.z0} width={w} height={h} fill={C.sea} />
+            {scene === 'world' ? <TownMap named /> : <RaceMap />}
+            <Names scene={scene} />
+            <Marker size={1.1} />
+          </svg>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 export function MiniMap({ scene }: { scene: MapScene }) {
+  const [big, setBig] = useState(false)
   const open = useGame((s) => s.settings.minimap ?? false)
   const toggle = () => useGame.getState().setSettings({ minimap: !useGame.getState().settings.minimap })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (big) {
+        if (e.code === 'Escape' || e.code === 'KeyM') setBig(false)
+        return
+      }
       if (e.code !== 'KeyM' || e.repeat || (e.target as HTMLElement)?.closest?.('input, textarea')) return
       toggle()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [big])
   const v = VIEW[scene]
   if (!open)
     return (
@@ -122,12 +203,15 @@ export function MiniMap({ scene }: { scene: MapScene }) {
   const h = v.z1 - v.z0
   return (
     <div className={`card minimap ${w > h ? 'wide' : 'tall'}`}>
-      <svg viewBox={`${v.x0} ${v.z0} ${w} ${h}`} style={{ aspectRatio: `${w} / ${h}` }} role="img" aria-label={scene === 'world' ? '小鎮小地圖' : '賽車島小地圖'}>
+      <button className="minimap-open" onClick={(e) => (e.currentTarget.blur(), setBig(true))} title="放大地圖" aria-label={scene === 'world' ? '放大小鎮地圖' : '放大賽車島地圖'}>
+      <svg viewBox={`${v.x0} ${v.z0} ${w} ${h}`} style={{ aspectRatio: `${w} / ${h}` }}>
         <rect x={v.x0} y={v.z0} width={w} height={h} fill={C.sea} />
         {scene === 'world' ? <TownMap /> : <RaceMap />}
         <Marker size={v.mark} />
       </svg>
+      </button>
       <button className="minimap-close" onClick={(e) => (e.currentTarget.blur(), toggle())} title="收起小地圖（M）" aria-label="收起小地圖">✕</button>
+      {big && <BigMap scene={scene} onClose={() => setBig(false)} />}
     </div>
   )
 }

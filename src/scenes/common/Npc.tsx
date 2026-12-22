@@ -177,8 +177,8 @@ export function Npc({ def, pos, yaw = 0, waypoints, loop, roam, y: baseY = 0, po
         <sphereGeometry args={[0.55, 10, 8]} />
         <meshBasicMaterial visible={false} />
       </mesh>
-      <NameTag text={def.name} y={pose === 'sleep' ? 0.9 : 1.35} />
-      <Emote id={def.id} y={pose === 'sleep' ? 1.35 : 1.85} />
+      <NameTag text={def.name} y={pose === 'sleep' ? 0.82 : 1.24} size={outdoor ? 0.46 : 0.32} />
+      <Emote id={def.id} y={(pose === 'sleep' ? 1.35 : 1.85) + (outdoor ? 0.18 : 0.03)} />
       {y === 0 && (
         <mesh rotation-x={-Math.PI / 2} position-y={0.01}>
           <circleGeometry args={[0.38, 20]} />

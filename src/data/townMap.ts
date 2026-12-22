@@ -1,4 +1,4 @@
-// 小鎮地圖配置（依定稿：灰色車道、斑馬線、鯨魚噴水池廣場、南邊一條運河與兩座橋）
+// 小鎮地圖配置（依定稿：灰色車道、斑馬線、招財貓噴水池廣場、南邊一條運河與兩座橋）
 // x 往右（東）、z 往下（南，靠鏡頭）。所有建築面向 +z。
 import type { Bounds } from '../scenes/common/types'
 
@@ -27,15 +27,6 @@ export const CROSSWALKS: [number, number, boolean][] = [
   [-14, 0, false],
   [14, 0, false],
 ]
-/** 車子繞行的環狀路線（靠右行駛的外側車道） */
-const L = 0.8
-export const CAR_LOOP: [number, number][] = [
-  [-14 - L, 10 + L],
-  [14 + L, 10 + L],
-  [14 + L, -10 - L],
-  [-14 - L, -10 - L],
-]
-
 /** 中央廣場（鋪石磚）：[x0, z0, x1, z1] */
 export const PLAZA = { x0: -11.3, z0: -3.25, x1: 11.3, z1: 3.2 }
 /** 其他石板步道：[中心 x, 中心 z, 寬, 深] */

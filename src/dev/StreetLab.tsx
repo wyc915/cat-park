@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { Bridge, Bus, BusStop, Car, Playground, Truck, WhaleFountain } from '../scenes/common/Town'
+import { Bridge, Bus, BusStop, Car, Playground, Truck } from '../scenes/common/Town'
+import { FortuneFountain } from '../scenes/common/FortuneCat'
 import { Bench, Bush, Fence, LampPost, Tree } from '../scenes/common/Props'
 import { BUS_STOP, CANAL, PLAYGROUND } from '../data/townMap'
 
@@ -25,7 +26,7 @@ export function StreetLab() {
       <BusStop />
       <Bench x={BUS_STOP.x} z={BUS_STOP.z - 0.05} rot={Math.PI} />
     </group>,
-    <WhaleFountain />,
+    <FortuneFountain />,
     <group position-z={-CANAL.z}>
       <Bridge x={0} />
     </group>,
