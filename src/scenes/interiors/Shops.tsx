@@ -1048,7 +1048,7 @@ export function BathScene() {
 const NAVY = '#4d5694'
 const MIST_PURPLE = '#b7a4dc'
 const GOLD = '#f2c35c'
-const OBS_LOOK: ShopLook = { wall: '#e6d3ee', tile: '#f6dfd6', grout: '#e6c2bd', edge: '#f2d8d0', mat: '#a98fd6', window: { glass: 'dusk', z: -0.9 }, bg: '#f3e4ee' }
+const OBS_LOOK: ShopLook = { wall: '#e6d3ee', tile: '#f6dfd6', grout: '#e6c2bd', edge: '#f2d8d0', mat: '#a98fd6', window: { glass: 'dusk', z: -0.9 } }
 
 function stargaze() {
   const h = useUi.getState().hour

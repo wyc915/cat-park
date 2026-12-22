@@ -253,8 +253,6 @@ export interface ShopLook {
   mat: string
   window?: { z?: number; glass?: string }
   dome?: { x: number; r?: number; glass: string; frame?: string; ribs?: number; content?: ReactNode }
-  /** 店的背景色（地台外面） */
-  bg?: string
 }
 
 /** 直條紋牆面（貼在牆的內側） */
@@ -369,7 +367,8 @@ export function ShopInterior({ scene, buildingId, look, colliders = [], interact
   useEffect(() => registerInteractables(interactables), [interactables])
   return (
     <>
-      <SceneLighting indoor indoorBg={look.bg ?? '#f6e6d6'} />
+      {/* 地台外的背景：跟主角住處外圍看到的深咖啡色一致 */}
+      <SceneLighting indoor indoorBg="#2a1b11" />
       <DioramaRoom look={look} />
       <Merged>{children}</Merged>
       {live}
