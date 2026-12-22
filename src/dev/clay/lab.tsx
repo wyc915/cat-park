@@ -7,9 +7,10 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { FURNITURE, type FurnitureId } from '../../data/furniture'
 import { FurnitureModel } from '../../scenes/home/FurnitureModel'
 import { Clay, clayTexture } from './kit'
-import { MAP_H, MAP_W } from '../../data/clayMap'
-import { ground, SPRITES } from './ground'
+import { MAP_H, MAP_W, RACE_H } from '../../data/clayMap'
+import { ground, SPRITES, type Sprite } from './ground'
 import { MODELS } from './models'
+import { raceGround, RACE_SPRITES } from './race'
 
 const W = 400
 const H = 300
@@ -153,18 +154,18 @@ function shoot(obj: THREE.Object3D, view: { yaw?: number; pitch?: number }) {
 }
 
 /** 大地圖：先算俯視的底圖，再把小房子和樹一棟一棟貼上去 */
-function town() {
+function board(lay: (c: Clay) => void, sprites: Sprite[], tall: number) {
   setup()
-  const w = 1200, h = Math.round((MAP_H / MAP_W) * w)
+  const w = 1200, h = Math.round((tall / MAP_W) * w)
   const c = new Clay()
-  ground(c)
+  lay(c)
   // 地面很大一片，黏土紋路要比商品細
   c.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = (m.material as THREE.Material).clone(); clayTexture(m.material, 0.013) } })
   const scene = new THREE.Scene()
   scene.environment = env
   scene.environmentIntensity = 0.45
   scene.add(c.root)
-  const mw = MAP_W / 100, mh = MAP_H / 100
+  const mw = MAP_W / 100, mh = tall / 100
   const cam = new THREE.OrthographicCamera(-mw / 2, mw / 2, mh / 2, -mh / 2, 0.1, 40)
   cam.position.set(mw / 2, 20, mh / 2)
   cam.up.set(0, 0, -1)
@@ -196,7 +197,7 @@ function town() {
   ctx.putImageData(img, 0, 0)
   ctx.imageSmoothingQuality = 'high'
   const cache: Record<string, { cv: HTMLCanvasElement; x: number; y: number; w: number; h: number }> = {}
-  for (const [id, cx, base, size] of [...SPRITES].sort((a, b) => a[2] - b[2])) {
+  for (const [id, cx, base, size] of [...sprites].sort((a, b) => a[2] - b[2])) {
     const sp = (cache[id] ??= (() => {
       const m = new Clay()
       const v = MODELS['town-' + id](m) as { yaw?: number; pitch?: number } | void
@@ -211,6 +212,9 @@ function town() {
   }
   return out
 }
+
+const town = () => board(ground, SPRITES, MAP_H)
+const race = () => board(raceGround, RACE_SPRITES, RACE_H)
 
 /** 遊戲裡現成的模型：換成同一套黏土材質 */
 function reclay(o: THREE.Object3D) {
@@ -242,7 +246,7 @@ export function ClayLab() {
       g.position.set(0, 0, 0)
       return shoot(reclay(g), { yaw: 0.5, pitch: 0.42 }).toDataURL('image/webp', 0.86)
     }
-    Object.assign(window, { clayShot: shot, clayIds: Object.keys(MODELS), clayTown: () => town().toDataURL('image/webp', 0.86) })
+    Object.assign(window, { clayShot: shot, clayIds: Object.keys(MODELS), clayTown: () => town().toDataURL('image/webp', 0.86), clayRace: () => race().toDataURL('image/webp', 0.86) })
     const want = new URLSearchParams(location.search).get('clay')
     if (want) setTimeout(() => setShots(want.split(',').map((id) => [id, id === 'town' ? town().toDataURL('image/webp', 0.86) : shot(id)])), 1500)
   }, [])

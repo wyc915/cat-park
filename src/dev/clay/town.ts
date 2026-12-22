@@ -8,7 +8,7 @@ const WALL = '#fbe8cb', TRIM = '#fff4e2', WOOD = '#a86a3c', PANE = '#7cc0e4', GR
 const V = { yaw: 0, pitch: 0.42 }
 
 /** 上面比下面窄的屋頂 */
-function roofBox(c: Clay, w: number, h: number, d: number, col: string, p: V3, kx = 0.86, kz = 0.55, rad = 0.1) {
+export function roofBox(c: Clay, w: number, h: number, d: number, col: string, p: V3, kx = 0.86, kz = 0.55, rad = 0.1) {
   const g = new RoundedBoxGeometry(w, h, d, 8, Math.min(rad, h / 2.05))
   const a = g.attributes.position
   for (let i = 0; i < a.count; i++) { const t = a.getY(i) / h + 0.5; a.setX(i, a.getX(i) * (1 + (kx - 1) * t)); a.setZ(i, a.getZ(i) * (1 + (kz - 1) * t)) }

@@ -9,12 +9,21 @@ const ROWS: [number, number][] = [
   [8.4, 811], [11.6, 855], [15.4, 893], [18.6, 953], [25.05, 1086], [26.9, 1164], [28.4, 1190], [33.05, 1266], [36.5, 1342], [47.5, 1398], [52, 1440],
 ]
 export const mapX = (x: number) => Math.min(MAP_W - 12, Math.max(12, ((x - X0) / (X1 - X0)) * MAP_W))
-export function mapY(z: number) {
-  if (z <= ROWS[0][0]) return ROWS[0][1]
-  for (let i = 1; i < ROWS.length; i++) {
-    const [z1, y1] = ROWS[i]
-    const [z0, y0] = ROWS[i - 1]
-    if (z <= z1) return y0 + ((z - z0) / (z1 - z0)) * (y1 - y0)
+/** 分段線性：沿著表格 [世界座標, 圖上位置] 走，兩頭不超出去 */
+const along = (t: [number, number][], v: number) => {
+  if (v <= t[0][0]) return t[0][1]
+  for (let i = 1; i < t.length; i++) {
+    const [v1, p1] = t[i]
+    const [v0, p0] = t[i - 1]
+    if (v <= v1) return p0 + ((v - v0) / (v1 - v0)) * (p1 - p0)
   }
-  return MAP_H
+  return t[t.length - 1][1]
 }
+export const mapY = (z: number) => along(ROWS, z)
+
+// 賽車島：寬度一樣是 MAP_W，小樂園和等候區放大一點，空草地縮小
+export const RACE_H = 1440
+const RACE_COLS: [number, number][] = [[44, 12], [47, 45], [56, 170], [60, 235], [82, 690], [92, 900], [96, 955], [100, 988]]
+const RACE_ROWS: [number, number][] = [[-14, 30], [-10, 95], [-3, 180], [1.8, 250], [5, 366], [10, 556], [11.4, 590], [17, 715], [22.2, 825], [26.3, 915], [32.8, 1075], [36.8, 1180], [39, 1236], [43, 1290], [50, 1372], [54, 1426]]
+export const raceX = (x: number) => along(RACE_COLS, x)
+export const raceY = (z: number) => along(RACE_ROWS, z)

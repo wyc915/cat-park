@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BUILDINGS, footD, footW } from '../data/buildings'
-import { MAP_H, MAP_W, mapX, mapY } from '../data/clayMap'
+import { MAP_H, MAP_W, mapX, mapY, RACE_H, raceX, raceY } from '../data/clayMap'
 import { PLAY_BOUNDS, shoreDist } from '../data/island'
 import { PIER_GAP, PLAZA_GATE, RACE_CENTER, RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, TOWN_ARCH, raceShoreDist } from '../data/raceway'
 import { AVENUES, BRIDGES, BRIDGE_HALF, CANAL, FOUNTAIN, PATHS, PLAYGROUND, PLAZA, ROAD_HALF, STREETS, TRACK as FIELD } from '../data/townMap'
@@ -129,20 +129,31 @@ function Plate({ x, y, lines, size = 25 }: { x: number; y: number; lines: string
   )
 }
 
-/** 小鎮大地圖：預先算好的黏土圖＋名牌 */
-function ClayTown() {
+/** 黏土圖釘：每幀跟著貓走，下面的小箭頭是面向 */
+function Pin({ x, y }: { x: (v: number) => number; y: (v: number) => number }) {
   const pin = useRef<SVGGElement>(null)
   const arrow = useRef<SVGGElement>(null)
   useEffect(() => {
     let id = 0
     const tick = () => {
-      pin.current?.setAttribute('transform', `translate(${mapX(playerPos.x).toFixed(1)} ${mapY(playerPos.z).toFixed(1)})`)
+      pin.current?.setAttribute('transform', `translate(${x(playerPos.x).toFixed(1)} ${y(playerPos.z).toFixed(1)})`)
       arrow.current?.setAttribute('transform', `rotate(${((-playerPos.yaw * 180) / Math.PI).toFixed(1)})`)
       id = requestAnimationFrame(tick)
     }
     tick()
     return () => cancelAnimationFrame(id)
-  }, [])
+  }, [x, y])
+  return (
+    <g ref={pin}>
+      <g ref={arrow}><path d="M0 40 L15 19 Q0 27 -15 19 Z" fill="#ec6f6a" stroke="#fff" strokeWidth={4} strokeLinejoin="round" /></g>
+      <circle r={11} fill="#fff" opacity={0.9} />
+      <image className="map-pin" href={pic('pin')} x={-57} y={-81} width={114} height={85.5} />
+    </g>
+  )
+}
+
+/** 小鎮大地圖：預先算好的黏土圖＋名牌 */
+function ClayTown() {
   return (
     <>
       <image href={pic('town')} width={MAP_W} height={MAP_H} />
@@ -151,34 +162,43 @@ function ClayTown() {
       <Plate x={mapX(PLAYGROUND.x)} y={1093} lines={['遊樂場']} size={20} />
       <Plate x={mapX(FIELD.x)} y={(mapY(FIELD.z - FIELD.outer) + mapY(FIELD.z + FIELD.outer)) / 2 - 17} lines={['操場']} size={24} />
       <Plate x={60} y={370} lines={['←賽車島']} size={20} />
-      <g ref={pin}>
-        <g ref={arrow}><path d="M0 40 L15 19 Q0 27 -15 19 Z" fill="#ec6f6a" stroke="#fff" strokeWidth={4} strokeLinejoin="round" /></g>
-        <circle r={11} fill="#fff" opacity={0.9} />
-        <image className="map-pin" href={pic('pin')} x={-57} y={-81} width={114} height={85.5} />
-      </g>
     </>
   )
 }
 
-const RACE_SPOTS: [string, { x: number; z: number }, number][] = [
-  ['賽車報名', RACE_KIOSK, 0], ['頒獎台', RACE_PODIUM, 0], ['摩天輪', WHEEL, 0], ['旋轉木馬', CAROUSEL, 0],
-  ['套圈圈', RINGTOSS, -1.8], ['探頭拍照', PHOTO_BOARD, 1.6], ['點心車', CART, 1.9], ['往小鎮', { x: RACE_PLAZA.x1 + 5, z: RACE_EXIT.z }, 0],
+/** 賽車島大地圖：[名字, 設施, 名牌往右, 名牌往下]（圖上的距離） */
+const RACE_SPOTS: [string, { x: number; z: number }, number, number][] = [
+  ['賽車報名', RACE_KIOSK, 0, 17], ['頒獎台', RACE_PODIUM, -28, 19], ['摩天輪', WHEEL, -6, 23], ['旋轉木馬', CAROUSEL, 0, 47],
+  ['套圈圈', RINGTOSS, 2, 17], ['探頭拍照', PHOTO_BOARD, -16, 13], ['點心車', CART, 4, 23],
 ]
+function ClayRace() {
+  return (
+    <>
+      <image href={pic('race')} width={MAP_W} height={RACE_H} />
+      {RACE_SPOTS.map(([t, p, dx, dy]) => <Plate key={t} x={raceX(p.x) + dx} y={raceY(p.z) + dy} lines={[t]} />)}
+      <Plate x={raceX(WHEEL.x) + 98} y={raceY(WHEEL.z) + 86} lines={['售票亭']} size={18} />
+      {[108, 1328].map((y) => <Plate key={y} x={358} y={y} lines={['海釣']} size={20} />)}
+      <Plate x={944} y={raceY(RACE_EXIT.z) + 40} lines={['往小鎮→']} size={20} />
+    </>
+  )
+}
+
+/** 大地圖的尺寸與座標換算 */
+const BIG = {
+  world: { title: '貓咪小鎮', w: MAP_W, h: MAP_H, x: mapX, y: mapY },
+  raceway: { title: '賽車島', w: MAP_W, h: RACE_H, x: raceX, y: raceY },
+}
 
 /** 置中放大的地圖。小螢幕上維持看得清楚的大小，可以拖動，一打開先對準貓的位置 */
 function BigMap({ scene, onClose }: { scene: MapScene; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null)
-  const town = scene === 'world'
-  const v = VIEW[scene]
-  const w = town ? MAP_W : v.x1 - v.x0
-  const h = town ? MAP_H : v.z1 - v.z0
+  const { title, w, h, x, y } = BIG[scene]
   useLayoutEffect(() => {
     const b = box.current
     if (!b) return
-    b.scrollLeft = (town ? mapX(playerPos.x) / w : (playerPos.x - v.x0) / w) * b.scrollWidth - b.clientWidth / 2
-    b.scrollTop = (town ? mapY(playerPos.z) / h : (playerPos.z - v.z0) / h) * b.scrollHeight - b.clientHeight / 2
-  }, [v, w, h, town])
-  const title = town ? '貓咪小鎮' : '賽車島'
+    b.scrollLeft = (x(playerPos.x) / w) * b.scrollWidth - b.clientWidth / 2
+    b.scrollTop = (y(playerPos.z) / h) * b.scrollHeight - b.clientHeight / 2
+  }, [w, h, x, y])
   return createPortal(
     <div className="backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="bigmap" role="dialog" aria-label={`${title}地圖`}>
@@ -187,15 +207,9 @@ function BigMap({ scene, onClose }: { scene: MapScene; onClose: () => void }) {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" /></svg>
         </button>
         <div className="bigmap-view" ref={box}>
-          <svg className="bigmap-art" viewBox={town ? `0 0 ${w} ${h}` : `${v.x0} ${v.z0} ${w} ${h}`} style={{ ['--k' as string]: w / h }}>
-            {town ? <ClayTown /> : (
-              <>
-                <rect x={v.x0} y={v.z0} width={w} height={h} fill={C.sea} />
-                <RaceMap />
-                {RACE_SPOTS.map(([t, p, dz]) => <Label key={t} x={p.x} z={p.z + dz} lines={[t]} size={1.7} />)}
-                <Marker size={1.1} />
-              </>
-            )}
+          <svg className="bigmap-art" viewBox={`0 0 ${w} ${h}`} style={{ ['--k' as string]: w / h }}>
+            {scene === 'world' ? <ClayTown /> : <ClayRace />}
+            <Pin x={x} y={y} />
           </svg>
         </div>
       </div>

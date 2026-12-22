@@ -4,7 +4,8 @@ import { mapX, mapY } from '../../data/clayMap'
 import { AVENUES, BRIDGES, CANAL, FOUNTAIN, PLAYGROUND, ROAD_HALF, STREETS, TRACK } from '../../data/townMap'
 import type { Clay, P2 } from './kit'
 
-const GRASS = '#a9d470', PATH = '#f6e0bd', ROAD = '#9b929b', SAND = '#f7d9a8', SEA = '#5cbcec', RIVER = '#36b3d4'
+export type Sprite = [model: string, x: number, baseY: number, w: number]
+export const GRASS = '#a9d470', PATH = '#f6e0bd', ROAD = '#9b929b', SAND = '#f7d9a8', SEA = '#5cbcec', RIVER = '#36b3d4'
 const X = (x: number) => mapX(x) / 100
 const Y = (z: number) => mapY(z) / 100
 
@@ -58,7 +59,7 @@ export function ground(c: Clay) {
 /** 房子寬度（圖上） */
 const WIDE: Record<string, number> = { observatory: 158, home: 128, cafe: 128, library: 136, store: 136, florist: 122, post: 122, boutique: 124, salon: 124, townhall: 172, museum: 138, greenhouse: 128, bath: 134, tackle: 122 }
 /** 圖上的貼圖：[模型, x, 底邊 y, 寬] */
-export const SPRITES: [string, number, number, number][] = [
+export const SPRITES: Sprite[] = [
   ...BUILDINGS.map((b): [string, number, number, number] => [b.id, mapX(b.x), mapY(b.z + footD(b) / 2), WIDE[b.id] ?? 106]),
   ['fountain', mapX(FOUNTAIN.x), mapY(0) + 34, 118],
   ['playground', mapX(PLAYGROUND.x), 1088, 74],
