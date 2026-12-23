@@ -30,34 +30,48 @@ export interface Racer {
   level: LevelId
   /** 走線功力 0～1（普通以上才用到） */
   skill: number
+  /** 會在跑到哪些距離時失誤（普通以上） */
+  slips: number[]
 }
 
 /**
- * 普通以上的居民怎麼開。車速上限都不超過玩家，也沒有落後加速；變難靠的是走線。
- * line：多貼近最佳走線；top：極速係數；sway：左右晃動；hold：領先玩家時最多放慢多少。
+ * 普通以上的居民怎麼開。車速上限都不超過玩家，也沒有落後加速；變難靠的是走線和少失誤。
+ * line：多貼近最佳走線；top：極速係數；sway：左右晃動；hold：領先玩家時最多放慢多少（玩家從最後一排出發，要追得到）；
+ * slip：平均每圈失誤幾次（開太外側、掉速）。
  * [功力最差的, 功力最好的]
  */
-const DRIVE: Record<Exclude<LevelId, 'easy'>, { line: [number, number]; top: [number, number]; sway: number; hold: number }> = {
-  normal: { line: [0.5, 0.75], top: [0.95, 0.99], sway: 0.4, hold: 0.04 },
-  hard: { line: [0.7, 0.9], top: [0.965, 0.995], sway: 0.2, hold: 0.015 },
-  expert: { line: [0.9, 1], top: [0.985, 1], sway: 0, hold: 0 },
+const DRIVE: Record<Exclude<LevelId, 'easy'>, { line: [number, number]; top: [number, number]; sway: number; hold: number; slip: [number, number] }> = {
+  normal: { line: [0.5, 0.75], top: [0.92, 0.955], sway: 0.4, hold: 0.09, slip: [1.6, 1.1] },
+  hard: { line: [0.7, 0.9], top: [0.94, 0.97], sway: 0.2, hold: 0.08, slip: [1.4, 1] },
+  expert: { line: [0.9, 1], top: [0.96, 0.985], sway: 0.08, hold: 0.07, slip: [1.1, 0.8] },
 }
 /** 各個性的走線功力 */
 const SKILL: Record<Personality, number> = { smart: 1, cool: 0.8, peppy: 0.6, gentle: 0.35, lazy: 0 }
+/** 卡丁車全程油門到底，玩家沒有煞車技術可以拉開差距，居民要再慢一點才追得到 */
+const SLOW: Record<LevelId, number> = { easy: 0.9, normal: 0.96, hard: 0.95, expert: 0.932 }
 /**
  * 快速賽車很難開到極限，居民也不會每個彎都開滿：top 是整體速度、corner 是過彎速度的係數。
- * 專家的直線極速仍然和玩家一樣
+ * 專家的直線極速只比玩家慢一點點
  */
 const FAST: Record<LevelId, { top: number; corner: number }> = {
-  easy: { top: 0.95, corner: 0.85 },
+  easy: { top: 0.91, corner: 0.79 },
   normal: { top: 0.965, corner: 0.87 },
-  hard: { top: 0.985, corner: 0.9 },
-  expert: { top: 1, corner: 0.98 },
+  hard: { top: 0.98, corner: 0.89 },
+  expert: { top: 0.99, corner: 0.95 },
 }
 /** 這個位置能開多快（極速的幾倍），打方向時掉的速度也算進去 */
 function cornerTop(k: Kart, line: RaceLine, level: LevelId) {
   const v = limitOf(TRACK, line, k.car)[(k.i + 2) % TRACK.pts.length] / (k.car.max * (1 - k.car.scrub * Math.abs(k.steer)))
   return k.car === KART ? v : v * FAST[level].corner
+}
+/** 一次失誤持續幾秒、速度剩幾成 */
+const SLIP = { time: 1, top: 0.6 }
+/** 整場比賽在哪些距離失誤：起跑後跑一小段才開始，間隔有長有短 */
+function slipsOf(perLap: number, rnd: () => number) {
+  const out: number[] = []
+  const gap = TRACK.length / perLap
+  for (let d = 40 + gap * rnd(); d < TRACK.length * RACE_LAPS; d += gap * (0.5 + rnd())) out.push(d)
+  return out
 }
 const mix = ([a, b]: [number, number], k: number) => a + (b - a) * k
 
@@ -69,10 +83,11 @@ export function makeField(npcs: { id: string; personality: Personality }[], rnd:
   const make = (id: string, personality: Personality | null, slot: number): Racer => {
     const g = gridSlot(slot)
     const st = personality && STYLE[personality]
+    const skill = personality ? Math.max(0, Math.min(1, SKILL[personality] + (rnd() - 0.5) * 0.2)) : 1
     return {
       id, personality, no: slot + 1, kart: gridKart(g.back, g.side, car), dist: -g.back, finish: null, grid: g.side,
       lane: st ? st.lane * (rnd() < 0.5 ? -1 : 1) : 0, top: st ? st.top + (rnd() - 0.5) * 0.02 : 1, phase: rnd() * 10,
-      level, skill: personality ? Math.max(0, Math.min(1, SKILL[personality] + (rnd() - 0.5) * 0.2)) : 1,
+      level, skill, slips: personality && level !== 'easy' ? slipsOf(mix(DRIVE[level].slip, skill), rnd) : [],
     }
   }
   return [...npcs.map((n, i) => make(n.id, n.personality, i)), make('player', null, npcs.length)]
@@ -102,9 +117,13 @@ function driveLine(r: Racer, field: Racer[], lead: number, t: number, level: Exc
   lane = r.grid + (lane - r.grid) * merge
   const block = merge > 0.3 ? passLane(r, field) : 0
   if (block) lane = block
+  // 失誤：方向打晚了滑到外側，速度掉下來，過一會兒才回到走線
+  const long = k.car.max * SLIP.time * SLIP.top
+  const slip = r.slips.some((d) => r.dist >= d && r.dist < d + long)
+  if (slip) lane = lane > 0 ? -1.8 : 1.8
   const steer = steerTo(k, Math.max(-1.9, Math.min(1.9, lane)), ahead)
-  const hold = Math.max(-d.hold, Math.min(0, (lead - r.dist) / 600))
-  const top = r.finish !== null ? 0.75 : Math.min((mix(d.top, r.skill) + hold) * (k.car === KART ? 1 : FAST[level].top), cornerTop(k, best, level))
+  const hold = Math.max(-d.hold, Math.min(0, (lead - r.dist) / (k.car.max * 23)))
+  const top = r.finish !== null ? 0.75 : slip ? SLIP.top : Math.min((mix(d.top, r.skill) + hold) * (k.car === KART ? SLOW[level] : FAST[level].top), cornerTop(k, best, level))
   return { steer, brake: false, top }
 }
 
@@ -139,7 +158,7 @@ function drive(r: Racer, field: Racer[], lead: number, t: number) {
   const band = Math.max(-0.12, Math.min(0.03, (lead - r.dist) / 600))
   let top = r.finish !== null ? 0.75 : r.top + st.corner * Math.abs(steer) + band
   // 快速賽車進急彎前要先收油
-  if (fast) top = Math.min(top * FAST.easy.top, cornerTop(r.kart, lineOf(TRACK).mid, 'easy'))
+  top = fast ? Math.min(top * FAST.easy.top, cornerTop(r.kart, lineOf(TRACK).mid, 'easy')) : top * SLOW.easy
   return { steer, brake: false, top }
 }
 

@@ -75,6 +75,22 @@ describe.each(TRACKS.map((t) => t.id))('難度與車型：%s', (id) => {
     expect(fast.top).toBeGreaterThan(KART.max * 1.9)
     expect(slow.time / fast.time).toBeGreaterThan(1.5)
   })
+  it('普通以上每個居民整場都會失誤，難度越高失誤越少', () => {
+    setTrack(id)
+    let seed = 3
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const count = (l: LevelId) => {
+      let sum = 0
+      for (let g = 0; g < 40; g++) for (const r of makeField(npcs, rnd, l).slice(0, 7)) {
+        expect(r.slips.length).toBeGreaterThan(0)
+        sum += r.slips.length
+      }
+      return sum
+    }
+    const [normal, hard, expert] = [count('normal'), count('hard'), count('expert')]
+    expect(hard).toBeLessThan(normal)
+    expect(expert).toBeLessThan(hard)
+  })
   it('居民的極速不會超過玩家開的同款車', () => {
     setTrack(id)
     for (const l of LEVELS)
