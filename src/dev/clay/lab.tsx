@@ -11,6 +11,9 @@ import { MAP_H, MAP_W, RACE_H } from '../../data/clayMap'
 import { ground, SPRITES, type Sprite } from './ground'
 import { MODELS } from './models'
 import { raceGround, RACE_SPRITES } from './race'
+import { reclay } from './reclay'
+import { ZODIAC, type Zodiac } from '../../data/zodiac'
+import { nightSky, ZODIAC_CATS } from './zodiac'
 
 const W = 400
 const H = 300
@@ -34,7 +37,7 @@ function setup() {
 }
 
 /** 很多方向的光疊起來平均 */
-function accumulate(scene: THREE.Scene, cam: THREE.PerspectiveCamera | THREE.OrthographicCamera, sun: THREE.DirectionalLight, rt: THREE.WebGLRenderTarget, w: number, h: number, at = new THREE.Vector3(), k = 1) {
+function accumulate(scene: THREE.Scene, cam: THREE.PerspectiveCamera | THREE.OrthographicCamera, sun: THREE.DirectionalLight, rt: THREE.WebGLRenderTarget, w: number, h: number, at = new THREE.Vector3(), k = 1, night = false) {
   gl.setSize(w, h, false)
   gl.toneMapping = THREE.NoToneMapping
   const n = w * h * 4
@@ -53,6 +56,10 @@ function accumulate(scene: THREE.Scene, cam: THREE.PerspectiveCamera | THREE.Ort
       sun.position.set(Math.cos(t) * r * 8, 0.6 + Math.sqrt(1 - r * r) * 8, Math.sin(t) * r * 8 + 1)
       sun.color.set('#fff6f0')
       sun.intensity = 2.6
+    }
+    if (night) {
+      // 星空圖：暖暖的月光從左上前方來，四周是藍紫色的夜光
+      if (i % 2) { sun.position.set(-4 + (a - 0.5) * 4, 5 + (b - 0.5) * 4, 7); sun.color.set('#ffe6cc'); sun.intensity = 3.2 } else { sun.position.set(sun.position.x, sun.position.z * 0.9 + 1, Math.abs(sun.position.y)); sun.color.set('#c6c4ff'); sun.intensity = 2.1 }
     }
     sun.position.multiplyScalar(k).add(at)
     cam.setViewOffset(w, h, halton(i + 1, 5) - 0.5, halton(i + 1, 7) - 0.5, w, h)
@@ -216,23 +223,42 @@ function board(lay: (c: Clay) => void, sprites: Sprite[], tall: number) {
 const town = () => board(ground, SPRITES, MAP_H)
 const race = () => board(raceGround, RACE_SPRITES, RACE_H)
 
-/** 遊戲裡現成的模型：換成同一套黏土材質 */
-function reclay(o: THREE.Object3D) {
-  o.traverse((x) => {
-    const m = x as THREE.Mesh
-    if (!m.isMesh) return
-    const conv = (a: THREE.Material) => {
-      const s = a as THREE.MeshStandardMaterial
-      const q = new THREE.MeshPhysicalMaterial({ color: s.color ?? '#fff', map: s.map ?? null, roughness: 0.65, sheen: 0.3, transparent: s.transparent, opacity: s.opacity, side: s.side, depthWrite: s.depthWrite, vertexColors: s.vertexColors, envMapIntensity: 0.4, emissive: s.emissive ?? '#000', emissiveIntensity: (s.emissiveIntensity ?? 0) * 0.3 })
-      if (!s.transparent) clayTexture(q, 0.02)
-      return q
-    }
-    m.material = Array.isArray(m.material) ? m.material.map(conv) : conv(m.material)
-    const t = (m.material as THREE.Material).transparent
-    m.castShadow = !t
-    m.receiveShadow = !t
-  })
-  return o
+/** 星空圖：正對著夜空拍，畫面座標和 src/data/zodiac.ts 的星星完全對齊 */
+function zodiac(z: Zodiac) {
+  setup()
+  const w = 960
+  const c = new Clay()
+  ZODIAC_CATS[z.id](c, z.stars.map(([x, y]) => [x / 10 - 5, 5 - y / 10]))
+  const scene = new THREE.Scene()
+  scene.environment = env
+  scene.environmentIntensity = 0.3
+  scene.add(c.root)
+  const cam = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.1, 60)
+  cam.position.set(0, 0, 30)
+  cam.updateMatrixWorld(true)
+  const sun = new THREE.DirectionalLight('#fff', 1)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(2048, 2048)
+  Object.assign(sun.shadow.camera, { left: -7.5, right: 7.5, top: 7.5, bottom: -7.5, near: 0.5, far: 60 })
+  sun.shadow.bias = -0.0008
+  sun.shadow.normalBias = 0.03
+  scene.add(sun, sun.target)
+  const rt = new THREE.WebGLRenderTarget(w, w, { type: THREE.FloatType })
+  const sum = accumulate(scene, cam, sun, rt, w, w, new THREE.Vector3(), 3, true)
+  gl.setRenderTarget(null)
+  rt.dispose()
+  const cat = document.createElement('canvas')
+  cat.width = cat.height = w
+  const ctx = cat.getContext('2d')!
+  const img = ctx.createImageData(w, w)
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    const s = ((w - 1 - y) * w + x) * 4, d = (y * w + x) * 4, al = sum[s + 3] / PASSES
+    if (al < 0.002) continue
+    for (let k = 0; k < 3; k++) img.data[d + k] = enc(sum[s + k] / PASSES / al * 0.86)
+    img.data[d + 3] = al * 255
+  }
+  ctx.putImageData(img, 0, 0)
+  return nightSky(cat, z)
 }
 
 export function ClayLab() {
@@ -246,7 +272,7 @@ export function ClayLab() {
       g.position.set(0, 0, 0)
       return shoot(reclay(g), { yaw: 0.5, pitch: 0.42 }).toDataURL('image/webp', 0.86)
     }
-    Object.assign(window, { clayShot: shot, clayIds: Object.keys(MODELS), clayTown: () => town().toDataURL('image/webp', 0.86), clayRace: () => race().toDataURL('image/webp', 0.86) })
+    Object.assign(window, { clayShot: shot, clayIds: Object.keys(MODELS), clayZodiac: (id: string) => zodiac(ZODIAC.find((z) => z.id === id)!).toDataURL('image/webp', 0.88), clayTown: () => town().toDataURL('image/webp', 0.86), clayRace: () => race().toDataURL('image/webp', 0.86) })
     const want = new URLSearchParams(location.search).get('clay')
     if (want) setTimeout(() => setShots(want.split(',').map((id) => [id, id === 'town' ? town().toDataURL('image/webp', 0.86) : shot(id)])), 1500)
   }, [])

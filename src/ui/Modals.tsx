@@ -40,6 +40,8 @@ const MerchantSheet = act('MerchantSheet')
 const ExpandSheet = act('ExpandSheet')
 const Gacha = act('Gacha')
 const LibrarySheet = act('LibrarySheet')
+const StarChart = lazy(() => import('./StarChart').then((m) => ({ default: m.StarChart })))
+const SkyAlbum = lazy(() => import('./StarChart').then((m) => ({ default: m.SkyAlbum })))
 const TownGuide = lazy(() => import('./TownGuide').then((m) => ({ default: m.TownGuide })))
 const CatCard = lazy(() => import('./CatCard').then((m) => ({ default: m.CatCard })))
 const Mailbox = act('Mailbox')
@@ -111,7 +113,9 @@ function ModalBody() {
     case 'sell':
       return <SellSheet />
     case 'bag':
-      return <Bag />
+      return <Bag start={modal.tab} />
+    case 'starChart':
+      return <StarChart id={modal.id} fresh={modal.fresh} back={modal.back} />
     case 'catalog':
       return <Catalog store={modal.store} />
     case 'settings':
@@ -449,10 +453,10 @@ function SellSheet() {
 const BAG_ORDER: ItemCat[] = ['food', 'dish', 'ingredient', 'fish', 'bug', 'wear', 'tool', 'letter']
 const SLOT_LABEL: Record<WearSlot, string> = { hat: '頭', neck: '脖子', face: '臉' }
 
-function Bag() {
+function Bag({ start }: { start?: 'sky' }) {
   const inv = useGame((s) => s.inventory)
   const wear = useGame((s) => s.profile?.wear) ?? {}
-  const [tab, setTab] = useState<ItemCat | 'all'>('all')
+  const [tab, setTab] = useState<ItemCat | 'all' | 'sky'>(start ?? 'all')
   const ids = Object.keys(inv)
     .filter((k) => inv[k] > 0 && ITEMS[k] && (tab === 'all' || ITEMS[k].cat === tab))
     .sort((a, b) => BAG_ORDER.indexOf(ITEMS[a].cat) - BAG_ORDER.indexOf(ITEMS[b].cat))
@@ -476,7 +480,7 @@ function Bag() {
 
   return (
     <Sheet title="🎒 背包">
-      {Object.keys(wear).length > 0 && (
+      {tab !== 'sky' && Object.keys(wear).length > 0 && (
         <>
           <div className="field-label">穿戴中</div>
           <div className="row wrap">
@@ -488,15 +492,14 @@ function Bag() {
           </div>
         </>
       )}
-      {cats.length > 1 && (
-        <div className="chips row tabs">
-          <button className={`chip small ${tab === 'all' ? 'on' : ''}`} onClick={() => setTab('all')}>全部</button>
-          {cats.map((c) => (
-            <button key={c} className={`chip small ${tab === c ? 'on' : ''}`} onClick={() => setTab(c)}>{CAT_LABEL[c]}</button>
-          ))}
-        </div>
-      )}
-      {ids.length === 0 ? (
+      <div className="chips row tabs">
+        <button className={`chip small ${tab === 'all' ? 'on' : ''}`} onClick={() => setTab('all')}>全部</button>
+        {cats.length > 1 && cats.map((c) => (
+          <button key={c} className={`chip small ${tab === c ? 'on' : ''}`} onClick={() => setTab(c)}>{CAT_LABEL[c]}</button>
+        ))}
+        <button className={`chip small ${tab === 'sky' ? 'on' : ''}`} onClick={() => setTab('sky')}>🌌 星空圖</button>
+      </div>
+      {tab === 'sky' ? <Suspense fallback={null}><SkyAlbum /></Suspense> : ids.length === 0 ? (
         <p className="muted">背包空空的。</p>
       ) : (
         <div className="list">

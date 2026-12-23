@@ -34,6 +34,14 @@ src/
 
 開發模式下，主控台可用 `__cat.useUi.getState().setHourOverride(18)` 預覽傍晚等時段（設定選單也有）。
 
+## 星空圖
+
+晚上到星空天文台看望遠鏡，每天會隨機看到一張十二貓星座的星空圖：同一天怎麼看都是同一張，隔天才會換，看過的收在背包的「🌌 星空圖」分頁。
+
+- 星座資料在 `src/data/zodiac.ts`，抽選邏輯在 `src/systems/stargaze.ts`，畫面在 `src/ui/StarChart.tsx`
+- 貓咪造型在 `src/dev/clay/zodiac.ts`，照星星座標擺放；開發時開 `?clay`，在主控台用 `clayZodiac('leo')` 重新算圖
+- 星星座標與連線取自 [d3-celestial](https://github.com/ofrohn/d3-celestial)（BSD-3-Clause），見 `public/licenses/constellations.txt`
+
 ## 賽車島
 
 小鎮北邊大道最西邊（照相館旁）的貓耳拱門通往賽車島，在報名櫃台選「居民大賽」（8 台、3 圈）或「單圈計時」，再選賽道（「鈴喵海岸賽道」、「蒙地貓羅賽道」或「斯帕喵森林賽道」），就會進到獨立的比賽空間：只有賽道、看台和沙灘，四周是海。居民大賽跑完回到賽車島的頒獎台頒獎。

@@ -5,9 +5,6 @@ import { useUi } from '../../store/ui'
 import { MAX_ENERGY, useGame } from '../../store/game'
 import { setMusicMode, sfx, type MusicMode } from '../../systems/audio'
 import { emote, playAnim } from '../../systems/playerAction'
-import { seedRand } from '../../systems/daily'
-import { todayKey } from '../../systems/time'
-import { CONSTELLATIONS } from '../../data/constellations'
 import { tm } from '../common/Props'
 import { glowMats } from '../common/SceneLighting'
 import type { Collider, Interactable } from '../common/types'
@@ -1022,10 +1019,9 @@ const OBS_LOOK: ShopLook = { wall: '#e6d3ee', tile: '#f6dfd6', grout: '#e6c2bd',
 function stargaze() {
   const h = useUi.getState().hour
   if (h >= 6 && h < 18) return say('望遠鏡', '白天太亮了，什麼星星都看不到。晚上再來吧！')
-  const { name, text } = CONSTELLATIONS[Math.floor(seedRand(`${todayKey()}-stars`) * CONSTELLATIONS.length)]
-  useGame.getState().bump('stargaze')
+  const { id, fresh } = useGame.getState().stargaze()
   sfx('sparkle')
-  say(`今晚的星座：${name}`, `你湊近望遠鏡……${text}小望說：「每天晚上看到的星座都不一樣喔。」`)
+  useUi.getState().setModal({ kind: 'starChart', id, fresh })
 }
 
 function ObservatoryDome() {

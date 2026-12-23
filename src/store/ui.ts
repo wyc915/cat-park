@@ -2,6 +2,7 @@ import { create } from 'zustand'
 
 import type { SceneKey } from '../data/npcs'
 import type { ShopId } from '../data/shops'
+import type { ZodiacId } from '../data/zodiac'
 import type { Interactable } from '../scenes/common/types'
 import { seasonOf, skyEventOf, weatherOf, type Season, type SkyEvent, type Weather } from '../systems/weather'
 
@@ -12,7 +13,8 @@ export type Modal =
   | { kind: 'shop'; shopId: ShopId }
   | { kind: 'sell' }
   | { kind: 'job'; job: string }
-  | { kind: 'bag' }
+  | { kind: 'bag'; tab?: 'sky' }
+  | { kind: 'starChart'; id: ZodiacId; fresh?: boolean; back?: boolean }
   | { kind: 'settings' }
   | { kind: 'catalog'; store?: boolean }
   | { kind: 'catch'; mode: 'fish' | 'bug'; spot: string; bug?: string }

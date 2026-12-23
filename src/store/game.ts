@@ -6,6 +6,8 @@ import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval'
 import type { CatLook } from '../data/cat'
 import type { FurnitureId } from '../data/furniture'
 import { ITEMS, type WearSlot } from '../data/items'
+import type { ZodiacId } from '../data/zodiac'
+import { drawChart, type SkyCharts } from '../systems/stargaze'
 import { todayKey } from '../systems/time'
 import { sellPrice } from '../systems/market'
 import { UNIFORM_LEVEL, UNIFORMS, jobLevel, payRate } from '../systems/jobLevel'
@@ -92,6 +94,8 @@ export interface SaveData {
   readBooks: string[]
   gather: { day: string; used: string[] } // 今天已採集過的點（每天重置）
   recipes: string[] // 學會的手作配方
+  /** 天文台望遠鏡：今天看到的星空圖，以及收集到的（id → 第一次看到的日期） */
+  skyCharts: SkyCharts
   settings: { bgm: number; sfx: number; quality?: 'auto' | 'high' | 'mid' | 'low'; camView?: 'diagonal' | 'straight'; raceColor?: string; raceCar?: CarId; raceLevel?: LevelId; raceGhost?: boolean; minimap?: boolean }
 }
 
@@ -134,6 +138,8 @@ interface GameState extends SaveData {
   gatherOnce: (id: string) => boolean
   gathered: (id: string) => boolean
   learnRecipe: (id: string) => boolean
+  /** 看望遠鏡：一天只會看到同一張 */
+  stargaze: () => { id: ZodiacId; fresh: boolean }
   setSettings: (s: Partial<SaveData['settings']>) => void
   exportSave: () => string
   setYard: (i: number, v: YardSlot | null) => void
@@ -181,6 +187,7 @@ function initialData(): SaveData {
     readBooks: [],
     gather: { day: '', used: [] },
     recipes: ['logStool', 'craftRod', 'craftNet'],
+    skyCharts: { day: '', id: null, found: {} },
     settings: { bgm: 0.5, sfx: 0.7, quality: 'auto' },
   }
 }
@@ -402,6 +409,14 @@ export const useGame = create<GameState>()(
         if (get().recipes.includes(id)) return false
         set((s) => ({ recipes: [...s.recipes, id] }))
         return true
+      },
+      stargaze: () => {
+        const { charts, id, fresh } = drawChart(get().skyCharts, todayKey())
+        if (charts !== get().skyCharts) {
+          set({ skyCharts: charts })
+          get().bump('stargaze')
+        }
+        return { id, fresh }
       },
       markBook: (id) => set((s) => (s.readBooks.includes(id) ? {} : { readBooks: [...s.readBooks, id] })),
       setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),

@@ -1,4 +1,4 @@
-/** 天文台的貓咪星座：望遠鏡與「星圖記錄員」打工共用。座標範圍 100×64，照連線順序排列 */
+/** 天文台的貓咪星座：「星圖記錄員」打工用（望遠鏡看到的十二貓星座在 zodiac.ts）。座標範圍 100×64，照連線順序排列 */
 export interface Constellation {
   name: string
   text: string
