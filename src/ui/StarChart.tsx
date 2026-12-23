@@ -4,11 +4,14 @@ import { useUi } from '../store/ui'
 import { sfx } from '../systems/audio'
 import { Sheet } from './Modals'
 
-/** 星星與連線：座標和底圖的貓咪對齊 */
+/** 最亮那顆：紙剪的五角星 */
+const STAR = `M${Array.from({ length: 10 }, (_, i) => { const a = ((i * 36 - 90) * Math.PI) / 180, r = i % 2 ? 1 : 2; return `${(Math.cos(a) * r).toFixed(2)} ${(Math.sin(a) * r).toFixed(2)}` }).join('L')}Z`
+
+/** 貓咪上方夜空裡的星星與連線 */
 function Stars({ z, draw }: { z: Zodiac; draw?: boolean }) {
   let n = 0
   return (
-    <svg className={`star-lines ${draw ? 'draw' : ''}`} viewBox="0 0 100 100" aria-hidden>
+    <svg className={`star-lines ${draw ? 'draw' : ''}`} viewBox="0 0 100 100" style={{ color: z.ink }} aria-hidden>
       {z.paths.flatMap((p, k) => p.slice(1).map((b, i) => {
         const [x1, y1] = z.stars[p[i]], [x2, y2] = z.stars[b]
         return <line key={`${k}-${i}`} x1={x1} y1={y1} x2={x2} y2={y2} pathLength={1} style={{ animationDelay: `${0.5 + n++ * 0.09}s` }} />
@@ -17,9 +20,7 @@ function Stars({ z, draw }: { z: Zodiac; draw?: boolean }) {
         const big = i === z.bright
         return (
           <g key={i} className="star" style={{ animationDelay: `${(i * 0.37) % 2.6}s` }}>
-            <circle cx={x} cy={y} r={big ? 3.4 : 1.9} className="halo" />
-            {big && <path d={`M${x} ${y - 3.6}Q${x} ${y} ${x + 3.6} ${y}Q${x} ${y} ${x} ${y + 3.6}Q${x} ${y} ${x - 3.6} ${y}Q${x} ${y} ${x} ${y - 3.6}`} />}
-            <circle cx={x} cy={y} r={big ? 1.25 : 0.85} />
+            {big ? <path d={STAR} transform={`translate(${x} ${y})`} /> : <circle cx={x} cy={y} r={0.75} />}
           </g>
         )
       })}

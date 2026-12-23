@@ -771,20 +771,12 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 .star-chart + .star-info { margin-top: 10px; }
 .sheet-body > .star-chart { width: min(100%, 56dvh); margin: 4px auto 0; box-shadow: 0 0 0 5px #fffdf8, 0 0 0 7px var(--line), var(--shadow); }
 .sheet-body > .star-chart.scope { border-radius: 50%; box-shadow: 0 0 0 7px #e9bf62, 0 0 0 11px #4d5694, var(--shadow); margin-top: 14px; margin-bottom: 20px; width: min(calc(100% - 24px), 50dvh); }
-.star-chart.scope { background: linear-gradient(160deg, #171b46, #2b2c68 52%, #433a80); }
-.star-chart.scope::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 36px 10px rgba(12, 14, 46, 0.75); pointer-events: none; }
-.star-chart.scope img, .star-chart.scope svg { inset: 9%; width: 82%; height: 82%; }
-/* 圖片四邊淡出，融進同色的夜空漸層，圓鏡裡才看不到方框 */
-.star-chart.scope img {
-  -webkit-mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 7%, #000 93%, transparent);
-  -webkit-mask-composite: source-in;
-  mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 7%, #000 93%, transparent);
-  mask-composite: intersect;
-}
-.star-lines line { stroke: #ffeab0; stroke-width: 0.62; stroke-linecap: round; stroke-dasharray: 1; filter: drop-shadow(0 0 0.7px rgba(30, 24, 80, 0.9)); }
+.star-chart.scope::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 18px 2px rgba(20, 14, 46, 0.45); pointer-events: none; }
+.star-lines { filter: drop-shadow(0 1px 1px rgba(40, 24, 60, 0.35)); }
+.star-lines line { stroke: currentColor; stroke-width: 0.36; stroke-linecap: round; stroke-dasharray: 1; }
 .star-lines.draw line { stroke-dashoffset: 1; animation: star-draw 0.4s ease-out forwards; }
-.star-lines .star { fill: #fffdf2; animation: star-twinkle 2.6s ease-in-out infinite; }
-.star-lines .halo { fill: #ffe9a6; opacity: 0.38; }
+.star-lines .star { fill: #fffdf4; animation: star-twinkle 2.6s ease-in-out infinite; }
+.star-lines .star path { fill: #f7c95c; }
 @keyframes star-draw { to { stroke-dashoffset: 0; } }
 @keyframes star-twinkle { 50% { opacity: 0.62; } }
 .star-new { display: inline-block; margin-bottom: 6px; padding: 3px 14px; border-radius: 999px; background: #ffd978; color: #5a4020; font-weight: 700; font-size: 14px; white-space: nowrap; }
@@ -800,7 +792,8 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 .sky-album b { display: block; margin-top: 5px; font-size: 14px; }
 .sky-album .star-chart { border-radius: 14px; }
 .sky-album .star { animation: none; }
-.sky-album .star-lines line { stroke-width: 0.9; }
+.sky-album .star-lines line { stroke-width: 0.6; }
+.sky-album .star circle { r: 1.05px; }
 .sky-album .locked { color: var(--muted); }
 .sky-album .locked .star-chart { background: #ded6e6; display: grid; place-items: center; }
 .sky-album .locked i { font-style: normal; font-size: 30px; font-weight: 700; color: #b3a7c4; }

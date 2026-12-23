@@ -39,7 +39,7 @@ src/
 晚上到星空天文台看望遠鏡，每天會隨機看到一張十二貓星座的星空圖：同一天怎麼看都是同一張，隔天才會換，看過的收在背包的「🌌 星空圖」分頁。
 
 - 星座資料在 `src/data/zodiac.ts`，抽選邏輯在 `src/systems/stargaze.ts`，畫面在 `src/ui/StarChart.tsx`
-- 貓咪造型在 `src/dev/clay/zodiac.ts`，照星星座標擺放；開發時開 `?clay`，在主控台用 `clayZodiac('leo')` 重新算圖
+- 剪紙繪本風的底圖在 `src/dev/zodiac/paper.ts`（零件在 `flat.ts`）；開發時開 `?clay`，在主控台用 `await zodiacPaper('leo')` 重新輸出，存成 `public/zodiac/leo.webp`
 - 星星座標與連線取自 [d3-celestial](https://github.com/ofrohn/d3-celestial)（BSD-3-Clause），見 `public/licenses/constellations.txt`
 
 ## 賽車島

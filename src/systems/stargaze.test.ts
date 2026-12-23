@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHART, ZODIAC } from '../data/zodiac'
+import { SKY, ZODIAC } from '../data/zodiac'
 import { drawChart, type SkyCharts } from './stargaze'
 
 const PICTURES = Object.keys(import.meta.glob('/public/zodiac/*.webp'))
@@ -38,8 +38,8 @@ describe('望遠鏡', () => {
 })
 
 describe('星空圖', () => {
-  it.each(ZODIAC.map((z) => [z.name, z] as const))('%s：星星都在畫面裡、連線接得上、有圖片', (_, z) => {
-    for (const [x, y] of z.stars) for (const v of [x, y]) { expect(v).toBeGreaterThan(5); expect(v).toBeLessThan(CHART - 5) }
+  it.each(ZODIAC.map((z) => [z.name, z] as const))('%s：星星都在貓咪上方的天空裡、連線接得上、有圖片', (_, z) => {
+    for (const [x, y] of z.stars) { expect(Math.abs(x - SKY.x)).toBeLessThanOrEqual(SKY.w / 2 + 1e-6); expect(Math.abs(y - SKY.y)).toBeLessThanOrEqual(SKY.h / 2 + 1e-6) }
     expect(new Set(z.paths.flat()).size).toBe(z.stars.length)
     // 每一段線都連在一起，沒有落單的星星
     const seen = new Set(z.paths[0])
