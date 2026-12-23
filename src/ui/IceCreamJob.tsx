@@ -1,8 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import * as THREE from 'three'
-import { CatModel } from '../cat/CatModel'
-import { NPCS, type NpcDef } from '../data/npcs'
 import type { IceCreamJobDef } from '../data/jobs'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
@@ -11,22 +7,15 @@ import {
   addScoop, addTopping, deliver, FLAVORS, MAX_SCOOPS, newShift, sameCone, shiftDone, takeCone, undo,
   type Cone, type Customer, type Flavor, type IceState, type Topping,
 } from '../systems/iceCream'
-import { JobLevelNote } from './AssemblyJob'
+import { CustomerStage, H, JobLevelNote, residents, SEND_MS, Spot, W } from './JobStage'
 
 // 整個畫面照示意圖重製：座標就是示意圖的像素（1672 × 941），圖片在 public/icecream
-const W = 1672
-const H = 941
-const SLOT_X = [642, 1146]
-const COUNTER_Y = 333 // 出餐檯的後緣，客人在它後面
 const TIP = { x: 833, y: 588 } // 甜筒插在底座上的位置
-const SEND_MS = 850 // 做好後停一下讓人看清楚，再飛到客人那邊（和 .ic-send 一致）
 const STEP = 78 // 疊球的高度
 const NAMES: Record<Flavor, string> = { straw: '草莓', vanilla: '香草', mint: '薄荷', choco: '巧克力', blue: '藍莓', milk: '牛奶' }
 const pic = (n: string) => `${import.meta.env.BASE_URL}icecream/${n}.webp`
 
-/** 來店裡的客人只會是小鎮居民（不含店長薄荷和旅行商人） */
-const RESIDENTS = Object.values(NPCS).filter((n) => n.id !== 'hakka' && !n.visitDays)
-const resident = (who: number) => RESIDENTS[who % RESIDENTS.length]
+const RESIDENTS = residents('hakka')
 
 /** 開店時排隊的兩位跟示意圖一樣：三花和灰貓，都是小鎮居民 */
 function openShift(): IceState {
@@ -37,86 +26,6 @@ function openShift(): IceState {
   ]
   if (who.includes(-1)) return s
   return { ...s, met: who, queue: s.queue.map((c, i) => ({ ...c, who: who[i] })) }
-}
-
-const CAT_SCALE = 292 // 一單位的貓在畫面上多大
-const CAT_FOOT = 376 // 腳的位置：在檯面後面，被檯子遮住
-const HIDE = 260 // 躲到檯子下面要降多少
-
-/** 一位客人：直接用小鎮裡的 3D 貓模型，造型完全不改，正面趴在出餐檯後 */
-function Customer3D({ npc, slot, leaving, hold, moodId, onLeft }: { npc: NpcDef; slot: number; leaving: boolean; hold: boolean; moodId: number | null; onLeft: () => void }) {
-  const outer = useRef<THREE.Group>(null)
-  const inner = useRef<THREE.Group>(null)
-  const size = useThree((s) => s.size)
-  const k = size.width / W
-  const x = useRef(SLOT_X[slot])
-  const down = useRef(HIDE)
-  const t = useRef(Math.random() * 6)
-  const left = useRef(0)
-  const shakeAt = useRef(-9)
-  const lastMood = useRef<number | null>(null)
-  const gone = useRef(false)
-  useFrame((_, dt) => {
-    const o = outer.current
-    const n = inner.current
-    if (!o || !n) return
-    t.current += dt
-    if (moodId !== lastMood.current) {
-      lastMood.current = moodId
-      if (moodId !== null) shakeAt.current = t.current
-    }
-    // 前一位還沒走完就先等著，不要擠在一起
-    if (!hold) x.current += (SLOT_X[slot] - x.current) * Math.min(1, dt * 4)
-    let hop = 0
-    if (leaving) {
-      // 拿到冰淇淋先開心跳兩下，再縮到檯子下面離開
-      left.current += dt
-      if (left.current < 0.7) hop = Math.abs(Math.sin(left.current * 9)) * 26
-      else down.current += dt * 620
-      if (down.current > HIDE && !gone.current) {
-        gone.current = true
-        onLeft()
-      }
-    } else if (!hold) down.current += (0 - down.current) * Math.min(1, dt * 7)
-    const breathe = 1 + Math.sin(t.current * 2.2) * 0.008
-    const s = CAT_SCALE * k
-    o.scale.set(s, s * breathe, s)
-    o.position.set((x.current - W / 2) * k, (H / 2 - CAT_FOOT - down.current + hop) * k, 0)
-    const st = t.current - shakeAt.current
-    n.rotation.y = st < 0.7 ? Math.sin(st * 28) * 0.35 * (1 - st / 0.7) : 0
-  })
-  return (
-    <group ref={outer}>
-      <group ref={inner}>
-        <CatModel look={npc.look} wear={npc.wear} />
-      </group>
-    </group>
-  )
-}
-
-/** 排隊的客人：一個透明的 3D 小舞台，疊在牆前面，下緣切在出餐檯的後緣 */
-function CustomerStage({ queue, leaving, mood, onLeft }: {
-  queue: Customer[]
-  leaving: { cust: Customer; id: number } | null
-  mood: { slot: number; id: number } | null
-  onLeft: () => void
-}) {
-  const list = [
-    ...(leaving ? [{ c: leaving.cust, slot: 0, leaving: true }] : []),
-    ...queue.map((c, i) => ({ c, slot: i, leaving: false })),
-  ]
-  return (
-    <div className="ic-stage" style={{ clipPath: `inset(0 0 ${((1 - COUNTER_Y / H) * 100).toFixed(2)}% 0)` }}>
-      <Canvas orthographic resize={{ offsetSize: true }} camera={{ position: [0, 0, 1500], zoom: 1, near: 1, far: 4000 }} dpr={[1, 2]}>
-        <ambientLight intensity={1.75} color="#fff0dc" />
-        <directionalLight position={[300, 600, 800]} intensity={1.7} color="#fff6ea" />
-        <directionalLight position={[-400, 200, -300]} intensity={0.5} />
-        {list.map(({ c, slot, leaving: l }) => (
-          <Customer3D key={c.id} npc={resident(c.who)} slot={slot} leaving={l} hold={!!leaving && !l} moodId={!l && mood?.slot === slot ? mood.id : null} onLeft={onLeft} />
-        ))}
-      </Canvas>
-    </div>
-  )
 }
 
 /** 示意圖上的一張小圖，x、y 是左上角 */
@@ -175,16 +84,6 @@ const TUBS = FLAVORS.map((f, i) => {
 const BOX: Record<Topping, { x: number; y: number; w: number; h: number; name: string }> = {
   cherry: { x: 102, y: 578, w: 222, h: 168, name: '櫻桃' },
   chips: { x: 78, y: 748, w: 230, h: 158, name: '巧克力豆' },
-}
-
-/** 背景圖上一個可以點的東西；on 時亮一圈提示 */
-function Spot({ x, y, w, h, name, on, onTap }: { x: number; y: number; w: number; h: number; name: string; on: boolean; onTap: () => void }) {
-  return (
-    <g className={`ic-spot ${on ? 'on' : ''}`} role="button" aria-label={name} onClick={onTap}>
-      <rect className="ic-hit" x={x - 8} y={y - 6} width={w + 16} height={h + 12} />
-      <rect className="ic-ring" x={x} y={y} width={w} height={h} rx={34} />
-    </g>
-  )
 }
 
 export function IceCreamJob({ job }: { job: IceCreamJobDef }) {
@@ -269,7 +168,7 @@ export function IceCreamJob({ job }: { job: IceCreamJobDef }) {
       <div className="ic-wrap">
         <img className="ic-scene" src={pic('bg')} alt="" draggable={false} />
 
-        <CustomerStage queue={st.queue} leaving={leaving} mood={mood} onLeft={() => setLeaving(null)} />
+        <CustomerStage cast={RESIDENTS} queue={st.queue} leaving={leaving} mood={mood} onLeft={() => setLeaving(null)} />
 
         <svg
           className="ic-scene"

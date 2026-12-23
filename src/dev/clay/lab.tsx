@@ -16,15 +16,15 @@ import { zodiacPaper } from '../zodiac/paper'
 const W = 400
 const H = 300
 const SS = 2
-const PASSES = Number(new URLSearchParams(location.search).get('pass') ?? 72)
+export const PASSES = Number(new URLSearchParams(location.search).get('pass') ?? 72)
 const halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }
 
 const ease = (t: number) => (t >= 1 ? 1 : t * t * (3 - 2 * t))
 
-let gl: THREE.WebGLRenderer
-let env: THREE.Texture
+export let gl: THREE.WebGLRenderer
+export let env: THREE.Texture
 let target: THREE.WebGLRenderTarget
-function setup() {
+export function setup() {
   if (gl) return
   gl = new THREE.WebGLRenderer({ antialias: false, alpha: true })
   gl.shadowMap.enabled = true
@@ -35,7 +35,7 @@ function setup() {
 }
 
 /** 很多方向的光疊起來平均 */
-function accumulate(scene: THREE.Scene, cam: THREE.PerspectiveCamera | THREE.OrthographicCamera, sun: THREE.DirectionalLight, rt: THREE.WebGLRenderTarget, w: number, h: number, at = new THREE.Vector3(), k = 1) {
+export function accumulate(scene: THREE.Scene, cam: THREE.PerspectiveCamera | THREE.OrthographicCamera, sun: THREE.DirectionalLight, rt: THREE.WebGLRenderTarget, w: number, h: number, at = new THREE.Vector3(), k = 1) {
   gl.setSize(w, h, false)
   gl.toneMapping = THREE.NoToneMapping
   const n = w * h * 4
@@ -65,9 +65,9 @@ function accumulate(scene: THREE.Scene, cam: THREE.PerspectiveCamera | THREE.Ort
   }
   return sum
 }
-const enc = (v: number) => { v = v < 0.76 ? v : 0.76 + 0.24 * (1 - Math.exp(-(v - 0.76) / 0.24)); return 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) }
+export const enc = (v: number) => { v = v < 0.76 ? v : 0.76 + 0.24 * (1 - Math.exp(-(v - 0.76) / 0.24)); return 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) }
 
-function shoot(obj: THREE.Object3D, view: { yaw?: number; pitch?: number }) {
+export function shoot(obj: THREE.Object3D, view: { yaw?: number; pitch?: number }) {
   setup()
   const scene = new THREE.Scene()
   scene.environment = env

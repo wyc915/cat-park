@@ -195,30 +195,6 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 .dialog-text { font-size: 17px; line-height: 1.7; margin: 6px 0 12px; min-height: 2.4em; }
 .dialog-options { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* ---------- 咖啡師 ---------- */
-.barista-top { display: flex; justify-content: space-between; font-weight: 800; font-size: 18px; margin-bottom: 8px; }
-.order { background: #fff6e8; border: 2px solid var(--line); border-radius: 16px; padding: 10px 14px; }
-.order-who { font-weight: 700; }
-.order-drink { font-size: 18px; }
-.patience { height: 8px; background: #efe3d2; border-radius: 8px; margin-top: 8px; overflow: hidden; }
-.patience > i { display: block; height: 100%; background: var(--green); transition: width 0.1s linear; }
-.bench { display: flex; gap: 14px; margin: 12px 0; align-items: flex-end; }
-.cup {
-  width: 110px; min-height: 150px; flex-shrink: 0; border: 3px solid #d8c6ae; border-top: none; border-radius: 0 0 28px 28px; background: #fff;
-  display: flex; flex-direction: column-reverse; overflow: hidden; position: relative;
-}
-.cup-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 14px; }
-.cup-layer { height: 36px; display: grid; place-items: center; font-size: 13px; font-weight: 700; animation: pour 0.2s ease-out; }
-@keyframes pour { from { height: 0; } }
-.ings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; }
-.btn.ing { border-radius: 16px; display: flex; flex-direction: column; align-items: center; padding: 8px 4px; font-size: 14px; }
-.btn.ing span { font-size: 22px; }
-.feedback { text-align: center; font-weight: 700; padding: 6px; border-radius: 12px; margin: 6px 0; animation: pop 0.2s; }
-.feedback.good { background: #e3f5e8; color: #2f7d4a; }
-.feedback.bad { background: #fbe3df; color: #b0473a; }
-.recipes { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 14px; }
-.recipe { display: flex; gap: 10px; background: #fff; border: 1px dashed var(--line); border-radius: 10px; padding: 5px 10px; }
-.recipe b { min-width: 76px; }
 .result-big { font-size: 46px; font-weight: 800; margin: 8px 0; }
 
 @media (max-width: 520px) {
@@ -232,7 +208,6 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
   .bar { width: 40px; }
   .btn.round { width: 40px; height: 40px; font-size: 18px; }
   .interact { font-size: 15px; padding: 12px 18px; }
-  .cup { width: 86px; }
 }
 
 /* ---------- v0.2–0.4 新增 ---------- */
@@ -266,14 +241,6 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 .ringtoss-ring.landed.hit { bottom: 56px; border-color: #ffb84d; }
 .ringtoss-ring.landed.miss { bottom: 46px; opacity: 0.45; transform: translateX(-50%) rotate(30deg); }
 
-.scan-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
-.scan-item { display: flex; flex-direction: column; align-items: center; min-width: 64px; padding: 8px; }
-.scan-item.done { background: #e6f6ea; }
-.register { display: flex; justify-content: space-around; background: #3a4a3f; color: #d8f7c8; font-family: ui-monospace, monospace; border-radius: 12px; padding: 10px; margin: 8px 0; }
-.register b { font-size: 20px; }
-.register b.bad { color: #ff8a8a; }
-.coins { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.coin { flex: 1; min-width: 56px; }
 
 .festival-card { background: linear-gradient(135deg, #fff1ea, #eaf6ff); border: 2px solid var(--line); border-radius: 16px; padding: 10px 14px; margin-bottom: 8px; }
 .festival-card p { margin: 4px 0 8px; }
@@ -349,7 +316,6 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 @keyframes meteor { from { opacity: 0; translate: 0 0; } 15% { opacity: 1; } to { opacity: 0; translate: -260px 140px; } }
 @keyframes fadeIn { from { opacity: 0; } }
 .wish-btn { position: fixed; left: 50%; top: 22vh; transform: translateX(-50%); z-index: 6; }
-.order-regular { font-size: 13px; color: #c27a1a; margin-top: 2px; }
 .tut-goal { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: #fff1ea; border: 2px solid #ff8a5c; font-size: 12px; color: #a0583a; display: flex; flex-direction: column; gap: 2px; max-width: 220px; pointer-events: none; }
 .tut-goal b { font-size: 14px; color: #5a3b2e; }
 
@@ -388,18 +354,6 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
   white-space: nowrap;
 }
 
-/* ---------- 照相館、澡堂、天文台打工 ---------- */
-.mini-stage { display: block; width: 100%; max-height: 42vh; margin: 10px 0; border-radius: 16px; border: 2px solid var(--line); touch-action: manipulation; user-select: none; }
-.mini-stage .tap { cursor: pointer; }
-.mini-flash { animation: flash 0.35s ease-out forwards; pointer-events: none; }
-.mini-steam { animation: mini-steam 1.8s ease-in-out infinite; }
-@keyframes mini-steam { 0%, 100% { opacity: 0.25; transform: translateY(4px); } 50% { opacity: 0.9; transform: translateY(-4px); } }
-.mini-meter { margin: 10px 0 6px; }
-/* 固定高度，回饋訊息出現時按鈕不會跳動 */
-.mini-feedback { min-height: 46px; }
-.btn.hold { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; padding: 14px 8px; margin-top: 8px; }
-.btn.hold.hot { background: #fbe0d2; border-color: #eab39a; }
-.btn.hold.cold { background: #ddeef8; border-color: #a9cfe6; }
 
 /* ---------- 魚蟲行情 ---------- */
 .market-card { background: linear-gradient(135deg, #fff6e0, #eaf7f1); border: 2px solid var(--line); border-radius: 16px; padding: 10px 14px; margin-bottom: 8px; }
@@ -529,9 +483,6 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
   .menu .menu-week { grid-column: auto; order: -1; }
 }
 @media (prefers-reduced-motion: reduce) { .menu, .menu * { animation: none !important; transition: none !important; } }
-
-/* 食譜變多了：放得下就排成兩欄 */
-.recipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 
 /* ---------- 操場計時 ---------- */
 .run-hud { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 14px; white-space: nowrap; z-index: 6; }
@@ -774,6 +725,11 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 .ic-hint { animation: pop 0.2s ease-out; pointer-events: none; transform-box: fill-box; transform-origin: center; }
 .ic-hint rect { fill: #fff8ea; stroke: #ecd3b0; stroke-width: 3; }
 .ic-hint text { font-size: 28px; }
+.ic-pill { fill: #fff8ea; stroke: #f3dfc0; stroke-width: 3; }
+.ic-flash { fill: #fff; pointer-events: none; animation: ic-flash 0.6s ease-out forwards; }
+@keyframes ic-flash { from { opacity: 0.95; } to { opacity: 0; } }
+.ic-shot { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.ic-shot > div { width: 440px !important; height: 220px !important; }
 .ic-close { position: absolute; top: 2%; right: 1.4%; width: max(3.4%, 34px); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #7d4a22; background: linear-gradient(#fffaf0, #fdebd2); box-shadow: 0 2px 0 #e8c79f, 0 4px 8px rgba(110, 80, 40, 0.25), inset 0 2px 2px #fff; }
 .ic-close svg { width: 55%; fill: none; }
 .ic-card { position: absolute; inset: 0; margin: auto; width: min(440px, 80%); height: fit-content; max-height: 90%; overflow-y: auto; text-align: center; background: var(--paper); border: 2px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); padding: 16px 20px 20px; animation: pop 0.2s ease-out; }

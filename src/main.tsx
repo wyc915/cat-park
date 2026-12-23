@@ -30,6 +30,9 @@ if (import.meta.env.DEV && devQ.has('catlab')) {
 } else if (import.meta.env.DEV && devQ.has('buildlab')) {
   // 開發用的建築展示頁
   import('./dev/BuildLab').then(({ BuildLab }) => root.render(<BuildLab />))
+} else if (import.meta.env.DEV && devQ.has('jobart')) {
+  // 開發用：把各店打工的背景和零件算成圖（主控台 window.jobArt('cafe')）
+  import('./dev/clay/jobArt').then(({ jobArt }) => Object.assign(window, { jobArt }))
 } else if (import.meta.env.DEV && devQ.has('clay')) {
   // 開發用：把商品算成黏土圖（菜單上的圖片）
   import('./dev/clay/lab').then(({ ClayLab }) => root.render(<ClayLab />))
