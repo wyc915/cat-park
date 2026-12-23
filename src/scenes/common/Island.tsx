@@ -352,7 +352,17 @@ export function Lounger({ x, z, color, rot = 0 }: { x: number; z: number; color:
   )
 }
 
-/** 小鎮入口：兩根柱子、木頭橫樑，中間掛一個貝殼招牌 */
+let logo: THREE.MeshStandardMaterial | null = null
+/** 小鎮 logo（和 App 圖示同一張圖） */
+function logoMat() {
+  if (logo) return logo
+  const map = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}logo.webp`)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.anisotropy = 8
+  return (logo = new THREE.MeshStandardMaterial({ map, roughness: 0.85 }))
+}
+
+/** 小鎮入口：兩根柱子、木頭橫樑，中間掛小鎮 logo 圓牌 */
 function Gate() {
   const h = GATE.w / 2 + 0.15
   return (
@@ -369,22 +379,20 @@ function Gate() {
         </group>
       ))}
       <RoundedBox args={[h * 2 + 0.9, 0.3, 0.3]} radius={0.1} position-y={2.5} castShadow material={clay('#8fd3c0')} />
-      {/* 貝殼招牌（兩面都看得到） */}
-      <group position={[0, 2.95, 0]} rotation-x={-0.25}>
+      {/* 小鎮 logo 圓牌（兩面都看得到） */}
+      <group position={[0, 3.2, 0]} rotation-x={-0.25}>
         <mesh rotation-x={Math.PI / 2} castShadow material={clay('#fffaf0')}>
-          <cylinderGeometry args={[0.72, 0.72, 0.16, 32]} />
+          <cylinderGeometry args={[1.02, 1.02, 0.18, 48]} />
         </mesh>
-        {[-1, 1].map((s) =>
-          [-2, -1, 0, 1, 2].map((i) => (
-            <mesh key={`${s}${i}`} position={[Math.sin(i * 0.42) * 0.24, -0.22 + Math.cos(i * 0.42) * 0.3, s * 0.09]} rotation-z={-i * 0.42} scale={[0.105, 0.32 - Math.abs(i) * 0.02, 0.05]} material={clay(i % 2 ? '#f7b7a6' : '#ee8a78')}>
-              <sphereGeometry args={[1, 12, 10]} />
+        {[0, Math.PI].map((r) => (
+          <group key={r} rotation-y={r}>
+            <mesh position-z={0.09} material={clay('#f5c84f')}>
+              <torusGeometry args={[0.97, 0.055, 12, 56]} />
             </mesh>
-          )),
-        )}
-        {[-1, 1].map((s) => (
-          <mesh key={s} position={[0, -0.34, s * 0.09]} scale={[0.2, 0.09, 0.05]} material={clay('#ee8a78')}>
-            <sphereGeometry args={[1, 12, 8]} />
-          </mesh>
+            <mesh position-z={0.096} material={logoMat()}>
+              <circleGeometry args={[0.95, 56]} />
+            </mesh>
+          </group>
         ))}
       </group>
     </group>

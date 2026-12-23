@@ -1,5 +1,7 @@
 import * as THREE from 'three'
+import { prizeById } from '../data/trophies'
 import { toonMat } from '../scenes/common/materials'
+import { ribbonColor, trophyParts } from '../scenes/common/trophyParts'
 
 /** 產生配件模型；回傳的物件放在對應掛點（帽子：頭頂、臉：眼睛前、頸：胸前） */
 export function buildAccessory(id: string): { obj: THREE.Object3D; dispose: () => void } {
@@ -26,6 +28,18 @@ export function buildAccessory(id: string): { obj: THREE.Object3D; dispose: () =
     add(new THREE.TorusGeometry(0.345, 0.03, 8, 32), '#fffaf0', [0, -0.13, -0.06], [Math.PI / 2 - 0.12, 0, 0])
     add(new THREE.SphereGeometry(0.348, 12, 12, Math.PI / 2 - 0.16, 0.32, 0, Math.PI / 2), '#fffaf0', [0, -0.13, -0.06], [-0.12, 0, 0], [1.02, 0.72, 1])
     add(new THREE.SphereGeometry(0.348, 12, 12, -Math.PI / 2 - 0.16, 0.32, 0, Math.PI / 2), '#fffaf0', [0, -0.13, -0.06], [-0.12, 0, 0], [1.02, 0.72, 1])
+  }
+
+  // 賽車獎牌：緞帶項圈，獎牌垂在胸前（獎牌的幾何和材質是共用的，不用釋放）
+  const prize = prizeById(id)
+  if (prize?.kind === 'medal') {
+    add(new THREE.TorusGeometry(0.29, 0.018, 8, 56), ribbonColor(prize.track), [0, -0.03, -0.225], [Math.PI / 2 - 0.25, 0, 0])
+    const m = new THREE.Group()
+    for (const [geo, mat] of trophyParts(prize.track, 'medal')) m.add(new THREE.Mesh(geo, mat))
+    m.position.set(0, -0.057, 0.1)
+    m.rotation.x = 0.25
+    m.scale.setScalar(0.28)
+    g.add(m)
   }
 
   switch (id) {

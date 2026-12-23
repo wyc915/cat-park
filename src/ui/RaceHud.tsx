@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { NPCS } from '../data/npcs'
+import { FURNITURE } from '../data/furniture'
+import { ITEMS } from '../data/items'
 import { levelOf } from '../data/raceLevels'
 import { bestOf } from '../data/tracks'
 import { useGame } from '../store/game'
@@ -8,6 +10,7 @@ import { RACE_LAPS } from '../systems/raceField'
 import { trackOf } from '../systems/raceTrack'
 import { KART_COLORS, lapTime, leaveRace, race, startRace, useRace, type RaceResult } from '../systems/raceway'
 import { useIsTouch } from './Hud'
+import { PrizeArt } from './PrizeArt'
 
 const sec = (ms: number) => (ms / 1000).toFixed(2)
 /** 總時間：1:23.45 */
@@ -124,7 +127,16 @@ function Result({ r }: { r: RaceResult }) {
     <div className="race-hud">
       <div className="race-result card" role="dialog" aria-label="比賽成績">
         <h2>{r.pos <= 3 ? `${MEDAL[r.pos - 1]} 第 ${r.pos} 名！` : `第 ${r.pos} 名，辛苦了！`}</h2>
-        <div className="race-reward">{levelOf(r.level).name}難度・獎金 +🐟 {r.reward}{r.trophy && <em>🏆 冠軍獎盃已送到家裡的收納</em>}</div>
+        <div className="race-reward">{levelOf(r.level).name}難度・獎金 +🐟 {r.reward}</div>
+        {r.prize && (
+          <div className="race-prize">
+            <PrizeArt id={r.prize.id} />
+            <span>
+              <b>獲得{r.prize.kind === 'medal' ? ITEMS[r.prize.id].name : FURNITURE[r.prize.id].name}！</b>
+              <small>{r.prize.kind === 'medal' ? '已放進背包，可以戴在脖子上當吊飾' : '已送到家裡的收納'}</small>
+            </span>
+          </div>
+        )}
         <ol>
           {r.table.map((t, i) => (
             <li key={t.id} className={t.id === 'player' ? 'me' : ''}>

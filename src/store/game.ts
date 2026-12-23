@@ -13,7 +13,7 @@ import { sellPrice } from '../systems/market'
 import { UNIFORM_LEVEL, UNIFORMS, jobLevel, payRate } from '../systems/jobLevel'
 import { useUi } from './ui'
 
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3
 export const MAX_ENERGY = 100
 const ENERGY_REGEN_PER_HOUR = 10
 
@@ -456,13 +456,15 @@ export const useGame = create<GameState>()(
 )
 
 /** 存檔版本升級：之後改存檔結構時在這裡補轉換 */
-function migrate(data: Partial<SaveData> & { barista?: JobRecord }, from: number): Partial<SaveData> {
+export function migrate(data: Partial<SaveData> & { barista?: JobRecord }, from: number): Partial<SaveData> {
   const out: Partial<SaveData> = { ...initialData(), ...data }
   if (from < 2) {
     if (data.barista) out.jobs = { barista: data.barista }
     if (out.profile && !out.profile.wear) out.profile = { ...out.profile, wear: {} }
     delete (out as { barista?: unknown }).barista
   }
+  // 以前只有一座獎盃，第一次拿冠軍就送；現在它是海岸賽道「普通」的獎盃，已經有的就不再送一次
+  if (from < 3 && out.stats?.raceWins) out.stats = { ...out.stats, 'prize:seabreeze:normal': 1 }
   return out
 }
 

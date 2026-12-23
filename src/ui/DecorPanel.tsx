@@ -4,6 +4,7 @@ import { useUi } from '../store/ui'
 import { canPlace, gridSize, useDecorGhost } from '../scenes/home/homeGrid'
 import { confirmPlace } from '../scenes/home/HomeScene'
 import { Swatches } from './CreatorPanel'
+import { PrizeArt } from './PrizeArt'
 
 export function DecorPanel() {
   const storage = useGame((s) => s.storage)
@@ -43,7 +44,7 @@ export function DecorPanel() {
   if (sel) {
     return (
       <div className="decor card">
-        <div className="decor-title">{FURNITURE[sel.type].icon} {FURNITURE[sel.type].name}</div>
+        <div className="decor-title"><PrizeArt id={sel.type} icon={FURNITURE[sel.type].icon} /> {FURNITURE[sel.type].name}</div>
         <div className="decor-actions">
           <button
             className="btn"
@@ -72,7 +73,7 @@ export function DecorPanel() {
         <div className="item-grid">
           {owned.map((k) => (
             <button key={k} className="item" onClick={() => startNew(k)}>
-              <span className="item-icon">{FURNITURE[k].icon}</span>
+              <span className="item-icon"><PrizeArt id={k} icon={FURNITURE[k].icon} /></span>
               <span>{FURNITURE[k].name}</span>
               <em>×{storage[k]}</em>
             </button>

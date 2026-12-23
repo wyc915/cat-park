@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react'
 import { CAR_LIST, carOf, type CarId } from '../data/cars'
 import { LEVELS, levelOf } from '../data/raceLevels'
 import { TRACKS, bestOf, type TrackDef } from '../data/tracks'
+import { PRIZES, prizeKey, prizeOf } from '../data/trophies'
 import { useGame } from '../store/game'
 import { sfx } from '../systems/audio'
 import { RACE_LAPS } from '../systems/raceField'
 import { trackOf } from '../systems/raceTrack'
 import { KART_COLORS, startRace, startTrial } from '../systems/raceway'
 import { Sheet } from './Modals'
+import { PrizeArt } from './PrizeArt'
 
 const COLOR_NAMES = ['粉紅', '天藍', '蜜橘', '薄荷', '薰衣草', '珊瑚紅', '奶油', '草綠']
 
@@ -34,7 +36,7 @@ function ModePick({ pick }: { pick: (m: Mode) => void }) {
       <button className="race-pick" onClick={() => pick('race')}>
         <b>🏆 居民大賽</b>
         <span>和 7 位居民比 {RACE_LAPS} 圈，你從最後一排出發</span>
-        <small>四種難度，冠軍獎金 🐟 {LEVELS[0].reward[0]}～{LEVELS[LEVELS.length - 1].reward[0]}{stats.raceWins ? `・已拿過 ${stats.raceWins} 次第 1 名` : '・第一次拿第 1 名送冠軍獎盃'}</small>
+        <small>四種難度，冠軍獎金 🐟 {LEVELS[0].reward[0]}～{LEVELS[LEVELS.length - 1].reward[0]}・獎牌獎盃收集 {PRIZES.filter((p) => stats[prizeKey(p)]).length}／{PRIZES.length}</small>
       </button>
       <button className="race-pick" onClick={() => pick('trial')}>
         <b>⏱️ 單圈計時</b>
@@ -116,7 +118,7 @@ function TrackPick({ mode, back }: { mode: Mode; back: () => void }) {
               </button>
             ))}
           </div>
-          <p className="race-level-note">{level.note}。獎金 {level.reward.join('／')}，其餘 {level.rest}</p>
+          <p className="race-level-note">{level.note}。獎金 {level.reward.join('／')}，其餘 {level.rest}。每條賽道第一次拿冠軍，送{level.id === 'easy' ? '可以戴的獎牌' : '獎盃'}</p>
         </>
       )}
       {TRACKS.map((t) => {
@@ -128,6 +130,15 @@ function TrackPick({ mode, back }: { mode: Mode; back: () => void }) {
               <b>{t.name}</b>
               <span>{mode === 'race' ? `${RACE_LAPS} 圈` : '不限圈數'}・一圈約 {Math.round(trackOf(t.id).length)} 公尺</span>
               <small>{best ? `最佳單圈 ${(best / 100).toFixed(2)} 秒` : '還沒有紀錄'}</small>
+              {mode === 'race' && (
+                <span className="race-prizes">
+                  {LEVELS.map((l) => {
+                    const p = prizeOf(t.id, l.id)!
+                    const got = !!stats[prizeKey(p)]
+                    return <i key={l.id} className={`${got ? 'got' : ''} ${l.id === level.id ? 'now' : ''}`} title={`${l.name}${got ? '：已獲得' : '：還沒拿到'}`}><PrizeArt id={p.id} /></i>
+                  })}
+                </span>
+              )}
             </span>
           </button>
         )

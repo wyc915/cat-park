@@ -1,6 +1,8 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
+import { prizeById } from '../../data/trophies'
+import { RaceTrophy } from './RaceTrophy'
 import type * as THREE from 'three'
 import { furnFx, useLamps } from '../../systems/playerAction'
 import type { FurnitureId } from '../../data/furniture'
@@ -10,27 +12,9 @@ import { MoreFurniture } from './MoreFurniture'
 
 /** 程式化家具模型。原點在佔地中心，正面朝 +z */
 export function FurnitureModel({ type, uid }: { type: FurnitureId; uid?: string }) {
+  const prize = prizeById(type)
+  if (prize) return <RaceTrophy prize={prize} />
   switch (type) {
-    case 'raceTrophy':
-      return (
-        <group>
-          <RoundedBox args={[0.6, 0.18, 0.6]} radius={0.05} position-y={0.09} castShadow material={tm('#f6a9b8')} />
-          <RoundedBox args={[0.42, 0.14, 0.42]} radius={0.04} position-y={0.25} castShadow material={tm('#fff3e2')} />
-          <mesh position-y={0.42} castShadow material={tm('#f2c33a')}><cylinderGeometry args={[0.06, 0.13, 0.24, 16]} /></mesh>
-          <mesh position-y={0.72} castShadow material={tm('#f2c33a')}><cylinderGeometry args={[0.27, 0.13, 0.4, 24]} /></mesh>
-          <mesh position-y={0.92} castShadow material={tm('#ffdf7a')}><cylinderGeometry args={[0.3, 0.3, 0.06, 24]} /></mesh>
-          {[-1, 1].map((s) => (
-            <group key={s}>
-              <mesh position={[s * 0.28, 0.74, 0]} castShadow material={tm('#f2c33a')}><torusGeometry args={[0.11, 0.03, 8, 20]} /></mesh>
-              <mesh position={[s * 0.17, 1.03, 0]} castShadow material={tm('#f2c33a')}><coneGeometry args={[0.1, 0.2, 4]} /></mesh>
-            </group>
-          ))}
-          <mesh position={[0, 0.7, 0.2]} scale={[0.08, 0.065, 0.03]} material={tm('#fffaf0')}><sphereGeometry args={[1, 12, 8]} /></mesh>
-          {[-0.08, 0, 0.08].map((x) => (
-            <mesh key={x} position={[x, 0.8 - Math.abs(x) * 0.3, 0.225]} scale={[0.03, 0.036, 0.02]} material={tm('#fffaf0')}><sphereGeometry args={[1, 10, 8]} /></mesh>
-          ))}
-        </group>
-      )
     case 'logStool':
       return (
         <group>

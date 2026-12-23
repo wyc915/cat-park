@@ -625,6 +625,16 @@ kbd { font: 12px var(--font); background: rgba(0, 0, 0, 0.15); border-radius: 5p
 .race-result li { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; padding: 4px 8px; border-radius: 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
 .race-result li.me { background: #ffe3e8; }
 .race-result li span { color: var(--muted); }
+.prize-art { width: 1.5em; height: 1.5em; object-fit: contain; vertical-align: middle; }
+.race-prize { display: flex; align-items: center; gap: 12px; text-align: left; margin-bottom: 8px; padding: 6px 14px; border-radius: 14px; background: #fff3d6; }
+.race-prize .prize-art { width: 84px; height: 84px; }
+.race-prize b, .race-prize small { display: block; }
+.race-prize small { color: var(--muted); }
+.race-prizes { display: flex; gap: 4px; margin-top: 2px; }
+.race-prizes i { display: grid; place-items: center; width: 36px; height: 36px; border: 2px solid transparent; border-radius: 10px; background: #f8ecd9; }
+.race-prizes i.now { border-color: #f0a765; }
+.race-prizes .prize-art { width: 30px; height: 30px; filter: grayscale(1); opacity: 0.35; }
+.race-prizes .got .prize-art { filter: none; opacity: 1; }
 .race-pick { display: grid; gap: 3px; width: 100%; text-align: left; padding: 12px 16px; margin-bottom: 10px; border: 2px solid #f1d9bd; border-radius: 16px; background: #fffaf2; color: inherit; font: inherit; cursor: pointer; }
 .race-pick:hover { background: #fff1dc; }
 .race-pick b { font-size: 17px; }

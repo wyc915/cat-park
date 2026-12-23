@@ -24,7 +24,7 @@ const crown = (y = -94) => S.s(`M-36 ${y}L-42 ${y - 44}L-20 ${y - 24}L0 ${y - 54
 const jar = (col: string) => both((k) => S.l(`M${k * 22} -72C${k * 78} -92 ${k * 104} -44 ${k * 62} -14`, dark(col, 0.14), 13)) + S.s('M-26 -92L26 -92L32 -80L22 -70C24 -50 72 -36 72 18C72 62 40 88 0 88C-40 88 -72 62 -72 18C-72 -36 -24 -50 -22 -70L-32 -80Z', col) + S.l('M-70 8Q0 34 70 8', lite(col, 0.6), 7) + S.s(star(0, 48, 20), GOLD)
 const bowArrow = () => S.l('M-14 -118L-44 0L-14 118', '#fff6e4', 3.4) + ribbon(S, [[-22, -128], [22, -92], [40, -36], [32, 0], [40, 36], [22, 92], [-22, 128]], 9, 9, '#b06a42') + S.s(ell(33, 0, 11, 20), GOLD) + S.l('M-50 0L96 0', '#f2dcae', 6) + S.s(heart(0, 0, 20).replace(/^/, ''), '#f0728a').replace('<path', '<path transform="translate(108 0) rotate(-90)"') + both((k) => S.s(`M-52 0L-72 ${k * 17}L-36 ${k * 17}L-20 0Z`, '#f59b9b'))
 
-type Scene = { sky: string; ring: string; draw: () => string }
+type Scene = { sky: string; ring: string; rings?: [string, string, string]; draw: () => string }
 const SCENES: Record<ZodiacId, Scene> = {
   ari: { sky: '#f9c3b4', ring: '#8d4f77', draw: () =>
     S.s(ell(690, 420, 92), '#ffe6b8') + S.s(cloud(270, 470, 190), '#fde4dc') + hill(690, 34, '#cfe0a8', 0.4) + hill(765, 26, '#a5cd93', 2.4)
@@ -94,27 +94,36 @@ const SCENES: Record<ZodiacId, Scene> = {
 }
 const ringPath = (r: number, n: number, k: number, ph: number) => 'M-20 -20L1020 -20L1020 1020L-20 1020Z' + curve(Array.from({ length: n * 4 }, (_, i): P => { const a = (i / (n * 4)) * Math.PI * 2, q = r + Math.sin(a * n + ph) * k; return [500 + Math.cos(a) * q, 500 + Math.sin(a) * q] }), true)
 
+/** 小鎮 logo：茶茶坐在小鎮前面。App 圖示和海灘入口的招牌用同一張 */
+const house = (x: number, y: number, s: number, roof: string, flip = false) => g(x, y, s, 0, S.s('M-92 0L-92 -128L92 -128L92 0Z', '#fff6e6') + S.s('M44 -190L44 -262L76 -262L76 -170Z', '#c98a68') + S.s('M-122 -112C-126 -122 -20 -236 0 -238C20 -236 126 -122 122 -112C80 -102 -80 -102 -122 -112Z', roof)
+  + S.s(ell(0, -160, 19), '#fff0c4') + both((k) => S.s(`M${k * 46 - 24} -34L${k * 46 - 24} -72Q${k * 46} -98 ${k * 46 + 24} -72L${k * 46 + 24} -34Z`, '#ffd878')), flip)
+const LOGO: Scene = { sky: '#a9e0d6', ring: '#7c4a4a', rings: ['#fff4de', '#fbd08f', '#ef8c78'], draw: () =>
+  S.s(ell(500, 400, 250), '#ffeeb4') + S.s(cloud(250, 330, 150), '#f4fcf8') + S.s(cloud(770, 300, 130), '#f4fcf8')
+  + hill(640, 22, '#cbe7a6', 0.6) + house(244, 690, 1.2, '#ee8673', true) + house(756, 690, 1.2, '#58b3a6') + hill(700, 20, '#a3d58d', 2.4)
+  + g(500, 572, 2.6, 0, cat(S, { c: '#c98a56', c2: '#94592f', pat: 'tabby', over: S.s(ell(0, -44, 6.5, 10), '#fff8ec', { flat: true }) }) + S.s('M-88 38Q0 72 88 38L84 52Q0 88 -84 52Z', '#ec7a6c') + S.s(ell(0, 69, 15), '#f9c74f') + S.l('M-7 72L7 72', '#8a5a24', 3))
+  + hill(806, 12, '#7dc27f', 1.2) + stem(262, 862, 50, 27, '#fff6ea') + stem(738, 862, 50, 27, '#f9a9bd') + flower(S, 368, 862, 21, '#ffd666', '#f08a5c') + flower(S, 632, 862, 21, '#fff6ea') + grass(316, 872, 0.9, '#57a56b') + grass(690, 872, 0.9, '#57a56b') }
+
 /** 只有底圖；星星和連線由遊戲畫在上面（src/ui/StarChart.tsx） */
-function paperSvg(id: ZodiacId) {
-  const c = SCENES[id]
+function paperSvg(c: Scene) {
+  const R = c.rings ?? [mix(c.ring, c.sky, 0.42), mix(c.ring, c.sky, 0.18), c.ring]
   const ring = (r: number, n: number, k: number, ph: number, col: string) => `<path d="${ringPath(r, n, k, ph)}" fill="${col}" fill-rule="evenodd" stroke="${lite(col, 0.25)}" stroke-width="1.5" filter="url(#deep)"/>`
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="100%" height="100%"><defs>
 <filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="1.5" dy="4.5" stdDeviation="3.4" flood-color="${dark(c.ring, 0.4)}" flood-opacity="0.42"/></filter>
 <filter id="deep" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#1c1236" flood-opacity="0.5"/></filter>
 <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="3" seed="4" result="n"/><feDiffuseLighting in="n" surfaceScale="0.9" lighting-color="#ffffff" result="l"><feDistantLight azimuth="225" elevation="58"/></feDiffuseLighting></filter></defs>
 <rect width="1000" height="1000" fill="${c.sky}"/>${S.s(ell(500, 500, 366), lite(c.sky, 0.2))}${c.draw()}
-${ring(424, 11, 11, 0.5, mix(c.ring, c.sky, 0.42))}${ring(452, 9, 13, 2, mix(c.ring, c.sky, 0.18))}${ring(482, 12, 10, 4, c.ring)}
+${ring(424, 11, 11, 0.5, R[0])}${ring(452, 9, 13, 2, R[1])}${ring(482, 12, 10, 4, R[2])}
 <rect width="1000" height="1000" filter="url(#grain)" style="mix-blend-mode:multiply" opacity="0.5"/></svg>`
 }
 
-/** 輸出成 public/zodiac/<id>.webp 用的圖（開發時在 ?clay 的主控台呼叫 zodiacPaper('leo')） */
-export async function zodiacPaper(id: ZodiacId, w = 960) {
+/** 輸出成 public/zodiac/<id>.webp 用的圖（開發時在 ?clay 的主控台呼叫 zodiacPaper('leo')；'logo' 是小鎮 logo） */
+export async function zodiacPaper(id: ZodiacId | 'logo', w = 960, type = 'image/webp') {
   const img = new Image(w, w)
-  img.src = URL.createObjectURL(new Blob([paperSvg(id).replace('width="100%" height="100%"', `width="${w}" height="${w}"`)], { type: 'image/svg+xml' }))
+  img.src = URL.createObjectURL(new Blob([paperSvg(id === 'logo' ? LOGO : SCENES[id]).replace('width="100%" height="100%"', `width="${w}" height="${w}"`)], { type: 'image/svg+xml' }))
   await img.decode()
   const c = document.createElement('canvas')
   c.width = c.height = w
   c.getContext('2d')!.drawImage(img, 0, 0, w, w)
   URL.revokeObjectURL(img.src)
-  return c.toDataURL('image/webp', 0.88)
+  return c.toDataURL(type, 0.88)
 }

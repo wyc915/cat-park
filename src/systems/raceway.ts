@@ -5,6 +5,7 @@ import { NPCS } from '../data/npcs'
 import { levelOf, rewardOf, type LevelId } from '../data/raceLevels'
 import { RACE_KIOSK, RACE_PODIUM } from '../data/raceway'
 import { bestKey, bestOf } from '../data/tracks'
+import { prizeKey, prizeOf, type Prize } from '../data/trophies'
 import { useGame } from '../store/game'
 import { useUi } from '../store/ui'
 import { engine, raceMusic, sfx } from './audio'
@@ -22,7 +23,7 @@ export interface RaceResult {
   level: LevelId
   pos: number
   reward: number
-  trophy: boolean
+  prize: Prize | null // 第一次在這條賽道、這個難度拿冠軍的獎牌或獎盃
   table: { id: string; no: number; time: number }[]
 }
 interface RaceState {
@@ -221,12 +222,17 @@ function finishRace(order: Racer[], pos: number) {
   const g = useGame.getState()
   const level = useRace.getState().level
   const reward = rewardOf(level, pos)
-  const trophy = pos === 1 && !g.stats.raceWins
+  const won = pos === 1 ? prizeOf(useRace.getState().track, level) : undefined
+  const prize = won && !g.stats[prizeKey(won)] ? won : null
   g.addMoney(reward)
   g.bump('raceRuns')
   if (pos === 1) g.bump('raceWins')
-  if (trophy) g.addFurniture('raceTrophy')
-  race.pending = { level, pos, reward, trophy, table: order.map((r) => ({ id: r.id, no: r.no, time: finalTime(r, race.time) })) }
+  if (prize) {
+    g.bump(prizeKey(prize))
+    if (prize.kind === 'medal') g.addItem(prize.id)
+    else g.addFurniture(prize.id)
+  }
+  race.pending = { level, pos, reward, prize, table: order.map((r) => ({ id: r.id, no: r.no, time: finalTime(r, race.time) })) }
   race.ending = 2.6
   useRace.setState({ done: true, pos })
   sfx(pos <= 3 ? 'catch' : 'ding')

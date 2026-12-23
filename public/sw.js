@@ -1,8 +1,8 @@
 // 貓咪小鎮 Service Worker：快取遊戲檔案，離線也能玩
-const CACHE = 'cat-town-v2'
+const CACHE = 'cat-town-v3'
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg', './apple-touch-icon.png', './icon-192.png'])))
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './logo.webp', './apple-touch-icon.png?v=2', './icon-192.png?v=2'])))
   self.skipWaiting()
 })
 

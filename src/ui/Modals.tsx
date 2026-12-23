@@ -6,7 +6,9 @@ import { NPCS, friendshipHearts, isAtWork, type NpcAction } from '../data/npcs'
 import { SHOPS, shopToday, shopWeekday, type ShopId } from '../data/shops'
 import { SALE_RATE, dailySale, weeklyPick } from '../systems/daily'
 import { hotPicks, marketRate } from '../systems/market'
+import { prizeById } from '../data/trophies'
 import { PriceTag } from './PriceTag'
+import { PrizeArt } from './PrizeArt'
 import { RaceMenu } from './RaceMenu'
 import { ShopMenu, type Ware } from './ShopMenu'
 import { RingToss } from './RingToss'
@@ -300,7 +302,7 @@ export function startJob(jobId: string) {
 function GiftPicker({ npcId }: { npcId: string }) {
   const inv = useGame((s) => s.inventory)
   const npc = NPCS[npcId]
-  const ids = Object.keys(inv).filter((k) => inv[k] > 0 && ITEMS[k] && ITEMS[k].cat !== 'tool')
+  const ids = Object.keys(inv).filter((k) => inv[k] > 0 && ITEMS[k] && ITEMS[k].cat !== 'tool' && !prizeById(k)) // 獎牌只有一枚，不能送出去
   const give = (id: string) => {
     const liked = npc.likes.includes(id)
     const r = useGame.getState().giftTo(npcId, id, liked)
@@ -486,7 +488,7 @@ function Bag({ start }: { start?: 'sky' }) {
           <div className="row wrap">
             {(Object.keys(wear) as WearSlot[]).map((slot) => (
               <button key={slot} className="btn small" onClick={() => takeOff(slot)}>
-                {SLOT_LABEL[slot]}：{ITEMS[wear[slot]!]?.icon} {ITEMS[wear[slot]!]?.name} ✕
+                {SLOT_LABEL[slot]}：<PrizeArt id={wear[slot]!} icon={ITEMS[wear[slot]!]?.icon} /> {ITEMS[wear[slot]!]?.name} ✕
               </button>
             ))}
           </div>
@@ -507,7 +509,7 @@ function Bag({ start }: { start?: 'sky' }) {
             const it = ITEMS[id]
             return (
               <div key={id} className="list-row">
-                <span className="item-icon">{it.icon}</span>
+                <span className="item-icon"><PrizeArt id={id} icon={it.icon} /></span>
                 <div className="grow">
                   <b>{it.name} ×{inv[id]}</b>
                   <small>{it.desc}</small>
