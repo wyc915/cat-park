@@ -1,9 +1,10 @@
+import { BGMS, bgmOf } from '../data/bgm'
 import { periodOf, type Period } from './time'
 
 /**
- * 全部用 WebAudio 即時合成：不需要任何音檔。
+ * 音效用 WebAudio 即時合成；背景音樂放 public/music 的檔案，讀不到時才改用合成的。
  * - sfx()：短音效
- * - 背景音樂：依時段換調性與速度的輕柔自動作曲
+ * - 合成的背景音樂：依時段換調性與速度的輕柔自動作曲
  */
 let ctx: AudioContext | null = null
 let bgmGain: GainNode
@@ -22,100 +23,137 @@ export function setVolumes(bgm: number, sfx: number) {
   bgmGain.gain.setTargetAtTime(bgm * 0.22, ctx.currentTime, 0.2)
   sfxGain.gain.setTargetAtTime(sfx * 0.5, ctx.currentTime, 0.05)
   ambGain.gain.setTargetAtTime(sfx * 0.35, ctx.currentTime, 0.2)
-  // 比賽時小鎮音樂（含讀檔失敗時的合成音樂）淡出，換成賽道自己的音樂
+  // 賽道配樂開始放之後，小鎮音樂（含讀檔失敗時的合成音樂）才淡出，下載中不會一片安靜
   if (race) bgmGain.gain.setTargetAtTime(0, ctx.currentTime, 0.2)
   musicGain?.gain.setTargetAtTime(race || musicMode === 'off' ? 0 : bgm * 0.55, ctx.currentTime, 0.2)
   race?.gain.gain.setTargetAtTime(bgm * 0.5, ctx.currentTime, 0.2)
 }
 
-// ---------- 背景音樂：CC0 授權的 Loop Town（Fupi，OpenGameArt） ----------
+// ---------- 背景音樂 ----------
 let musicGain: GainNode | null = null
 let musicEl: HTMLAudioElement | null = null
+let town = BGMS[0]
 /** 點唱機：normal 原曲、mellow 放慢變低沉（慵懶版）、off 安靜 */
 export type MusicMode = 'normal' | 'mellow' | 'off'
 let musicMode: MusicMode = 'normal'
 export function setMusicMode(m: MusicMode) {
   musicMode = m
-  if (musicEl) {
-    musicEl.preservesPitch = false
-    musicEl.playbackRate = m === 'mellow' ? 0.8 : 1
-  }
+  setRate()
   setVolumes(vol.bgm, vol.sfx)
+}
+function setRate() {
+  if (!musicEl) return
+  musicEl.preservesPitch = false
+  // 換歌重新讀檔時，瀏覽器會改用 defaultPlaybackRate
+  musicEl.defaultPlaybackRate = musicEl.playbackRate = musicMode === 'mellow' ? 0.8 : 1
 }
 // Safari 不一定能播 ogg，那時改用 mp3
 const EXT = typeof Audio !== 'undefined' && new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3'
-const musicUrl = (name: string) => `${import.meta.env.BASE_URL}music/${name}.${EXT}`
+const musicUrl = (name: string, ext = EXT) => `${import.meta.env.BASE_URL}music/${name}.${ext}`
 
-// 賽道配樂（CC0，MintoDog）：居民大賽 Fever Stadium、最後一圈是它的加速版、單圈計時 Sunny City。進賽道才下載
+/** 換小鎮的常駐音樂（設定裡選的） */
+export function setTownMusic(id: string | undefined) {
+  const next = bgmOf(id)
+  if (next === town) return
+  town = next
+  if (!musicEl) return
+  synthOn = false
+  musicEl.src = musicUrl(town.file)
+  setRate()
+  keepPlaying()
+}
+
+/** 該有聲音卻停住時接著放：瀏覽器擋下自動播放、來電或拔耳機後被系統暫停、分頁切回來 */
+function keepPlaying() {
+  if (!ctx || document.hidden) return
+  if (ctx.state !== 'running' && !MUTED) void ctx.resume().catch(() => {})
+  if (!race && musicEl?.paused && !synthOn) void musicEl.play().catch(() => {}) // 被擋下就等下一次觸碰再試
+}
+
+// 賽道配樂（CC0，MintoDog）：居民大賽 Fever Stadium、最後一圈是它的加速版、單圈計時 Sunny City。進賽道才下載。
+// 整首解碼後用 WebAudio 播，不會被系統單獨暫停，最後一圈自動換歌也不會被手機瀏覽器擋下
 export type RaceTune = 'race' | 'final' | 'trial'
 const TUNES: Record<RaceTune, string> = { race: 'race', final: 'race-final', trial: 'trial' }
-let race: { tune: RaceTune; el: HTMLAudioElement; gain: GainNode } | null = null
-/** 換賽道配樂；null = 離開賽道，小鎮音樂從剛才的地方接著放 */
+/** 正在放的賽道配樂 */
+let race: { gain: GainNode; src: AudioBufferSourceNode } | null = null
+let asked = 0 // 第幾次要求換歌：下載完發現已經換別首（或離開）就不放
+const loaded = new Map<RaceTune, Promise<AudioBuffer>>()
+function loadTune(ac: AudioContext, tune: RaceTune) {
+  const had = loaded.get(tune)
+  if (had) return had
+  const get = async (ext: string) => {
+    const res = await fetch(musicUrl(TUNES[tune], ext))
+    if (!res.ok) throw new Error(`music ${res.status}`)
+    return ac.decodeAudioData(await res.arrayBuffer())
+  }
+  // 第一種格式讀不到或解不開就換另一種；都失敗就忘掉，下一場再試
+  const p = get(EXT).catch(() => get(EXT === 'ogg' ? 'mp3' : 'ogg'))
+  loaded.set(tune, p)
+  p.catch(() => loaded.get(tune) === p && loaded.delete(tune))
+  return p
+}
+function stopRace() {
+  if (!race || !ctx) return
+  race.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.25)
+  race.src.stop(ctx.currentTime + 1.5)
+  race = null
+}
+/** 換賽道配樂（從頭放）；null = 離開賽道，小鎮音樂從剛才的地方接著放 */
 export function raceMusic(tune: RaceTune | null) {
-  if (race?.tune === tune && tune) {
-    race.el.currentTime = 0 // 再比一場：從頭放
+  if (!ctx) return
+  const ac = ctx
+  const mine = ++asked
+  keepPlaying()
+  if (!tune) {
+    stopRace()
+    loaded.clear() // 解碼後的音樂很佔記憶體，離開賽道就放掉
+    setVolumes(vol.bgm, vol.sfx)
+    keepPlaying()
     return
   }
-  if (!ctx || (!race && !tune)) return
-  const old = race
-  race = null
-  if (old) {
-    old.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.25)
-    setTimeout(() => {
-      old.el.pause()
-      old.el.removeAttribute('src')
-      old.el.load()
-      old.gain.disconnect()
-    }, 1500)
-  }
-  if (tune) {
-    const el = new Audio(musicUrl(TUNES[tune]))
-    el.loop = true
-    const gain = ctx.createGain()
-    gain.gain.value = 0
-    ctx.createMediaElementSource(el).connect(gain)
-    gain.connect(ctx.destination)
-    race = { tune, el, gain }
-    const mine = race
-    // 檔案讀不到就放回小鎮音樂，不要整場沒聲音
-    const fail = () => {
-      if (race !== mine) return
-      race = null
+  // 準備好之前，原本的音樂繼續放；讀不到就一直放原本的
+  loadTune(ac, tune).then(
+    (buffer) => {
+      if (mine !== asked) return
+      stopRace()
+      const gain = ac.createGain()
+      gain.gain.value = 0
+      gain.connect(ac.destination)
+      const src = ac.createBufferSource()
+      src.buffer = buffer
+      src.loop = true
+      src.connect(gain)
+      src.onended = () => gain.disconnect()
+      src.start()
+      race = { gain, src }
       setVolumes(vol.bgm, vol.sfx)
-      if (!document.hidden) void musicEl?.play().catch(() => {})
-    }
-    el.addEventListener('error', fail)
-    if (!document.hidden) el.play().catch((e: Error) => e.name !== 'AbortError' && fail())
-  }
-  setVolumes(vol.bgm, vol.sfx)
-  // 小鎮音樂淡出後先停著，離開賽道再繼續
-  if (!race) void musicEl?.play().catch(() => {})
-  else setTimeout(() => race && musicEl?.pause(), 1500)
+      setTimeout(() => race && musicEl?.pause(), 1500) // 小鎮音樂淡出後先停著
+      if (tune === 'race') void loadTune(ac, 'final').catch(() => {}) // 先備好最後一圈的
+    },
+    () => {},
+  )
 }
 function startTrack() {
   if (!ctx || !musicGain) return
-  const el = new Audio(musicUrl('loop-town'))
+  const el = new Audio(musicUrl(town.file))
   musicEl = el
   el.loop = true
-  el.crossOrigin = 'anonymous'
-  // 檔案讀不到（或瀏覽器不支援 ogg）時，改回合成的音樂
-  let fellBack = false
-  const fallback = () => {
-    if (fellBack) return
-    fellBack = true
+  setRate()
+  // 檔案讀不到時，改回合成的音樂
+  el.addEventListener('error', () => {
+    synthOn = true
     startBgm()
-  }
-  el.addEventListener('error', fallback)
-  ctx.createMediaElementSource(el).connect(musicGain)
-  el.play().catch(fallback)
-  // 分頁切到背景時暫停，回來再播
-  document.addEventListener('visibilitychange', () => {
-    const on = race?.el ?? el
-    if (document.hidden) {
-      el.pause()
-      race?.el.pause()
-    } else void on.play().catch(() => {})
   })
+  ctx.createMediaElementSource(el).connect(musicGain)
+  keepPlaying()
+  // 分頁切到背景時全部暫停，回來再播
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return keepPlaying()
+    el.pause()
+    void ctx?.suspend().catch(() => {})
+  })
+  // 手機要等手指放開才算「使用者操作」，pointerdown 時還會被擋下，所以每次操作都確認一下
+  for (const e of ['pointerup', 'touchend', 'click', 'keydown'] as const) window.addEventListener(e, keepPlaying, { passive: true })
 }
 
 export function initAudio(hourGetter: () => number) {
@@ -288,14 +326,17 @@ const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12)
 let nextTime = 0
 let step = 0
 let idx = 2
+let synthOn = false // 音樂檔讀不到，正在放合成的
+let synthTimer = 0
 function startBgm() {
-  if (!ctx) return
+  if (!ctx || synthTimer) return
   nextTime = ctx.currentTime + 0.2
   const loop = () => {
     if (!ctx) return
+    if (!synthOn) return clearInterval(synthTimer), void (synthTimer = 0)
     while (nextTime < ctx.currentTime + 0.5) scheduleStep()
   }
-  setInterval(loop, 120)
+  synthTimer = window.setInterval(loop, 120)
 }
 
 function scheduleStep() {

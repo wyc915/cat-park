@@ -18,6 +18,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     fetch(req)
       .then((res) => {
+        if (res.status !== 200) return res // 音樂是分段下載的（206），不能放進快取
         const copy = res.clone()
         caches.open(CACHE).then((c) => c.put(req, copy))
         return res

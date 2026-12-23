@@ -96,7 +96,7 @@ export interface SaveData {
   recipes: string[] // 學會的手作配方
   /** 天文台望遠鏡：今天看到的星空圖，以及收集到的（id → 第一次看到的日期） */
   skyCharts: SkyCharts
-  settings: { bgm: number; sfx: number; quality?: 'auto' | 'high' | 'mid' | 'low'; camView?: 'diagonal' | 'straight'; raceColor?: string; raceCar?: CarId; raceLevel?: LevelId; raceGhost?: boolean; minimap?: boolean }
+  settings: { bgm: number; sfx: number; bgmTrack?: string; quality?: 'auto' | 'high' | 'mid' | 'low'; camView?: 'diagonal' | 'straight'; raceColor?: string; raceCar?: CarId; raceLevel?: LevelId; raceGhost?: boolean; minimap?: boolean }
 }
 
 interface GameState extends SaveData {

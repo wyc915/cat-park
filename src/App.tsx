@@ -13,7 +13,7 @@ import { WorldScene } from './scenes/WorldScene'
 import { useQuality } from './systems/quality'
 import { setThreeGetter } from './systems/capture'
 import { HomeScene } from './scenes/home/HomeScene'
-import { ambient, initAudio, setVolumes } from './systems/audio'
+import { ambient, initAudio, setTownMusic, setVolumes } from './systems/audio'
 import { todayKey } from './systems/time'
 import { makeDailyMail, makeDailyTasks } from './data/progress'
 import type { SceneId } from './store/ui'
@@ -134,6 +134,11 @@ export default function App() {
     const st = useGame.getState().settings
     setVolumes(st.bgm, st.sfx)
   }, [hydrated])
+
+  const bgmTrack = useGame((s) => s.settings.bgmTrack)
+  useEffect(() => {
+    if (hydrated) setTownMusic(bgmTrack)
+  }, [hydrated, bgmTrack])
 
   // 讀到存檔後，決定要捏貓還是直接進小鎮
   useEffect(() => {

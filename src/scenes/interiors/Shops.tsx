@@ -11,6 +11,7 @@ import type { Collider, Interactable } from '../common/types'
 import { BACK, LEFT, LOGO_SCALE, OnBackWall, Puck, ShopInterior, WALL_H, WallLogo, WarmLight, type ShopLook } from './Diorama'
 import { COUNTER_H, ClayBench, ClayCounter, ClayMug, ClayPlant, ClayStool, ClayTable, ConeProp, GlassHood, Register, TableSets } from './ClayKit'
 import { msgInteract } from './Interior'
+import { bgmOf } from '../../data/bgm'
 import { BOOTH } from '../../data/seats'
 import {
   BasketEmblem, Blob, CameraEmblem, CoffeeCupEmblem, CroissantEmblem, GlowBulb, MoonEmblem, OnsenEmblem, PlanetEmblem, Relief, RiceBowlEmblem,
@@ -219,7 +220,7 @@ const LILAC = '#b9a3dc'
 const BAR_LOOK: ShopLook = { wall: '#f6d9c0', mat: LILAC, window: { glass: 'night', z: -1.15 } }
 
 const JUKE: [MusicMode, string][] = [
-  ['normal', '小鎮散步'],
+  ['normal', ''], // 名稱用設定裡選的那首
   ['mellow', '月光下的貓尾巴（慵懶版）'],
   ['off', ''],
 ]
@@ -257,7 +258,8 @@ export function BarScene() {
         action: () => {
           playAnim('paw', -2.05, -1.1, Math.PI, 1.0)
           juke.i = (juke.i + 1) % JUKE.length
-          const [mode, name] = JUKE[juke.i]
+          const [mode, mellow] = JUKE[juke.i]
+          const name = mellow || bgmOf(useGame.getState().settings.bgmTrack).name
           setMusicMode(mode)
           sfx('click')
           emote('player', mode === 'off' ? '…' : '♪')

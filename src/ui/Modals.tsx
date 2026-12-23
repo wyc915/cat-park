@@ -1,4 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { BGMS, bgmOf } from '../data/bgm'
 import { CATALOG_ORDER, FURNITURE, STORE_ALWAYS, STORE_PER_DAY, STORE_WEEKLY } from '../data/furniture'
 import { CAT_LABEL, ITEMS, type ItemCat, type WearSlot } from '../data/items'
 import { JOBS, JOB_NAME, canStartJob } from '../data/jobs'
@@ -611,6 +612,17 @@ function Settings() {
         <span>🔔 音效</span>
         <input type="range" min={0} max={1} step={0.05} value={settings.sfx} onChange={(e) => vol('sfx', Number(e.target.value))} onPointerUp={() => sfx('ding')} className="grow" />
       </label>
+
+      <div className="field-label">小鎮常駐音樂</div>
+      <div className="bgm-list">
+        {BGMS.map((b) => (
+          <button key={b.id} className={bgmOf(settings.bgmTrack).id === b.id ? 'on' : ''} aria-pressed={bgmOf(settings.bgmTrack).id === b.id} onClick={() => useGame.getState().setSettings({ bgmTrack: b.id })}>
+            <b>{b.name}</b>
+            <small>{b.note}</small>
+          </button>
+        ))}
+      </div>
+      <p className="muted">點一下就會換歌。比賽時會放賽道自己的配樂。</p>
 
       <div className="field-label">畫質</div>
       <div className="chips row">
