@@ -169,7 +169,7 @@ const COLLIDERS: Collider[] = [
   ...PATH_COLLIDERS,
   ...KIOSK_AREA,
   ...PODIUM_AREA,
-  { kind: 'box', ...RACE_SHOW, w: 1.5, d: 2.2 },
+  { kind: 'circle', ...RACE_SHOW, r: 1.15 },
 ]
 
 /** 腳步聲 */

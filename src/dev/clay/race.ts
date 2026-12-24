@@ -143,7 +143,7 @@ export const RACE_MODELS: Record<string, M> = {
 
 const at = (id: string, p: { x: number; z: number }, w: number, dx = 0, dy = 0): Sprite => [id, raceX(p.x) + dx, raceY(p.z) + dy, w]
 export const RACE_SPRITES: Sprite[] = [
-  at('kiosk', RACE_KIOSK, 102, 13, 24), at('kart', RACE_SHOW, 72, -6, 24), at('podium', RACE_PODIUM, 88, 14, 0),
+  at('kiosk', RACE_KIOSK, 102, 13, 24), at('kart', RACE_SHOW, 78, 0, 20), at('podium', RACE_PODIUM, 88, 14, 0),
   at('wheel', WHEEL, 186, 0, 38), at('booth', BOOTH, 56, 10, 18), at('carousel', CAROUSEL, 158, 0, 36), at('ringtoss', RINGTOSS, 122, 0, 8), at('cart', CART, 116, 0, 14), at('photoboard', PHOTO_BOARD, 100, 0, 12),
   ...RACE_BENCHES.map(([x, z]) => at('bench', { x, z }, 42, 14, 14)), ['tree', 742, 262, 42], ['bush', 726, 312, 28],
   ['fishing', 290, 118, 46], ['fishing', 290, 936, 46],

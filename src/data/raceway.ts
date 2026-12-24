@@ -79,8 +79,8 @@ export const RACE_PODIUM = stageAt(...PODIUM_AT)
 /** 櫃台、頒獎台正前方 front 公尺、往右 side 公尺的位置 */
 export const kioskFront = (front: number, side = 0) => stageAt(KIOSK_AT[0] + side, KIOSK_AT[1] + front)
 export const podiumFront = (front: number, side = 0) => stageAt(PODIUM_AT[0] + side, PODIUM_AT[1] + front)
-/** 展示的卡丁車：東南角，棧橋口旁邊 */
-export const RACE_SHOW = { x: 90, z: 20.4 }
+/** 展示的卡丁車：等候區正中間 */
+export const RACE_SHOW = { x: (RACE_PLAZA.x0 + RACE_PLAZA.x1) / 2, z: 12.6 }
 /** 等候區的長椅：椅背靠西邊柵欄，面向廣場 */
 export const RACE_BENCHES: [number, number, number][] = [[82.7, 15.6, Math.PI / 2], [82.7, 19.2, Math.PI / 2]]
 /** 從小鎮過來時站的位置（棧橋口，面向報名櫃台；一直往上走就到） */
