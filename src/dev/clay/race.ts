@@ -127,7 +127,7 @@ export const RACE_MODELS: Record<string, M> = {
     for (const s of [-1, 1]) for (const z of [-0.32, 0.32]) c.cap(0.04, 0.8, CREAM, [s * 0.83, 1.4, z]); stripes(c, 2.1, 7, 1.05, PINK, [0, 1.86, 0], 0.24)
     ;[-0.6, -0.36, -0.12].forEach((x, i) => { c.cap(0.02, 0.2, CREAM, [x, 1.12, 0.2]); c.ball(0.13, [LILAC, GOLD, BLUE][i], [x, 1.32, 0.2]) }); c.puck(0.15, 0.28, RED, [0.42, 1.02, 0.16], { top: 0.2 }); for (let i = 0; i < 7; i++) c.ball(0.08, '#fff3c8', [0.42 + Math.cos(i) * 0.12, 1.34 + (i % 3) * 0.05, 0.16 + Math.sin(i) * 0.1]); return V
   },
-  photo(c) {
+  photoboard(c) {
     for (const x of [-0.72, 0.72]) c.cap(0.08, 1.7, '#e7b779', [x, 0.92, -0.1])
     c.box(1.9, 1.5, 0.14, BLUE, [0, 1.02, 0], { rad: 0.07 }); c.puck(0.34, 0.06, GOLD, [-0.05, 1.22, 0.05], { r: [HP, 0, 0] }); c.puck(0.26, 0.08, '#fff3dc', [-0.05, 1.22, 0.05], { r: [HP, 0, 0] })
     for (const x of [-0.17, 0, 0.17]) c.cone(0.07, x ? 0.17 : 0.23, GOLD, [x - 0.05, 1.54, 0.1]); c.box(1.4, 0.32, 0.12, RED, [0, 0.68, 0.1], { rad: 0.06 }); for (const x of [-0.45, 0.45]) wheelOf(c, 0.17, [x, 0.5, 0.1]); c.puck(0.12, 0.05, '#fffaf0', [0.3, 0.72, 0.14], { r: [HP, 0, 0] })
@@ -144,7 +144,7 @@ export const RACE_MODELS: Record<string, M> = {
 const at = (id: string, p: { x: number; z: number }, w: number, dx = 0, dy = 0): Sprite => [id, raceX(p.x) + dx, raceY(p.z) + dy, w]
 export const RACE_SPRITES: Sprite[] = [
   at('kiosk', RACE_KIOSK, 118, 0, 8), at('kart', { x: RACE_KIOSK.x + 3.8, z: RACE_KIOSK.z }, 72, 12, 106), at('podium', RACE_PODIUM, 112, -28, 10),
-  at('wheel', WHEEL, 186, 0, 38), at('booth', BOOTH, 56, 10, 18), at('carousel', CAROUSEL, 158, 0, 36), at('ringtoss', RINGTOSS, 122, 0, 8), at('cart', CART, 116, 0, 14), at('photo', PHOTO_BOARD, 100, 0, 12),
+  at('wheel', WHEEL, 186, 0, 38), at('booth', BOOTH, 56, 10, 18), at('carousel', CAROUSEL, 158, 0, 36), at('ringtoss', RINGTOSS, 122, 0, 8), at('cart', CART, 116, 0, 14), at('photoboard', PHOTO_BOARD, 100, 0, 12),
   ['lamp', 740, 736, 20], ['lamp', 742, 322, 20], ['bench', 762, 650, 46], ['flowers', 872, 738, 38], ['flowers', 834, 742, 32],
   ['fishing', 290, 118, 46], ['fishing', 290, 936, 46],
   ...([[196, 218, 46], [272, 192, 48], [505, 190, 46], [590, 218, 50], [672, 200, 46], [160, 300, 44], [672, 300, 46], [668, 408, 44], [164, 742, 46], [668, 650, 44], [672, 770, 48], [196, 830, 48], [282, 858, 46], [470, 862, 48], [566, 836, 46], [760, 838, 48], [832, 812, 44], [790, 196, 44]] as [number, number, number][]).map(([x, y, w]): Sprite => ['tree', x, y, w]),

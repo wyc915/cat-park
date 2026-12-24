@@ -62,11 +62,11 @@ export function nearPath(x: number, z: number, m: number) {
   return SAMPLES.some((p) => Math.hypot(p.x - x, p.z - z) < PATH_W / 2 + m)
 }
 
-/** 步道的燈柱：每隔兩公尺多一根，左右交錯 */
+/** 步道的燈柱：每隔兩公尺一根，左右交錯 */
 const POSTS = (() => {
   const out: { x: number; z: number; i: number }[] = []
-  const step = 5 // 取樣間隔（0.5m × 5 = 2.5m）
-  for (let i = 4; i < SAMPLES.length - 2; i += step) { // 從出門口幾步之後才開始，不擋柵欄門
+  const step = 4 // 取樣間隔（0.5m × 4 = 2m）
+  for (let i = 3; i < SAMPLES.length - 2; i += step) { // 從出門口幾步之後才開始，不擋柵欄門
     const p = SAMPLES[i]
     const t = CURVE.getTangentAt(i / (SAMPLES.length - 1))
     const side = (out.length % 2 ? 1 : -1) * (PATH_W / 2 + 0.8)
