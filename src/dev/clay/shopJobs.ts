@@ -3,7 +3,7 @@ import { archWindow, bigBox, LOW, succulent, twoBoxes, type F, type Job, type Lo
 import { heart, shade, type Clay, type V3 } from './kit'
 import { bean, bloom, bow, catHead, comet, coupe, duck, emptyGlass, flask, FLOWER, heap, heartCard, HP, ice, LEAF, lavender, paw, planet, pool, SKY, starPlate, swirls, towel, tub, } from './jobProps'
 import { moon } from './drinks'
-import { broccoli, carrot, fishBody, lemon, mint2, rice, strawberry, swirl, tomato } from './jobParts'
+import { broccoli, carrot, fishBody, lemon, mint2, softRice, strawberry, swirl, tomato } from './jobParts'
 import { SNACKS } from './snacks'
 import { WEAR } from './wear'
 
@@ -45,12 +45,12 @@ export const patty = (c: Clay, p: V3, s = 1) => c.at({ p, s }, (d) => { d.ball(0
 const restaurant: Job = {
   look: L('#fbcfa4', '#f2b277', '#ffecd6', '#ee9f63', '#f8d5b0', '#e9a06a', '#fff1de', '#8ccdb8'),
   sign: (c) => {
-    c.at({ p: [0, -0.7, 0], s: [1, 1, 0.45] }, (d) => { d.lathe([[0, 0], [0.4, 0], [0.45, 0.1], [0.78, 0.4], [0.9, 0.82], [0, 0.82]], '#e8854a', [0, 0, 0], { gloss: 0.25 }); rice(d, [0, 0.82, 0], 0.8, 0.62); d.ring(0.88, 0.06, '#f5a56e', [0, 0.8, 0], { r: [HP, 0, 0] }) })
+    c.at({ p: [0, -0.7, 0], s: [1, 1, 0.45] }, (d) => { d.lathe([[0, 0], [0.4, 0], [0.45, 0.1], [0.78, 0.4], [0.9, 0.82], [0, 0.82]], '#e8854a', [0, 0, 0], { gloss: 0.25 }); softRice(d, [0, 0.82, 0], 0.8, 0.62); d.ring(0.88, 0.06, '#f5a56e', [0, 0.8, 0], { r: [HP, 0, 0] }) })
     for (const x of [-0.35, 0, 0.35]) c.tube([[x, 0.72, 0.1], [x + 0.09, 0.84, 0.1], [x - 0.05, 0.98, 0.1], [x + 0.05, 1.1, 0.1]], 0.05, '#fffaf0')
   },
   plant: (c) => succulent(c, '#8ccdb8'),
   tubs: [
-    (c) => { c.ball(1, '#fffaf0', [0, 0.06, 0], { s: [1.42, 0.62, 0.7], wob: 0.02 }); for (let i = 0; i < 420; i++) { const y = c.rnd() * 0.95, a = c.rnd() * Math.PI * 2, q = Math.sqrt(1 - y * y); c.cap(0.03, 0.06, i % 4 ? '#fffaf0' : '#fff3dc', [Math.cos(a) * q * 1.42, 0.06 + y * 0.62, Math.sin(a) * q * 0.7], { r: [a * 3, a, i], wob: 0 }) } },
+    (c) => { for (const [x, z, r, h] of [[-0.72, -0.1, 0.62, 0.7], [0.74, -0.12, 0.6, 0.72], [0.02, -0.16, 0.74, 0.86], [-0.36, 0.22, 0.5, 0.74], [0.42, 0.24, 0.52, 0.7]]) c.at({ p: [x, 0.06, z], s: [1, 1, 0.8] }, (d) => softRice(d, [0, 0, 0], r, h, 0.03, 0.3)) },
     (c) => { pool(c, '#b06c32', { gloss: 0.8 }); heap(c, 5, 2, 2.4, 0.7, 0.02, (p, i) => c.box(0.26, 0.22, 0.26, ['#f58f3c', '#f7c75c', '#f7c75c', '#f58f3c', '#8fbf5a'][i % 5], [p[0], 0.4, p[2]], { rad: 0.07, r: [0.3, i, 0.2], gloss: 0.3 })) },
     (c) => { for (const [x, z] of [[-0.88, -0.3], [0, -0.32], [0.88, -0.3], [-0.46, 0.3], [0.46, 0.3]]) patty(c, [x, z > 0 ? 0.24 : 0.12, z], 1.05) },
     (c) => { for (const [z, y] of [[-0.42, 0.12], [0.0, 0.2], [0.42, 0.28]]) c.at({ p: [0, y, z], r: [0.18, 0, 0] }, (d) => { fishBody(d, [0, 0, 0], 1.18, '#6f86a6', '#f6e3cd'); for (const x of [-0.3, 0.05, 0.38]) d.tube([[x + 0.06, 0.375 - x * x * 0.12, -0.18], [x, 0.385 - x * x * 0.12, -0.05], [x - 0.06, 0.36 - x * x * 0.1, 0.1]], 0.026, '#6b4633') }) },

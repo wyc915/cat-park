@@ -1,6 +1,6 @@
 // 九家店手上成品的分層零件：每樣材料在每個位置各算一張，遊戲裡再疊起來
 // 圖名：b-容器、i-材料-位置、t-材料-位置（放最上面時的裝飾）、f-收尾-層數、x-連線、front（容器前緣）
-import { broccoli, carrot, fishBody, lemon, rice, strawberry, swirl, tomato } from './jobParts'
+import { broccoli, carrot, fishBody, lemon, softRice, strawberry, swirl, tomato } from './jobParts'
 import { bloom, bow, catHead, duck, FLOWER, heartCard, HP, LEAF, lavender, paw, SKY, starPlate, tub } from './jobProps'
 import { heart, shade, type Clay, type Opt, type P2, type V3 } from './kit'
 import { moon } from './drinks'
@@ -47,7 +47,7 @@ const cafe: LayerSet = {
 
 /* ---------- 食堂：盤子上四個位置，咖哩鋪底 ---------- */
 const plate: F = (c) => { c.lathe([[0, 0], [0.7, 0], [0.78, 0.04], [1.12, 0.2], [1.2, 0.3], [1.15, 0.33], [0.9, 0.18], [0, 0.13]], '#fff6e6', [0, 0, 0], { gloss: 0.25 }) }
-const curry: F = (c) => c.puck(0.98, 0.1, '#b06c32', [0, 0.16, 0], { gloss: 0.8, rad: 0.03 })
+const curry: F = (c) => c.puck(0.98, 0.1, '#b06c32', [0, 0.16, 0], { gloss: 0.05, rad: 0.03 })
 const SPOT: V3[] = [[-0.42, 0.22, 0.02], [0.46, 0.22, 0.12], [0.24, 0.2, -0.52], [0.0, 0.24, 0.6]]
 const dish = (f: F, s = [1, 1, 1, 0.8]) => (k: number): F => (c) => c.at({ p: SPOT[k], s: s[k] }, f)
 const restaurant: LayerSet = {
@@ -56,7 +56,7 @@ const restaurant: LayerSet = {
     'b-plate': { floor: true, f: plate },
     'i-curry-0': { under: plate, f: (c) => { curry(c); ([[0.05, 0.84, '#f58f3c'], [-0.34, 0.78, '#f7c75c'], [0.44, 0.74, '#8fbf5a'], [-0.7, 0.52, '#f58f3c'], [0.8, 0.36, '#f7c75c']] as [number, number, string][]).forEach(([x, z, k], i) => c.box(0.18, 0.15, 0.18, k, [x, 0.31, z], { rad: 0.05, r: [0.3, i, 0.2], gloss: 0.3 })) } },
     ...six({
-      rice: dish((c) => rice(c, [0, 0.12, 0], 0.5, 0.7)),
+      rice: dish((c) => softRice(c, [0, 0.12, 0], 0.5, 0.7, 0.018, 0.35)),
       patty: dish((c) => patty(c, [0, 0.03, 0], 0.95)),
       // 放在後排時墊高、立起來一點，才不會被前面的菜擋住
       fish: (k) => dish((c) => c.at(k === 2 ? { p: [0.04, 0.27, 0.02], r: [0.75, 0.12, 0] } : { p: [0, 0.12, 0], r: [0.2, 0.18, 0] }, (d) => { fishBody(d, [0, 0, 0], 0.52, '#6f86a6', '#f6e3cd'); for (const x of [-0.13, 0.02, 0.17]) d.tube([[x + 0.03, 0.168, -0.08], [x, 0.172, -0.02], [x - 0.03, 0.16, 0.05]], 0.014, '#6b4633') }))(k),
