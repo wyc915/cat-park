@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { carOf, type CarId } from '../data/cars'
 import { NPCS } from '../data/npcs'
 import { levelOf, rewardOf, type LevelId } from '../data/raceLevels'
-import { RACE_KIOSK, RACE_PODIUM } from '../data/raceway'
+import { STAGE_YAW, kioskFront, podiumFront } from '../data/raceway'
 import { bestKey, bestOf } from '../data/tracks'
 import { prizeKey, prizeOf, type Prize } from '../data/trophies'
 import { useGame } from '../store/game'
@@ -113,7 +113,7 @@ export function startRace(track: string) {
 }
 
 /** 回賽車島時站的地方：報名櫃台前 */
-export const KIOSK_SPAWN: [number, number, number] = [RACE_KIOSK.x, RACE_KIOSK.z + 2, 0]
+export const KIOSK_SPAWN: [number, number, number] = [kioskFront(2).x, kioskFront(2).z, STAGE_YAW]
 /** 下車（或離開頒獎台），回到賽車島的報名櫃台前 */
 export function leaveRace() {
   const s = useRace.getState()
@@ -200,7 +200,7 @@ function tickField(s: RaceState, dt: number) {
     resetRace()
     useUi.setState({ toast: null })
     useRace.setState({ result })
-    useUi.getState().goTo('raceway', [RACE_PODIUM.x - 3, RACE_PODIUM.z, Math.PI / 2])
+    useUi.getState().goTo('raceway', [podiumFront(3).x, podiumFront(3).z, STAGE_YAW - Math.PI])
     sfx('cheer')
     return
   }

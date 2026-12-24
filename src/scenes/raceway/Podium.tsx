@@ -5,7 +5,7 @@ import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { CatModel, type CatMotion } from '../../cat/CatModel'
 import { NPCS } from '../../data/npcs'
-import { RACE_PODIUM } from '../../data/raceway'
+import { RACE_PODIUM, STAGE_YAW, podiumFront } from '../../data/raceway'
 import { useGame } from '../../store/game'
 import { useQuality } from '../../systems/quality'
 import { pickLocals, race, useRace, type RaceResult } from '../../systems/raceway'
@@ -39,7 +39,7 @@ export function Podium({ table }: { table?: RaceResult['table'] }) {
   const signs = useMemo(() => ['1', '2', '3'].map((t) => signTexture(t, 'rgba(0,0,0,0)', '#7a5a3c', 128, 128)), [])
   useLayoutEffect(() => () => signs.forEach((t) => t.dispose()), [signs])
   return (
-    <group position={[RACE_PODIUM.x, 0, RACE_PODIUM.z]} rotation-y={-Math.PI / 2}>
+    <group position={[RACE_PODIUM.x, 0, RACE_PODIUM.z]} rotation-y={STAGE_YAW}>
       <RoundedBox args={[5, 0.16, 1.9]} radius={0.06} position-y={0.08} castShadow receiveShadow material={clay('#f6a9b8')} />
       {STEPS.map(([x, h, c], i) => (
         <group key={i} position-x={x}>
@@ -95,8 +95,10 @@ export function PodiumCam() {
     const sway = Math.sin(s.clock.elapsedTime * 0.35) * 0.5
     const d = tall ? 16.5 : 8.8
     const side = tall ? 0 : 2.1
-    camera.position.set(RACE_PODIUM.x - d, tall ? 4.2 : 2.7, RACE_PODIUM.z + side + sway)
-    camera.lookAt(RACE_PODIUM.x, tall ? -1.6 : 1.35, RACE_PODIUM.z + side)
+    const from = podiumFront(d, side + sway)
+    const to = podiumFront(0, side)
+    camera.position.set(from.x, tall ? 4.2 : 2.7, from.z)
+    camera.lookAt(to.x, tall ? -1.6 : 1.35, to.z)
   })
   return null
 }

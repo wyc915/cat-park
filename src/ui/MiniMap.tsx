@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { BUILDINGS, footD, footW } from '../data/buildings'
 import { MAP_H, MAP_W, mapX, mapY, RACE_H, raceX, raceY } from '../data/clayMap'
 import { PLAY_BOUNDS, shoreDist } from '../data/island'
-import { PIER_GAP, PLAZA_GATE, RACE_CENTER, RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, TOWN_ARCH, raceShoreDist } from '../data/raceway'
+import { PIER_GAP, PLAZA_EDGE, PLAZA_GATE, RACE_CENTER, RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, STAGE_YAW, TOWN_ARCH, raceShoreDist } from '../data/raceway'
 import { AVENUES, BRIDGES, BRIDGE_HALF, CANAL, FOUNTAIN, PATHS, PLAYGROUND, PLAZA, ROAD_HALF, STREETS, TRACK as FIELD } from '../data/townMap'
 import { shoreLine } from '../scenes/common/Island'
 import { playerPos } from '../scenes/common/Player'
@@ -58,7 +58,9 @@ function TownMap() {
 function RaceMap() {
   const land = useMemo(() => poly(shoreLine(220, raceShoreDist, 0, RACE_CENTER)), [])
   const lawn = useMemo(() => poly(shoreLine(220, raceShoreDist, RACE_LAWN, RACE_CENTER)), [])
-  const { x0, x1, z0, z1 } = RACE_PLAZA
+  const { x0, x1 } = RACE_PLAZA
+  /** 報名櫃台、頒獎台：斜斜地正對鏡頭 */
+  const turn = (p: { x: number; z: number }) => `translate(${p.x} ${p.z}) rotate(${(-STAGE_YAW * 180) / Math.PI})`
   const pierW = 3.4 * RACE_K
   return (
     <>
@@ -66,12 +68,12 @@ function RaceMap() {
       <polygon points={lawn} fill={C.grass} />
       <rect x={x1 - 0.6} y={RACE_EXIT.z - pierW / 2} width={RACE_ISLAND.cx + RACE_ISLAND.hx + 6 - x1} height={pierW} fill={C.wood} />
       <polyline points={PATH_LINE} fill="none" stroke={C.stone} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-      <rect x={x0} y={z0} width={x1 - x0} height={z1 - z0} fill={C.stone} stroke={C.line} strokeWidth={0.5} />
+      <polygon points={PLAZA_EDGE.map((p) => p.join()).join(' ')} fill={C.stone} stroke={C.line} strokeWidth={0.5} strokeLinejoin="round" />
       {/* 柵欄的出口：西邊往小樂園、東邊往棧橋 */}
       <rect x={x0 - 0.5} y={PLAZA_GATE.z0} width={1} height={PLAZA_GATE.z1 - PLAZA_GATE.z0} fill={C.stone} />
       <rect x={x1 - 0.5} y={PIER_GAP.z0} width={1} height={PIER_GAP.z1 - PIER_GAP.z0} fill={C.stone} />
-      <rect x={RACE_KIOSK.x - 1.6} y={RACE_KIOSK.z - 0.7} width={3.2} height={1.4} rx={0.4} fill={C.home} />
-      <rect x={RACE_PODIUM.x - 0.95} y={RACE_PODIUM.z - 2.5} width={1.9} height={5} rx={0.4} fill="#ffd08a" />
+      <rect x={-1.6} y={-0.7} width={3.2} height={1.4} rx={0.4} fill={C.home} transform={turn(RACE_KIOSK)} />
+      <rect x={-2.5} y={-0.95} width={5} height={1.9} rx={0.4} fill="#ffd08a" transform={turn(RACE_PODIUM)} />
       <circle cx={FUN_PLAZA.x} cy={FUN_PLAZA.z} r={FUN_PLAZA.r} fill={C.stone} />
       <circle cx={CAROUSEL.x} cy={CAROUSEL.z} r={CAROUSEL.r} fill="#ffd9e0" stroke={C.line} strokeWidth={0.5} />
       <rect x={BOOTH.x - 1} y={BOOTH.z - 1} width={2} height={2} rx={0.5} fill={C.home} />
@@ -168,7 +170,7 @@ function ClayTown() {
 
 /** 賽車島大地圖：[名字, 設施, 名牌往右, 名牌往下]（圖上的距離） */
 const RACE_SPOTS: [string, { x: number; z: number }, number, number][] = [
-  ['賽車報名', RACE_KIOSK, 0, 12], ['頒獎台', RACE_PODIUM, -28, 14], ['摩天輪', WHEEL, 0, 42], ['旋轉木馬', CAROUSEL, 0, 40],
+  ['賽車報名', RACE_KIOSK, 13, 28], ['頒獎台', RACE_PODIUM, 14, 4], ['摩天輪', WHEEL, 0, 42], ['旋轉木馬', CAROUSEL, 0, 40],
   ['套圈圈', RINGTOSS, 0, 12], ['探頭拍照', PHOTO_BOARD, 0, 16], ['點心車', CART, 0, 18],
 ]
 function ClayRace() {

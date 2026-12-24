@@ -1,5 +1,6 @@
 // 賽車島配置：x 往東、z 往南（靠鏡頭）。小鎮在東邊。賽道在另一個場景（比賽空間），島上只有廣場和小樂園
 import type { Bounds } from '../scenes/common/types'
+import { OUT_CAMS } from '../scenes/common/outdoor'
 import { SEA_Y } from './island'
 
 /**
@@ -47,18 +48,43 @@ export const RACE_LAWN = -6.5
 /** 可以踩進水裡多遠 */
 export const RACE_WADE = 1.2
 
-/** 從小鎮過來時站的位置（橋頭旁，面向廣場） */
-export const RACE_ARRIVE: [number, number, number] = [88, 17, -Math.PI / 2]
 /** 走回小鎮的觸發區 */
 export const RACE_EXIT = { x: 95.2, z: 17, w: 5.8, d: 2.6 } // 走出等候區東邊的柵欄口、踏上棧橋就回小鎮
 /** 等候區（石板廣場）的範圍；四周圍柵欄，西邊留出口通往小樂園，東邊接棧橋 */
 export const RACE_PLAZA = { x0: 81.8, x1: 92, z0: 1.8, z1: 22.2 }
 export const PLAZA_GATE = { z0: 11.45, z1: 13.45 } // 西邊出口：寬度對齊往樂園的花圃步道，柵欄兩頭貼著步道邊
 export const PIER_GAP = { z0: 15.6, z1: 18.4 } // 東邊接棧橋的開口
-/** 報名櫃台 */
-export const RACE_KIOSK = { x: 85, z: 10 }
-/** 頒獎台：背對大海、面向西邊 */
-export const RACE_PODIUM = { x: 90, z: 5 }
+/**
+ * 舞台牆：等候區的西北角切成一面斜牆，正對斜角鏡頭；報名櫃台和頒獎台並排靠著它。
+ * 按「往上」時貓會朝著鏡頭正前方走，剛好面向這兩座
+ */
+export const STAGE_YAW = Math.atan2(OUT_CAMS.diagonal[0], OUT_CAMS.diagonal[2])
+const STAGE_Z = 8.1 // 斜牆從西邊柵欄的這裡開始
+/** 斜牆有多長（到北邊柵欄為止） */
+export const STAGE_L = (STAGE_Z - RACE_PLAZA.z0) / Math.sin(STAGE_YAW)
+/** 沿著斜牆往右 side、離牆往前 front 的位置 */
+export const stageAt = (side: number, front: number) => ({
+  x: RACE_PLAZA.x0 + Math.cos(STAGE_YAW) * side + Math.sin(STAGE_YAW) * front,
+  z: STAGE_Z - Math.sin(STAGE_YAW) * side + Math.cos(STAGE_YAW) * front,
+})
+/** 等候區的外框（少了西北角的五邊形），順時針從斜牆左端開始 */
+export const PLAZA_EDGE: [number, number][] = [
+  [RACE_PLAZA.x0, STAGE_Z], [stageAt(STAGE_L, 0).x, RACE_PLAZA.z0], [RACE_PLAZA.x1, RACE_PLAZA.z0], [RACE_PLAZA.x1, RACE_PLAZA.z1], [RACE_PLAZA.x0, RACE_PLAZA.z1],
+]
+/** 報名櫃台、頒獎台：[沿牆位置, 離牆距離]，都面向鏡頭（STAGE_YAW） */
+const KIOSK_AT = [1.95, 1.1] as const
+const PODIUM_AT = [6.7, 1.15] as const
+export const RACE_KIOSK = stageAt(...KIOSK_AT)
+export const RACE_PODIUM = stageAt(...PODIUM_AT)
+/** 櫃台、頒獎台正前方 front 公尺、往右 side 公尺的位置 */
+export const kioskFront = (front: number, side = 0) => stageAt(KIOSK_AT[0] + side, KIOSK_AT[1] + front)
+export const podiumFront = (front: number, side = 0) => stageAt(PODIUM_AT[0] + side, PODIUM_AT[1] + front)
+/** 展示的卡丁車：東南角，棧橋口旁邊 */
+export const RACE_SHOW = { x: 90, z: 20.4 }
+/** 等候區的長椅：椅背靠西邊柵欄，面向廣場 */
+export const RACE_BENCHES: [number, number, number][] = [[82.7, 15.6, Math.PI / 2], [82.7, 19.2, Math.PI / 2]]
+/** 從小鎮過來時站的位置（棧橋口，面向報名櫃台；一直往上走就到） */
+export const RACE_ARRIVE: [number, number, number] = [91, 16.2, STAGE_YAW - Math.PI]
 /** 走路範圍：整座島（實際邊界由海岸線決定，見 systems/racewayWalk.ts） */
 const { cx: ICX, cz: ICZ, hx: IHX, hz: IHZ } = RACE_ISLAND
 export const RACE_WALK: Bounds = { minX: ICX - IHX - 2, maxX: ICX + IHX + 2, minZ: ICZ - IHZ - 2, maxZ: ICZ + IHZ + 2 }

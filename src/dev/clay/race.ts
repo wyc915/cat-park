@@ -1,6 +1,6 @@
 // 賽車島大地圖：地面、設施模型與擺放位置（成品是 public/map/race.webp）
 import { raceX, raceY } from '../../data/clayMap'
-import { PIER_GAP, PLAZA_GATE, RACE_CENTER, RACE_EXIT, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, raceShoreDist } from '../../data/raceway'
+import { PIER_GAP, PLAZA_EDGE, PLAZA_GATE, RACE_BENCHES, RACE_CENTER, RACE_EXIT, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, RACE_SHOW, raceShoreDist } from '../../data/raceway'
 import { shoreLine } from '../../scenes/common/Island'
 import { PATH_LINE } from '../../scenes/raceway/FunGames'
 import { BOOTH } from '../../scenes/raceway/FunPark'
@@ -36,14 +36,15 @@ export function raceGround(c: Clay) {
 
   // 等候區：石板地和奶油色柵欄
   const [ax, bx, ay, by] = [X(x0), X(x1), Y(z0), Y(z1)]
-  c.box(bx - ax, 0.06, by - ay, PATH, [(ax + bx) / 2, 0.012, (ay + by) / 2], { rad: 0.028 })
+  const edge = PLAZA_EDGE.map(([x, z]): P2 => [X(x), Y(z)])
+  c.slab(edge.map(([x, y]): P2 => [x, -y]).reverse(), 0.06, PATH, [0, -0.018, 0], { curve: false, bevel: 0.026 })
   const fence = (p: P2, q: P2) => {
     const l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(l / 0.26))
     c.tube([[p[0], 0.13, p[1]], [q[0], 0.13, q[1]]], 0.022, CREAM, { wob: 0 })
     for (let i = 0; i <= n; i++) c.cap(0.034, 0.13, CREAM, [p[0] + ((q[0] - p[0]) * i) / n, 0.09, p[1] + ((q[1] - p[1]) * i) / n])
   }
-  fence([ax, ay], [bx, ay]); fence([ax, by], [bx, by])
-  fence([ax, ay], [ax, Y(PLAZA_GATE.z0) - 0.04]); fence([ax, Y(PLAZA_GATE.z1) + 0.04], [ax, by])
+  fence(edge[0], edge[1]); fence(edge[1], edge[2]); fence([ax, by], [bx, by])
+  fence(edge[0], [ax, Y(PLAZA_GATE.z0) - 0.04]); fence([ax, Y(PLAZA_GATE.z1) + 0.04], [ax, by])
   fence([bx, ay], [bx, Y(PIER_GAP.z0)]); fence([bx, Y(PIER_GAP.z1)], [bx, by])
 
   // 回小鎮的棧橋
@@ -133,7 +134,6 @@ export const RACE_MODELS: Record<string, M> = {
     for (const x of [-0.17, 0, 0.17]) c.cone(0.07, x ? 0.17 : 0.23, GOLD, [x - 0.05, 1.54, 0.1]); c.box(1.4, 0.32, 0.12, RED, [0, 0.68, 0.1], { rad: 0.06 }); for (const x of [-0.45, 0.45]) wheelOf(c, 0.17, [x, 0.5, 0.1]); c.puck(0.12, 0.05, '#fffaf0', [0.3, 0.72, 0.14], { r: [HP, 0, 0] })
     c.cap(0.025, 0.55, CREAM, [0.52, 1.35, 0.1]); c.box(0.36, 0.27, 0.05, '#fffaf0', [0.7, 1.5, 0.1], { rad: 0.02 }); checker(c, 4, 3, 0.088, [0.7, 1.5, 0.12]); return { yaw: 0.2, pitch: 0.3 }
   },
-  lamp(c) { c.puck(0.2, 0.16, DARK, [0, 0, 0]); c.cap(0.06, 1.1, DARK, [0, 0.7, 0]); c.box(0.32, 0.36, 0.32, '#ffe49a', [0, 1.42, 0], { rad: 0.05 }); roofBox(c, 0.5, 0.2, 0.5, DARK, [0, 1.68, 0], 0.3, 0.3, 0.06); return V },
   bench(c) { for (const y of [0.38, 0.62, 0.8]) c.box(1.3, 0.12, y < 0.5 ? 0.4 : 0.1, '#d98f4a', [0, y, y < 0.5 ? 0.1 : -0.14], { rad: 0.04 }); for (const s of [-1, 1]) c.box(0.1, 0.5, 0.4, DARK, [s * 0.52, 0.22, 0.04], { rad: 0.04 }); return V },
   rocks(c) { c.ball(1, '#c6bfb4', [0, 0.2, 0], { s: [0.5, 0.34, 0.4] }); c.ball(1, '#aaa398', [0.48, 0.13, 0.15], { s: [0.32, 0.22, 0.28] }); c.ball(1, '#b9b2a8', [-0.4, 0.1, 0.24], { s: [0.24, 0.17, 0.22] }); return V },
   // 海釣：插在沙灘上的釣竿和水桶
@@ -143,9 +143,9 @@ export const RACE_MODELS: Record<string, M> = {
 
 const at = (id: string, p: { x: number; z: number }, w: number, dx = 0, dy = 0): Sprite => [id, raceX(p.x) + dx, raceY(p.z) + dy, w]
 export const RACE_SPRITES: Sprite[] = [
-  at('kiosk', RACE_KIOSK, 118, 0, 8), at('kart', { x: RACE_KIOSK.x + 3.8, z: RACE_KIOSK.z }, 72, 12, 106), at('podium', RACE_PODIUM, 112, -28, 10),
+  at('kiosk', RACE_KIOSK, 102, 13, 24), at('kart', RACE_SHOW, 72, -6, 24), at('podium', RACE_PODIUM, 88, 14, 0),
   at('wheel', WHEEL, 186, 0, 38), at('booth', BOOTH, 56, 10, 18), at('carousel', CAROUSEL, 158, 0, 36), at('ringtoss', RINGTOSS, 122, 0, 8), at('cart', CART, 116, 0, 14), at('photoboard', PHOTO_BOARD, 100, 0, 12),
-  ['lamp', 740, 736, 20], ['lamp', 742, 322, 20], ['bench', 762, 650, 46], ['flowers', 872, 738, 38], ['flowers', 834, 742, 32],
+  ...RACE_BENCHES.map(([x, z]) => at('bench', { x, z }, 42, 14, 14)), ['tree', 742, 262, 42], ['bush', 726, 312, 28],
   ['fishing', 290, 118, 46], ['fishing', 290, 936, 46],
   ...([[196, 218, 46], [272, 192, 48], [505, 190, 46], [590, 218, 50], [672, 200, 46], [160, 300, 44], [672, 300, 46], [668, 408, 44], [164, 742, 46], [668, 650, 44], [672, 770, 48], [196, 830, 48], [282, 858, 46], [470, 862, 48], [566, 836, 46], [760, 838, 48], [832, 812, 44], [790, 196, 44]] as [number, number, number][]).map(([x, y, w]): Sprite => ['tree', x, y, w]),
   ...([[232, 226, 30], [350, 196, 32], [440, 198, 30], [630, 238, 30], [728, 206, 30], [640, 330, 28], [690, 452, 28], [690, 585, 30], [640, 700, 30], [160, 660, 28], [230, 850, 30], [378, 862, 32], [520, 856, 30], [622, 852, 32], [712, 850, 30], [152, 400, 28]] as [number, number, number][]).map(([x, y, w], i): Sprite => [i % 3 ? 'bush' : 'flowers', x, y, w]),

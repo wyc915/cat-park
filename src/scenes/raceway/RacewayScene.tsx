@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import { PIER_GAP, PLAZA_GATE, RACE_CENTER, RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, RACE_WALK, TOWN_RETURN, raceGroundY, raceShoreDist, rehomeDrops } from '../../data/raceway'
+import { PIER_GAP, PLAZA_EDGE, PLAZA_GATE, RACE_BENCHES, RACE_CENTER, RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, RACE_SHOW, RACE_WALK, STAGE_L, STAGE_YAW, TOWN_RETURN, kioskFront, podiumFront, raceGroundY, raceShoreDist, rehomeDrops, stageAt } from '../../data/raceway'
 import { SEA_Y } from '../../data/island'
 import { useGame } from '../../store/game'
 import { registerInteractables, useUi } from '../../store/ui'
@@ -20,7 +20,7 @@ import { clay } from '../common/Building'
 import { Merged } from '../common/Merged'
 import { OUT_CAMS, OUT_SHADOW, RACE_CAT, RACE_K } from '../common/outdoor'
 import { Player, playerPos } from '../common/Player'
-import { BENCH_SCALE, Bench, Bush, Fence, Flowers, LampPost, Tree, tm } from '../common/Props'
+import { BENCH_SCALE, Bench, Bush, Fence, Flowers, Tree, tm } from '../common/Props'
 import { LOUNGER_S, LOUNGER_Y, Lounger, Palm, Shore, shoreLine, type ShoreSpec } from '../common/Island'
 import { Gathering, gatherInteractables } from '../common/Gathering'
 import { BugSpot, FishShadows, type Pond } from '../common/Wildlife'
@@ -114,18 +114,23 @@ const PLANTS = (() => {
 /** 可以搖的樹、蟲出沒的花叢 */
 const TREES = PLANTS.filter((p) => p.k < 0.62).map((p): [number, number, number] => [p.x, p.z, p.s])
 const BUGS = PLANTS.filter((p) => p.k >= 0.8).slice(0, 6)
-/** 等候區的長椅（面向西邊的小樂園） */
-const BENCHES: [number, number, number][] = [[83.6, 17.6, -Math.PI / 2], [83.6, 6.4, -Math.PI / 2]]
-/** 等候區四周的柵欄：西邊留出口通往小樂園，東邊接棧橋 */
+/** 等候區的石板地 */
+const FLOOR = new THREE.ShapeGeometry(new THREE.Shape(PLAZA_EDGE.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2)
+/** 等候區四周的柵欄：西北角是斜的舞台牆，西邊留出口通往小樂園，東邊接棧橋 */
 const { x0: PX0, x1: PX1, z0: PZ0, z1: PZ1 } = RACE_PLAZA
 const FENCES: [[number, number], [number, number]][] = [
-  [[PX0, PZ0], [PX1, PZ0]],
+  [PLAZA_EDGE[1], [PX1, PZ0]],
   [[PX0, PZ1], [PX1, PZ1]],
-  [[PX0, PZ0], [PX0, PLAZA_GATE.z0]],
+  [PLAZA_EDGE[0], [PX0, PLAZA_GATE.z0]],
   [[PX0, PLAZA_GATE.z1], [PX0, PZ1]],
   [[PX1, PZ0], [PX1, PIER_GAP.z0]],
   [[PX1, PIER_GAP.z1], [PX1, PZ1]],
 ]
+/** 斜放的東西用一排圓當碰撞範圍（碰撞形狀只有正的方塊和圓） */
+const row = (at: (side: number) => { x: number; z: number }, from: number, to: number, r: number, n: number): Collider[] =>
+  Array.from({ length: n }, (_, i) => ({ kind: 'circle', ...at(from + ((to - from) * i) / (n - 1)), r }))
+const KIOSK_AREA = row((s) => kioskFront(0, s), -0.95, 0.95, 0.65, 4)
+const PODIUM_AREA = row((s) => podiumFront(0, s), -1.55, 1.55, 0.95, 5)
 /** 把小鎮的東西縮成賽車島的比例，放在 (x, z) */
 function Small({ x = 0, z = 0, children }: { x?: number; z?: number; children: React.ReactNode }) {
   return <group position={[x, 0, z]} scale={RACE_K}>{children}</group>
@@ -134,7 +139,7 @@ function Small({ x = 0, z = 0, children }: { x?: number; z?: number; children: R
 /** 報名櫃台：條紋遮陽棚的小攤，招牌是方格旗 */
 function Kiosk() {
   return (
-    <group position={[RACE_KIOSK.x, 0, RACE_KIOSK.z]}>
+    <group position={[RACE_KIOSK.x, 0, RACE_KIOSK.z]} rotation-y={STAGE_YAW}>
       <RoundedBox args={[3, 1.05, 1.1]} radius={0.16} position-y={0.52} castShadow receiveShadow material={clay('#f6a9b8')} />
       <RoundedBox args={[3.3, 0.16, 1.4]} radius={0.07} position-y={1.1} castShadow material={clay('#fff3e2')} />
       {[-1, 1].map((s) => (
@@ -151,22 +156,20 @@ function Kiosk() {
   )
 }
 
-const SHOW = { x: RACE_KIOSK.x + 3.8, z: RACE_KIOSK.z } // 展示的卡丁車
 const COLLIDERS: Collider[] = [
   ...PLANTS.filter((p) => p.k < 0.8).map((p): Collider => ({ kind: 'circle', x: p.x, z: p.z, r: p.k < 0.62 ? 0.45 * p.s : 0.45 })),
   ...PALMS.map((p): Collider => ({ kind: 'circle', x: p.x, z: p.z, r: 0.3 * p.s })),
   ...ROCKS.map((p): Collider => ({ kind: 'circle', x: p.x, z: p.z, r: p.r * 0.9 })),
   ...LOUNGERS.map((p): Collider => ({ kind: 'circle', x: p.x + Math.sin(p.rot) * 0.2, z: p.z + Math.cos(p.rot) * 0.2, r: 0.85 * LOUNGER_S * RACE_K })),
   ...FENCES.map(([[ax, az], [bx, bz]]): Collider => ({ kind: 'box', x: (ax + bx) / 2, z: (az + bz) / 2, w: Math.abs(bx - ax) + 0.25, d: Math.abs(bz - az) + 0.25 })),
-  ...BENCHES.map(([x, z]): Collider => ({ kind: 'box', x, z, w: 0.5 * BENCH_SCALE * RACE_K, d: 1.45 * BENCH_SCALE * RACE_K })),
+  ...row((s) => stageAt(s, 0), 0, STAGE_L, 0.15, 36),
+  ...RACE_BENCHES.map(([x, z]): Collider => ({ kind: 'box', x, z, w: 0.5 * BENCH_SCALE * RACE_K, d: 1.45 * BENCH_SCALE * RACE_K })),
   ...FUN_COLLIDERS,
   ...GAME_COLLIDERS,
   ...PATH_COLLIDERS,
-  { kind: 'circle', x: 83, z: 20.8, r: 0.12 },
-  { kind: 'circle', x: 85.6, z: 2.6, r: 0.12 },
-  { kind: 'box', x: RACE_KIOSK.x, z: RACE_KIOSK.z, w: 3.2, d: 1.3 },
-  { kind: 'box', x: RACE_PODIUM.x, z: RACE_PODIUM.z, w: 1.8, d: 5 },
-  { kind: 'box', ...SHOW, w: 1.5, d: 2.2 },
+  ...KIOSK_AREA,
+  ...PODIUM_AREA,
+  { kind: 'box', ...RACE_SHOW, w: 1.5, d: 2.2 },
 ]
 
 /** 腳步聲 */
@@ -208,16 +211,16 @@ export function RacewayScene() {
     /** 把物件自己座標的 (lx, lz) 轉到世界座標（物件轉了 rot） */
     const at = (x: number, z: number, rot: number, lz: number) => ({ x: x + Math.sin(rot) * lz, z: z + Math.cos(rot) * lz })
     return [
-      { id: 'race-trial', label: '🏁 賽車報名', pos: { x: RACE_KIOSK.x, z: RACE_KIOSK.z + 1.6 }, r: 2, action: () => useUi.getState().setModal({ kind: 'race' }) },
-      ...BENCHES.map(([x, z, rot], i): Interactable => ({
+      { id: 'race-trial', label: '🏁 賽車報名', pos: kioskFront(1.6), r: 2, area: KIOSK_AREA, action: () => useUi.getState().setModal({ kind: 'race' }) },
+      ...RACE_BENCHES.map(([x, z, rot], i): Interactable => ({
         id: `race-bench-${i}`,
         label: '坐下來曬太陽',
         // 以長椅中心算：前後左右靠近都能坐，不用對準正前方
         pos: { x, z },
-        r: 1.75 * K,
+        r: 2.2,
         action: () => {
           sitAt({ ...at(x, z, rot, 0.05 * K), y: (0.42 * BENCH_SCALE + 0.03) * K, yaw: rot, pose: 'sit', back: at(x, z, rot, 1.05 * K) })
-          sunbathe('看著摩天輪曬太陽……呼嚕～ 體力 +8', '晚上的廣場靜悄悄的，你望著摩天輪的燈發呆。')
+          sunbathe('看著廣場曬太陽……呼嚕～ 體力 +8', '晚上的廣場靜悄悄的，你坐在長椅上吹海風。')
         },
       })),
       ...LOUNGERS.map((p, i): Interactable => ({
@@ -245,10 +248,11 @@ export function RacewayScene() {
       {
         id: 'race-podium',
         label: '站上頒獎台',
-        pos: { x: RACE_PODIUM.x - 1.7, z: RACE_PODIUM.z },
+        pos: podiumFront(1.7),
         r: 1.2,
+        area: PODIUM_AREA,
         action: () => {
-          sitAt({ x: RACE_PODIUM.x, z: RACE_PODIUM.z, y: 1.17, yaw: -Math.PI / 2, pose: 'sit', back: { x: RACE_PODIUM.x - 1.8, z: RACE_PODIUM.z } })
+          sitAt({ x: RACE_PODIUM.x, z: RACE_PODIUM.z, y: 1.17, yaw: STAGE_YAW, pose: 'sit', back: podiumFront(1.8) })
           sfx('sparkle')
           emote('player', '🏅')
           useUi.getState().showToast('站上冠軍台！去櫃台報名居民大賽，真的拿一次第一吧。')
@@ -306,12 +310,12 @@ export function RacewayScene() {
         <FunParkStatic />
         <FunGamesStatic />
         <Kiosk />
-        {/* 等候區：石板地廣場、柵欄、長椅、路燈，以及展示的卡丁車 */}
-        <mesh rotation-x={-Math.PI / 2} position={[(PX0 + PX1) / 2, 0.02, (PZ0 + PZ1) / 2]} receiveShadow material={clay('#fbe8d6')}><planeGeometry args={[PX1 - PX0 + 0.2, PZ1 - PZ0 + 0.2]} /></mesh>
+        {/* 等候區：石板地廣場、柵欄、長椅，以及展示的卡丁車 */}
+        <mesh geometry={FLOOR} position-y={0.02} receiveShadow material={clay('#fbe8d6')} />
         <Small>
-          {FENCES.map(([a, b], i) => <Fence key={i} from={[a[0] / RACE_K, a[1] / RACE_K]} to={[b[0] / RACE_K, b[1] / RACE_K]} />)}
+          {[...FENCES, [PLAZA_EDGE[0], PLAZA_EDGE[1]]].map(([a, b], i) => <Fence key={i} from={[a[0] / RACE_K, a[1] / RACE_K]} to={[b[0] / RACE_K, b[1] / RACE_K]} />)}
         </Small>
-        {BENCHES.map(([x, z, rot], i) => <Small key={`b${i}`} x={x} z={z}><Bench x={0} z={0} rot={rot} /></Small>)}
+        {RACE_BENCHES.map(([x, z, rot], i) => <Small key={`b${i}`} x={x} z={z}><Bench x={0} z={0} rot={rot} /></Small>)}
         {PALMS.map((p, i) => <Palm key={`p${i}`} x={p.x} z={p.z} s={p.s} y={raceGroundY(p.x, p.z)} />)}
         {LOUNGERS.map((p, i) => <Small key={`l${i}`} x={p.x} z={p.z}><Lounger x={0} z={0} rot={p.rot} color={CHAIR[i % CHAIR.length]} /></Small>)}
         {ROCKS.map((p, i) => (
@@ -319,11 +323,9 @@ export function RacewayScene() {
             <sphereGeometry args={[1, 18, 12]} />
           </mesh>
         ))}
-        <Small x={83} z={20.8}><LampPost x={0} z={0} /></Small>
-        <Small x={85.6} z={2.6}><LampPost x={0} z={0} /></Small>
         <Small x={PX1 - 0.6} z={RACE_EXIT.z}><Pier length={40 / RACE_K} /></Small>
       </Merged>
-      <group position={[SHOW.x, 0, SHOW.z]} rotation-y={-0.4}><Kart car={car} color={color} /></group>
+      <group position={[RACE_SHOW.x, 0, RACE_SHOW.z]} rotation-y={-0.4}><Kart car={car} color={color} /></group>
       <Gathering trees={TREES} scene="raceway" cat={RACE_CAT} />
       {SEA.map((p) => <FishShadows key={p.id} p={p} cat={RACE_CAT} />)}
       {BUGS.map((b, i) => <BugSpot key={i} id={`race-bug${i + 1}`} x={b.x} z={b.z} cat={RACE_CAT} />)}
