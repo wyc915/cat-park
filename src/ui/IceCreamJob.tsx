@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { IceCreamJobDef } from '../data/jobs'
 import { useGame } from '../store/game'
 import { sfx } from '../systems/audio'
@@ -102,12 +102,17 @@ export function IceCreamJob({ job }: { job: IceCreamJobDef }) {
   // 該放的都放了卻不一樣：客人搖搖頭，提醒怎麼改
   const wrong = phase === 'play' && !leaving && !!cone && !!first && !sending
     && (cone.scoops.length > first.order.scoops.length || (cone.scoops.length === first.order.scoops.length && (!!cone.topping || !first.order.topping || cone.scoops.some((f, i) => f !== first.order.scoops[i]))))
+  const size = n + (cone?.topping ? 1 : 0)
+  const lastSize = useRef(0)
   useEffect(() => {
+    const grew = size >= lastSize.current
+    lastSize.current = size
     if (!wrong) return
     shake()
     say('不太一樣喔，點一下甜筒拿掉最上面的')
-    sfx('fail')
-  }, [wrong])
+    if (grew) sfx('fail') // 正在一樣一樣拿掉時不用再響
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wrong, cone]) // 還是錯的時候，每次改動都再提醒
   // 第一位客人：用亮框帶著做一次
   const teach = st.served === 0 && phase === 'play' && first ? first.order : null
   const next = !teach || cone?.scoops.some((f, i) => f !== teach.scoops[i]) || (cone?.topping && cone.topping !== teach.topping) ? null

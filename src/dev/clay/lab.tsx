@@ -3,6 +3,7 @@
 import { Canvas } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { FURNITURE, type FurnitureId } from '../../data/furniture'
 import { FurnitureModel } from '../../scenes/home/FurnitureModel'
@@ -13,8 +14,8 @@ import { MODELS } from './models'
 import { raceGround, RACE_SPRITES } from './race'
 import { zodiacPaper } from '../zodiac/paper'
 
-const W = 400
-const H = 300
+const W = 560
+const H = 420
 const SS = 2
 export const PASSES = Number(new URLSearchParams(location.search).get('pass') ?? 72)
 const halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }
@@ -92,6 +93,8 @@ export function shoot(obj: THREE.Object3D, view: { yaw?: number; pitch?: number 
     const a = m.geometry.attributes.position
     for (let i = 0; i < a.count; i += Math.max(1, Math.floor(a.count / 400))) pts.push(q.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).clone())
   })
+  // 影子從正反兩面都算，底部才不會漏光
+  holder.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const x of Array.isArray(m) ? m : [m]) x.shadowSide = THREE.DoubleSide })
   const cam = new THREE.PerspectiveCamera(20, W / H, 0.5, 60)
   const yaw = view.yaw ?? 0, pitch = view.pitch ?? 0.5
   const look = new THREE.Vector3(0, ((box.max.y - box.min.y) / 2), 0)
@@ -112,12 +115,12 @@ export function shoot(obj: THREE.Object3D, view: { yaw?: number; pitch?: number 
   }
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ color: '#8a4a22', opacity: 0.42 }))
   floor.rotation.x = -Math.PI / 2
-  floor.position.y = -0.002
+  floor.position.y = 0.008 // 稍微蓋過底部，影子才會貼著物品
   floor.receiveShadow = true
   scene.add(floor)
   const sun = new THREE.DirectionalLight('#fff', 1)
   sun.castShadow = true
-  sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.mapSize.set(2048, 2048)
   Object.assign(sun.shadow.camera, { left: -2.2, right: 2.2, top: 2.2, bottom: -2.2, near: 0.5, far: 16 })
   sun.shadow.bias = -0.0006
   sun.shadow.normalBias = 0.012
@@ -140,7 +143,9 @@ export function shoot(obj: THREE.Object3D, view: { yaw?: number; pitch?: number 
       al = Math.max(0, al - 0.03) * e * f
     }
     if (al < 0.002) continue
-    for (let c = 0; c < 3; c++) img.data[d + c] = enc(sum[s + c] / PASSES / raw * 1.06)
+    // 稍微加深暗部、提高飽和，造型的起伏才看得出來
+    const px = [0, 1, 2].map((c) => sum[s + c] / PASSES / raw), lum = px[0] * 0.25 + px[1] * 0.6 + px[2] * 0.15
+    for (let c = 0; c < 3; c++) img.data[d + c] = enc(raw < 0.6 ? px[c] * 1.06 : Math.pow(Math.max(0, lum + (px[c] - lum) * 1.06), 1.11) * 1.05)
     img.data[d + 3] = al * 255
   }
   ctx.putImageData(img, 0, 0)
@@ -217,15 +222,36 @@ function board(lay: (c: Clay) => void, sprites: Sprite[], tall: number) {
 const town = () => board(ground, SPRITES, MAP_H)
 const race = () => board(raceGround, RACE_SPRITES, RACE_H)
 
+/** 遊戲裡的模型面數少：照原本的尺寸換成邊角圓滑、面數多的版本 */
+function finer(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const p = (g as THREE.BufferGeometry & { parameters?: Record<string, number> }).parameters
+  if (!p) return g
+  if (g.type === 'SphereGeometry') return new THREE.SphereGeometry(p.radius, 48, 32, p.phiStart, p.phiLength, p.thetaStart, p.thetaLength)
+  if (g.type === 'TorusGeometry') return new THREE.TorusGeometry(p.radius, p.tube, 20, 64, p.arc)
+  if (g.type === 'CapsuleGeometry') return new THREE.CapsuleGeometry(p.radius, p.height ?? p.length, 12, 32)
+  if (g.type === 'CircleGeometry') return new THREE.CircleGeometry(p.radius, p.segments > 6 ? 64 : p.segments, p.thetaStart, p.thetaLength)
+  if (g.type === 'BoxGeometry') { const m = Math.min(p.width, p.height, p.depth); return new RoundedBoxGeometry(p.width, p.height, p.depth, 5, Math.min(0.035, m * 0.4)) }
+  if ((g.type === 'CylinderGeometry' || g.type === 'ConeGeometry') && p.radialSegments > 6 && (p.thetaLength ?? 7) > 6.2) {
+    const lo = g.type === 'ConeGeometry' ? p.radius : p.radiusBottom, hi = g.type === 'ConeGeometry' ? 0 : p.radiusTop, h = p.height
+    if (p.openEnded) return new THREE.CylinderGeometry(hi, lo, h, 64, 1, true)
+    const b = Math.min(0.03, h * 0.4, Math.max(lo, hi) * 0.3), t = hi ? Math.min(b, hi * 0.6) : b * 0.7
+    const v = [new THREE.Vector2(0, -h / 2)]
+    for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI / 2; v.push(new THREE.Vector2(Math.max(0, lo - b + Math.sin(a) * b), -h / 2 + b - Math.cos(a) * b)) }
+    for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI / 2; v.push(new THREE.Vector2(Math.max(0, (hi || t) - t + Math.cos(a) * t), h / 2 - t + Math.sin(a) * t)) }
+    return new THREE.LatheGeometry([...v, new THREE.Vector2(0, h / 2)], 64)
+  }
+  return g
+}
+
 /** 遊戲裡現成的模型：換成同一套黏土材質 */
 function reclay(o: THREE.Object3D) {
   o.traverse((x) => {
     const m = x as THREE.Mesh
     if (!m.isMesh) return
+    m.geometry = finer(m.geometry)
     const conv = (a: THREE.Material) => {
       const s = a as THREE.MeshStandardMaterial
       const q = new THREE.MeshPhysicalMaterial({ color: s.color ?? '#fff', map: s.map ?? null, roughness: 0.65, sheen: 0.3, transparent: s.transparent, opacity: s.opacity, side: s.side, depthWrite: s.depthWrite, vertexColors: s.vertexColors, envMapIntensity: 0.4, emissive: s.emissive ?? '#000', emissiveIntensity: (s.emissiveIntensity ?? 0) * 0.3 })
-      if (!s.transparent) clayTexture(q, 0.02)
       return q
     }
     m.material = Array.isArray(m.material) ? m.material.map(conv) : conv(m.material)

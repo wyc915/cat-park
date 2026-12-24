@@ -1,5 +1,5 @@
 import { circle, shade, type Clay, type P2, type V3 } from './kit'
-import { CREAM, bowl, broccoli, carrot, egg, face, fishBody, lemon, mound, plate, rice, tomato, tray } from './parts'
+import { CREAM, bowl, broccoli, carrot, egg, face, fishBody, lemon, mound, plate, rice, softRice, tomato, tray } from './parts'
 
 type M = (c: Clay) => { yaw?: number; pitch?: number } | void
 const HP = Math.PI / 2
@@ -72,7 +72,7 @@ export const FOOD: Record<string, M> = {
     c.lathe([[0, 0], [0.62, 0], [0.7, 0.05], [1.02, 0.32], [1.1, 0.5], [1.06, 0.54], [1.0, 0.48], [0.9, 0.3], [0, 0.28]], '#7fc4ab', [0, 0, 0], { gloss: 0.3 })
     c.puck(0.98, 0.16, '#a8662f', [0, 0.27, 0], { gloss: 0.7, rad: 0.04 })
     c.at({ p: [0.24, 0.44, -0.16] }, (d) => {
-      rice(d, [0, 0.14, 0], 0.5, 0.92)
+      softRice(d, [0, 0.14, 0], 0.5, 0.92, 0, 0.5)
       for (const x of [-0.29, 0.29]) { d.cone(0.17, 0.32, '#fffaf0', [x, 0.44, 0.02], { r: [0, 0, -x * 1.1], wob: 0.01 }); d.cone(0.085, 0.19, '#ffb9ad', [x * 1.02, 0.47, 0.1], { r: [0.05, 0, -x * 1.1] }) }
       face(d, [0, 0.28, 0.49], 1.25)
     })
