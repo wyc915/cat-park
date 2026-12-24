@@ -73,8 +73,8 @@ export function FortuneFountain() {
       <mesh position-y={0.58} castShadow receiveShadow material={RED}><cylinderGeometry args={[0.8, 0.86, 0.2, 36]} /></mesh>
       <mesh position-y={0.68} rotation-x={Math.PI / 2} material={pale}><torusGeometry args={[0.79, 0.045, 8, 36]} /></mesh>
 
-      {/* 面向鏡頭（斜角與直角兩種視角中間） */}
-      <group position-y={0.68} rotation-y={0.5} scale={1.12} userData={{ noMerge: true }}>
+      {/* 正面朝南：直角視角下正對鏡頭 */}
+      <group position-y={0.68} scale={1.12} userData={{ noMerge: true }}>
         <group ref={cat}>
           <mesh geometry={bodyGeo} castShadow material={gold} />
           {/* 頭、耳朵 */}
