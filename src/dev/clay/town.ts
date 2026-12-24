@@ -14,7 +14,7 @@ export function roofBox(c: Clay, w: number, h: number, d: number, col: string, p
   for (let i = 0; i < a.count; i++) { const t = a.getY(i) / h + 0.5; a.setX(i, a.getX(i) * (1 + (kx - 1) * t)); a.setZ(i, a.getZ(i) * (1 + (kz - 1) * t)) }
   c.geo(g, col, { p })
 }
-export const bush = (c: Clay, p: V3, s = 1) => c.at({ p, s }, (d) => { d.ball(0.26, GREEN, [0, 0.2, 0], { wob: 0.02 }); d.ball(0.2, LEAF2, [0.22, 0.16, 0.08], { wob: 0.02 }); d.ball(0.19, LEAF2, [-0.2, 0.15, 0.1], { wob: 0.02 }) })
+export const bush = (c: Clay, p: V3, s = 1) => c.at({ p, s }, (d) => { d.ball(0.26, GREEN, [0, 0.2, 0]); d.ball(0.2, LEAF2, [0.22, 0.16, 0.08]); d.ball(0.19, LEAF2, [-0.2, 0.15, 0.1]) })
 const pane = (c: Clay, x: number, y: number, z: number, w = 0.34, h = 0.32) => {
   c.box(w + 0.1, h + 0.1, 0.08, TRIM, [x, y, z], { rad: 0.035 }); c.box(w, h, 0.09, PANE, [x, y, z + 0.015], { rad: 0.03, gloss: 0.5 })
   c.box(0.035, h, 0.1, TRIM, [x, y, z + 0.02], { rad: 0.012 }); c.box(w, 0.035, 0.1, TRIM, [x, y, z + 0.02], { rad: 0.012 })
@@ -95,7 +95,7 @@ export const TOWN: Record<string, M> = {
   salon: (c) => { house(c, { roof: '#a98fd8', iy: 0.55, is: 1.1, icon: (d) => { const k = '#fffaf0'; for (const s of [-1, 1]) { d.cap(0.06, 0.52, k, [s * 0.1, 0.55, 0.02 * s], { r: [0, 0, s * 0.45] }); d.ring(0.14, 0.05, '#ef8794', [-s * 0.21, 0.13, 0.1], {}) } d.ball(0.055, '#ffd35c', [0, 0.36, 0.08]) } }); c.at({ p: [1.0, 0.12, 0.74] }, (d) => { d.puck(0.13, 0.85, '#fffaf0', [0, 0, 0]); for (let i = 0; i < 4; i++) d.ring(0.125, 0.035, i % 2 ? '#6fa8dc' : '#ec6a68', [0, 0.15 + i * 0.19, 0], { r: [HP + 0.4, 0, 0] }); d.puck(0.17, 0.09, '#f0b0b0', [0, -0.04, 0]); d.ball(0.15, '#f0b0b0', [0, 0.9, 0], { s: [1, 0.7, 1] }) }); return V },
   greenhouse(c) {
     c.box(2.2, 0.22, 1.35, '#fbe8cf', [0, 0.11, 0], { rad: 0.06 })
-    for (let i = 0; i < 12; i++) { const x = -0.88 + (i % 6) * 0.35; c.ball(0.2, i % 2 ? GREEN : '#5fa848', [x, 0.38 + (i % 3) * 0.08, i < 6 ? 0.3 : -0.25], { wob: 0.03 }); if (i % 3 === 0) c.ball(0.07, '#f58fa4', [x, 0.58, 0.42]) }
+    for (let i = 0; i < 12; i++) { const x = -0.88 + (i % 6) * 0.35; c.ball(0.2, i % 2 ? GREEN : '#5fa848', [x, 0.38 + (i % 3) * 0.08, i < 6 ? 0.3 : -0.25]); if (i % 3 === 0) c.ball(0.07, '#f58fa4', [x, 0.58, 0.42]) }
     const arch = (z: number): V3[] => Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [Math.cos(a) * 1.02, 0.45 + Math.sin(a) ** 0.8 * 0.75, z] })
     for (const z of [-0.6, 0, 0.6]) { c.tube([[1.02, 0.2, z], ...arch(z), [-1.02, 0.2, z]], 0.05, '#fdfaf0') }
     for (const i of [1, 3, 5, 7]) { const [x, y] = arch(0)[i]; c.box(0.07, 0.07, 1.25, '#fdfaf0', [x, y, 0], { rad: 0.03 }) }
@@ -133,7 +133,7 @@ export const TOWN: Record<string, M> = {
     const g = '#f6c445'; c.at({ p: [0, 0.48, 0], s: 0.95 }, (d) => { d.ball(0.36, g, [0, 0.3, 0], { s: [1, 1, 0.9], gloss: 0.5 }); d.ball(0.36, g, [0, 0.82, 0.03], { s: [1.12, 0.9, 0.95], gloss: 0.5 }); for (const s of [-1, 1]) { d.cone(0.15, 0.24, g, [s * 0.24, 1.04, 0], { r: [0, 0, -s * 0.25], gloss: 0.5 }); d.ball(0.035, '#5b3a28', [s * 0.13, 0.84, 0.36]) } d.cap(0.1, 0.34, g, [0.42, 0.78, 0.08], { gloss: 0.5, r: [0, 0, -0.2] }); d.ball(0.13, g, [0.48, 1.05, 0.1], { gloss: 0.5 }); d.ring(0.27, 0.05, '#e0584e', [0, 0.56, 0.02], { r: [HP, 0, 0] }); d.tube([[-0.06, 0.74, 0.39], [-0.03, 0.72, 0.395], [0, 0.74, 0.4], [0.03, 0.72, 0.395], [0.06, 0.74, 0.39]], 0.012, '#5b3a28') })
     return { pitch: 0.55 }
   },
-  tree(c) { c.puck(0.13, 0.55, '#a8744a', [0, 0, 0], { top: 0.1 }); c.ball(0.5, GREEN, [0, 0.85, 0], { wob: 0.02, s: [1, 1.05, 1] }); c.ball(0.25, LEAF2, [0.28, 1.05, 0.22], { wob: 0.02 }); c.ball(0.22, LEAF2, [-0.3, 0.8, 0.3], { wob: 0.02 }); return V },
+  tree(c) { c.puck(0.13, 0.55, '#a8744a', [0, 0, 0], { top: 0.1 }); c.ball(0.5, GREEN, [0, 0.85, 0], { s: [1, 1.05, 1] }); c.ball(0.25, LEAF2, [0.28, 1.05, 0.22]); c.ball(0.22, LEAF2, [-0.3, 0.8, 0.3]); return V },
   bush(c) { bush(c, [0, 0, 0], 1); return V },
   palm(c) { c.tube([[0, 0, 0], [0.05, 0.5, 0], [0.18, 1.05, 0]], 0.08, '#b98a5a'); for (let i = 0; i < 7; i++) c.at({ p: [0.18, 1.08, 0], r: [0, i * 0.9, 0] }, (d) => d.ball(1, i % 2 ? GREEN : LEAF2, [0.33, -0.03, 0], { s: [0.38, 0.06, 0.13], r: [0, 0, -0.3] })); return V },
   parasol(c) { c.puck(0.04, 0.9, TRIM, [0, 0, 0]); c.lathe([[0.62, 0], [0.45, 0.2], [0, 0.34]], '#f08f78', [0, 0.72, 0]); c.ball(0.08, '#fff6e8', [0, 1.08, 0]); c.box(0.72, 0.1, 0.34, '#8fd0ea', [0.5, 0.07, 0.4], { rad: 0.04, r: [0, 0.3, 0] }); return V },

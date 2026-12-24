@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PLAZA_GATE, RACE_EXIT, RACE_KIOSK, RACE_PLAZA, RACE_PODIUM, raceShoreDist, rehomeDrops } from '../data/raceway'
+import { PLAZA_GATE, RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_PLAZA, RACE_PODIUM, raceShoreDist, rehomeDrops } from '../data/raceway'
 import { CAROUSEL, CART, FUN_PLAZA, PHOTO_BOARD, RINGTOSS, WHEEL } from '../scenes/raceway/layout'
 import { walkHeight } from './racewayWalk'
 
@@ -32,5 +32,16 @@ describe('縮小後的賽車島', () => {
     expect(out[1]).toBe(ground[1])
     expect(out[2]).toBe(ground[2])
     expect(rehomeDrops(out)).toBe(out)
+  })
+})
+
+describe('正方形的賽車島', () => {
+  it('島是正方形', () => expect(RACE_ISLAND.hx).toBe(RACE_ISLAND.hz))
+  it('從西門直直往左走，一路沒有東西擋著，走到小樂園正中心', () => {
+    expect((PLAZA_GATE.z0 + PLAZA_GATE.z1) / 2).toBeCloseTo(FUN_PLAZA.z)
+    // [設施, 占地半徑]；留 1 公尺給貓走
+    const near = [[CAROUSEL, CAROUSEL.r + 0.2], [CART, 1.7], [RINGTOSS, 2.1], [PHOTO_BOARD, 1.4], [WHEEL, 5.2]] as const
+    for (let x = RACE_PLAZA.x0; x >= FUN_PLAZA.x; x -= 0.25)
+      for (const [p, r] of near) expect(Math.hypot(p.x - x, p.z - FUN_PLAZA.z) - r).toBeGreaterThan(1)
   })
 })

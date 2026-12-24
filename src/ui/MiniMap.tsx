@@ -168,16 +168,16 @@ function ClayTown() {
 
 /** 賽車島大地圖：[名字, 設施, 名牌往右, 名牌往下]（圖上的距離） */
 const RACE_SPOTS: [string, { x: number; z: number }, number, number][] = [
-  ['賽車報名', RACE_KIOSK, 0, 17], ['頒獎台', RACE_PODIUM, -28, 19], ['摩天輪', WHEEL, -6, 23], ['旋轉木馬', CAROUSEL, 0, 47],
-  ['套圈圈', RINGTOSS, 2, 17], ['探頭拍照', PHOTO_BOARD, -16, 13], ['點心車', CART, 4, 23],
+  ['賽車報名', RACE_KIOSK, 0, 12], ['頒獎台', RACE_PODIUM, -28, 14], ['摩天輪', WHEEL, 0, 42], ['旋轉木馬', CAROUSEL, 0, 40],
+  ['套圈圈', RINGTOSS, 0, 12], ['探頭拍照', PHOTO_BOARD, 0, 16], ['點心車', CART, 0, 18],
 ]
 function ClayRace() {
   return (
     <>
       <image href={pic('race')} width={MAP_W} height={RACE_H} />
-      {RACE_SPOTS.map(([t, p, dx, dy]) => <Plate key={t} x={raceX(p.x) + dx} y={raceY(p.z) + dy} lines={[t]} />)}
-      <Plate x={raceX(WHEEL.x) + 98} y={raceY(WHEEL.z) + 86} lines={['售票亭']} size={18} />
-      {[108, 1328].map((y) => <Plate key={y} x={358} y={y} lines={['海釣']} size={20} />)}
+      {RACE_SPOTS.map(([t, p, dx, dy]) => <Plate key={t} x={raceX(p.x) + dx} y={raceY(p.z) + dy} lines={[t]} size={22} />)}
+      <Plate x={raceX(BOOTH.x) + 10} y={raceY(BOOTH.z) + 22} lines={['售票亭']} size={18} />
+      {[92, 910].map((y) => <Plate key={y} x={358} y={y} lines={['海釣']} size={20} />)}
       <Plate x={944} y={raceY(RACE_EXIT.z) + 40} lines={['往小鎮→']} size={20} />
     </>
   )

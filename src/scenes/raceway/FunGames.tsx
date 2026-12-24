@@ -8,7 +8,7 @@ import { act, sitAt } from '../../systems/playerAction'
 import { clay } from '../common/Building'
 import { glowMats } from '../common/SceneLighting'
 import type { Collider, Interactable } from '../common/types'
-import { PHOTO_BOARD, RINGTOSS, funAt } from './layout'
+import { FUN_PLAZA, PHOTO_BOARD, RINGTOSS } from './layout'
 export { PHOTO_BOARD, RINGTOSS }
 
 const PASTEL = ['#f6a9b8', '#ffd08a', '#a9dcc9', '#a9cdf0', '#d6bdf0']
@@ -50,8 +50,8 @@ export function gameInteractables(): Interactable[] {
 }
 
 // ---------- 花圃步道 ----------
-/** 從等候區西門往西走出來，再轉往西南，從東北角走進小樂園 */
-const WAY: [number, number][] = [[82.6, 12.45], [79.4, 12.7], [77.1, 15.2], [76.1, 18.8], [funAt(9.8, 27.2).x, funAt(9.8, 27.2).z]]
+/** 從等候區西門直直往西，走進小樂園的正中心 */
+const WAY: [number, number][] = [82.6, 80, 77.4, FUN_PLAZA.x + FUN_PLAZA.r - 0.2].map((x) => [x, FUN_PLAZA.z])
 const CURVE = new THREE.CatmullRomCurve3(WAY.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal')
 const PATH_W = 1.7
 const SAMPLES = CURVE.getSpacedPoints(Math.round(CURVE.getLength() / 0.5))
@@ -62,11 +62,11 @@ export function nearPath(x: number, z: number, m: number) {
   return SAMPLES.some((p) => Math.hypot(p.x - x, p.z - z) < PATH_W / 2 + m)
 }
 
-/** 步道的燈柱：每隔幾公尺一根，左右交錯 */
+/** 步道的燈柱：每隔兩公尺多一根，左右交錯 */
 const POSTS = (() => {
   const out: { x: number; z: number; i: number }[] = []
-  const step = 14 // 取樣間隔（0.5m × 14 = 7m）
-  for (let i = 8; i < SAMPLES.length - 2; i += step) { // 從出門口幾步之後才開始，不擋柵欄門
+  const step = 5 // 取樣間隔（0.5m × 5 = 2.5m）
+  for (let i = 4; i < SAMPLES.length - 2; i += step) { // 從出門口幾步之後才開始，不擋柵欄門
     const p = SAMPLES[i]
     const t = CURVE.getTangentAt(i / (SAMPLES.length - 1))
     const side = (out.length % 2 ? 1 : -1) * (PATH_W / 2 + 0.8)
@@ -82,7 +82,6 @@ const BULBS = (() => {
   const out: THREE.Vector3[] = []
   for (let k = 0; k + 1 < POSTS.length; k++) {
     const a = POSTS[k], b = POSTS[k + 1]
-    if (b.i - a.i > 14) continue
     const n = 9
     for (let j = 1; j < n; j++) {
       const t = j / n
@@ -98,7 +97,6 @@ const WIRES = (() => {
   const out: { p: THREE.Vector3; q: THREE.Quaternion; len: number }[] = []
   for (let k = 0; k + 1 < POSTS.length; k++) {
     const a = POSTS[k], b = POSTS[k + 1]
-    if (b.i - a.i > 14) continue
     const n = 9
     const pt = (t: number) => new THREE.Vector3(a.x + (b.x - a.x) * t, POST_H - Math.sin(t * Math.PI) * 0.55, a.z + (b.z - a.z) * t)
     for (let j = 0; j < n; j++) {

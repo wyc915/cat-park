@@ -21,9 +21,9 @@ const along = (t: [number, number][], v: number) => {
 }
 export const mapY = (z: number) => along(ROWS, z)
 
-// 賽車島：寬度一樣是 MAP_W，小樂園和等候區放大一點，空草地縮小
-export const RACE_H = 1440
-const RACE_COLS: [number, number][] = [[44, 12], [47, 45], [56, 170], [60, 235], [82, 690], [92, 900], [96, 955], [100, 988]]
-const RACE_ROWS: [number, number][] = [[-14, 30], [-10, 95], [-3, 180], [1.8, 250], [5, 366], [10, 556], [11.4, 590], [17, 715], [22.2, 825], [26.3, 915], [32.8, 1075], [36.8, 1180], [39, 1236], [43, 1290], [50, 1372], [54, 1426]]
+// 賽車島：正方形的圖，島也是正方形；小樂園和等候區放大一點，空草地縮小
+export const RACE_H = 1000
+const RACE_COLS: [number, number][] = [[40, 12], [44, 45], [50.5, 135], [54.5, 165], [75.5, 645], [81.8, 716], [92, 905], [96, 955], [100, 988]]
+const RACE_ROWS: [number, number][] = [[-17.5, 12], [-13.55, 45], [-7.05, 130], [1.8, 215], [5, 296], [10, 456], [12.45, 512], [17, 622], [22.95, 765], [31.95, 870], [38.45, 955], [42.4, 988]]
 export const raceX = (x: number) => along(RACE_COLS, x)
 export const raceY = (z: number) => along(RACE_ROWS, z)

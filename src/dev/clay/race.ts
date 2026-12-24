@@ -3,6 +3,7 @@ import { raceX, raceY } from '../../data/clayMap'
 import { PIER_GAP, PLAZA_GATE, RACE_CENTER, RACE_EXIT, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, raceShoreDist } from '../../data/raceway'
 import { shoreLine } from '../../scenes/common/Island'
 import { PATH_LINE } from '../../scenes/raceway/FunGames'
+import { BOOTH } from '../../scenes/raceway/FunPark'
 import { CAROUSEL, CART, FUN_PLAZA, PHOTO_BOARD, RINGTOSS, WHEEL } from '../../scenes/raceway/layout'
 import { HP, type M } from './drinks'
 import { GRASS, PATH, SAND, SEA, type Sprite } from './ground'
@@ -17,11 +18,11 @@ const Y = (z: number) => raceY(z) / 100
 
 export function raceGround(c: Clay) {
   const blob = (level: number): P2[] => shoreLine(150, raceShoreDist, level, RACE_CENTER).map((p): P2 => [X(p.x), -Y(p.z)]).reverse()
-  c.box(12, 0.1, 16, SEA, [5, -0.45, 7], { rad: 0.02, gloss: 0.35 })
+  c.box(12, 0.1, 12, SEA, [5, -0.45, 5], { rad: 0.02, gloss: 0.35 })
   c.slab(blob(1), 0.06, '#c9ecf6', [0, -0.41, 0], { curve: false, bevel: 0.02 })
   c.slab(blob(0), 0.26, SAND, [0, -0.38, 0], { curve: false, bevel: 0.07 })
   c.slab(blob(RACE_LAWN), 0.3, GRASS, [0, -0.3, 0], { curve: false, bevel: 0.06 })
-  for (const [x, y, l] of [[0.6, 0.45, 0.22], [2.3, 0.3, 0.2], [8.2, 0.4, 0.24], [9.5, 1.3, 0.2], [0.2, 3.4, 0.18], [0.2, 8.9, 0.18], [9.75, 10.2, 0.16], [0.6, 13.6, 0.22], [2.6, 14.05, 0.24], [5.4, 14.1, 0.2], [8.4, 13.9, 0.24], [9.6, 4.4, 0.18]]) c.tube([[x - l / 2, 0, y], [x, 0, y - 0.022], [x + l / 2, 0, y]], 0.014, '#e8fbff', { p: [0, -0.4, 0] })
+  for (const [x, y, l] of [[0.5, 0.22, 0.2], [2.7, 0.2, 0.22], [6.4, 0.2, 0.2], [9.5, 0.3, 0.2], [0.2, 2.9, 0.16], [0.2, 6.6, 0.16], [9.8, 3.4, 0.16], [9.78, 8.2, 0.16], [0.55, 9.78, 0.2], [3.3, 9.8, 0.22], [6.9, 9.8, 0.2], [9.45, 9.7, 0.2]]) c.tube([[x - l / 2, 0, y], [x, 0, y - 0.022], [x + l / 2, 0, y]], 0.014, '#e8fbff', { p: [0, -0.4, 0] })
 
   // 小樂園的圓形石板廣場
   const { x0, x1, z0, z1 } = RACE_PLAZA
@@ -35,7 +36,7 @@ export function raceGround(c: Clay) {
 
   // 等候區：石板地和奶油色柵欄
   const [ax, bx, ay, by] = [X(x0), X(x1), Y(z0), Y(z1)]
-  c.box(bx - ax, 0.06, by - ay, PATH, [(ax + bx) / 2, 0.012, (ay + by) / 2], { rad: 0.028, wob: 0.003 })
+  c.box(bx - ax, 0.06, by - ay, PATH, [(ax + bx) / 2, 0.012, (ay + by) / 2], { rad: 0.028 })
   const fence = (p: P2, q: P2) => {
     const l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(l / 0.26))
     c.tube([[p[0], 0.13, p[1]], [q[0], 0.13, q[1]]], 0.022, CREAM, { wob: 0 })
@@ -134,7 +135,7 @@ export const RACE_MODELS: Record<string, M> = {
   },
   lamp(c) { c.puck(0.2, 0.16, DARK, [0, 0, 0]); c.cap(0.06, 1.1, DARK, [0, 0.7, 0]); c.box(0.32, 0.36, 0.32, '#ffe49a', [0, 1.42, 0], { rad: 0.05 }); roofBox(c, 0.5, 0.2, 0.5, DARK, [0, 1.68, 0], 0.3, 0.3, 0.06); return V },
   bench(c) { for (const y of [0.38, 0.62, 0.8]) c.box(1.3, 0.12, y < 0.5 ? 0.4 : 0.1, '#d98f4a', [0, y, y < 0.5 ? 0.1 : -0.14], { rad: 0.04 }); for (const s of [-1, 1]) c.box(0.1, 0.5, 0.4, DARK, [s * 0.52, 0.22, 0.04], { rad: 0.04 }); return V },
-  rocks(c) { c.ball(1, '#c6bfb4', [0, 0.2, 0], { s: [0.5, 0.34, 0.4], wob: 0.04 }); c.ball(1, '#aaa398', [0.48, 0.13, 0.15], { s: [0.32, 0.22, 0.28], wob: 0.04 }); c.ball(1, '#b9b2a8', [-0.4, 0.1, 0.24], { s: [0.24, 0.17, 0.22], wob: 0.03 }); return V },
+  rocks(c) { c.ball(1, '#c6bfb4', [0, 0.2, 0], { s: [0.5, 0.34, 0.4] }); c.ball(1, '#aaa398', [0.48, 0.13, 0.15], { s: [0.32, 0.22, 0.28] }); c.ball(1, '#b9b2a8', [-0.4, 0.1, 0.24], { s: [0.24, 0.17, 0.22] }); return V },
   // 海釣：插在沙灘上的釣竿和水桶
   fishing(c) { c.puck(0.24, 0.4, BLUE, [0.3, 0, 0], { top: 0.3 }); c.puck(0.26, 0.03, '#5cbcec', [0.3, 0.38, 0], { gloss: 0.6 }); c.ball(1, '#f6a45c', [0.3, 0.5, 0], { s: [0.12, 0.17, 0.07], r: [0, 0, 0.3] }); c.tube([[-0.25, 0, 0], [-0.4, 0.75, 0], [-0.8, 1.35, 0]], 0.045, '#a86a3c'); c.tube([[-0.8, 1.35, 0], [-1.0, 0.9, 0], [-1.02, 0.42, 0]], 0.012, '#fffaf0'); c.ball(0.09, RED, [-1.02, 0.36, 0]); return V },
   flowers(c) { bush(c, [0, 0, 0], 1.1); for (let i = 0; i < 7; i++) c.ball(0.08, PASTEL[i % 5], [Math.cos(i * 2.4) * 0.28, 0.32 + (i % 3) * 0.07, 0.18 + Math.sin(i * 1.7) * 0.12]); return V },
@@ -142,12 +143,12 @@ export const RACE_MODELS: Record<string, M> = {
 
 const at = (id: string, p: { x: number; z: number }, w: number, dx = 0, dy = 0): Sprite => [id, raceX(p.x) + dx, raceY(p.z) + dy, w]
 export const RACE_SPRITES: Sprite[] = [
-  at('kiosk', RACE_KIOSK, 132, 0, 12), at('kart', { x: RACE_KIOSK.x + 3.8, z: RACE_KIOSK.z }, 80, 8, 108), at('podium', RACE_PODIUM, 126, -28, 14),
-  at('wheel', WHEEL, 196, -6, 18), at('booth', WHEEL, 58, 98, 82), at('carousel', CAROUSEL, 172, 0, 42), at('ringtoss', RINGTOSS, 132, 2, 12), at('cart', CART, 124, 4, 18), at('photo', PHOTO_BOARD, 104, -16, 8),
-  ['lamp', 716, 808, 20], ['lamp', 716, 350, 20], ['bench', 735, 728, 48], ['flowers', 862, 806, 40], ['flowers', 822, 810, 34],
-  ['fishing', 290, 134, 50], ['fishing', 290, 1354, 50],
-  ...([[330, 262, 50], [430, 240, 46], [545, 256, 52], [650, 240, 46], [232, 292, 48], [385, 320, 50], [505, 345, 48], [620, 320, 50], [215, 430, 50], [330, 455, 46], [455, 480, 50], [575, 455, 48], [205, 575, 48], [310, 600, 46], [205, 745, 46], [200, 905, 46], [235, 1040, 48], [262, 1165, 46], [770, 850, 46], [765, 1030, 46], [788, 1130, 44], [700, 1190, 46], [560, 1212, 44]] as [number, number, number][]).map(([x, y, w]): Sprite => ['tree', x, y + (y > 300 ? 62 : 0), w]),
-  ...([[282, 268, 32], [490, 268, 32], [600, 280, 32], [280, 380, 34], [560, 380, 30], [400, 410, 32], [250, 510, 32], [390, 555, 34], [640, 420, 30], [235, 660, 32], [205, 820, 30], [215, 980, 32], [320, 1190, 32], [630, 1204, 34], [770, 1172, 30], [800, 960, 30], [765, 930, 28]] as [number, number, number][]).map(([x, y, w], i): Sprite => [i % 3 ? 'bush' : 'flowers', x, y + (y > 300 ? 62 : 0), w]),
-  ...([[120, 330, 54], [105, 690, 50], [118, 1130, 54], [440, 1362, 50], [660, 1360, 54], [845, 1292, 50], [905, 980, 50], [560, 132, 50], [928, 470, 46], [720, 130, 46]] as [number, number, number][]).map(([x, y, w]): Sprite => ['palm', x, y, w]),
-  ['parasol', 105, 520, 54], ['parasol', 108, 910, 54], ['parasol', 550, 1362, 50], ['rocks', 110, 190, 56], ['rocks', 120, 1312, 56], ['rocks', 892, 1200, 48], ['rocks', 880, 168, 46],
+  at('kiosk', RACE_KIOSK, 118, 0, 8), at('kart', { x: RACE_KIOSK.x + 3.8, z: RACE_KIOSK.z }, 72, 12, 106), at('podium', RACE_PODIUM, 112, -28, 10),
+  at('wheel', WHEEL, 186, 0, 38), at('booth', BOOTH, 56, 10, 18), at('carousel', CAROUSEL, 158, 0, 36), at('ringtoss', RINGTOSS, 122, 0, 8), at('cart', CART, 116, 0, 14), at('photo', PHOTO_BOARD, 100, 0, 12),
+  ['lamp', 740, 736, 20], ['lamp', 742, 322, 20], ['bench', 762, 650, 46], ['flowers', 872, 738, 38], ['flowers', 834, 742, 32],
+  ['fishing', 290, 118, 46], ['fishing', 290, 936, 46],
+  ...([[196, 218, 46], [272, 192, 48], [505, 190, 46], [590, 218, 50], [672, 200, 46], [160, 300, 44], [672, 300, 46], [668, 408, 44], [164, 742, 46], [668, 650, 44], [672, 770, 48], [196, 830, 48], [282, 858, 46], [470, 862, 48], [566, 836, 46], [760, 838, 48], [832, 812, 44], [790, 196, 44]] as [number, number, number][]).map(([x, y, w]): Sprite => ['tree', x, y, w]),
+  ...([[232, 226, 30], [350, 196, 32], [440, 198, 30], [630, 238, 30], [728, 206, 30], [640, 330, 28], [690, 452, 28], [690, 585, 30], [640, 700, 30], [160, 660, 28], [230, 850, 30], [378, 862, 32], [520, 856, 30], [622, 852, 32], [712, 850, 30], [152, 400, 28]] as [number, number, number][]).map(([x, y, w], i): Sprite => [i % 3 ? 'bush' : 'flowers', x, y, w]),
+  ...([[92, 300, 48], [95, 560, 48], [94, 800, 48], [410, 930, 48], [650, 932, 50], [820, 928, 46], [922, 830, 46], [560, 112, 46], [730, 108, 46], [930, 400, 42]] as [number, number, number][]).map(([x, y, w]): Sprite => ['palm', x, y, w]),
+  ['parasol', 92, 430, 50], ['parasol', 92, 690, 50], ['rocks', 100, 128, 50], ['rocks', 104, 908, 50], ['rocks', 902, 912, 46], ['rocks', 896, 124, 44],
 ]

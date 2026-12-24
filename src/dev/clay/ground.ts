@@ -14,7 +14,7 @@ export function ground(c: Clay) {
   const lawn = (x0: number, y0: number, x1: number, y1: number, rad = 0.13) => {
     const q: P2[] = []
     for (const [cx, cy, a0] of [[x1 - rad, y1 - rad, 0], [x0 + rad, y1 - rad, 1], [x0 + rad, y0 + rad, 2], [x1 - rad, y0 + rad, 3]]) for (let i = 0; i <= 8; i++) { const a = (a0 + i / 8) * Math.PI / 2; q.push([cx + Math.cos(a) * rad, -(cy + Math.sin(a) * rad)]) }
-    c.slab(q, 0.3, GRASS, [0, -0.3, 0], { curve: false, bevel: 0.05, wob: 0.004 })
+    c.slab(q, 0.3, GRASS, [0, -0.3, 0], { curve: false, bevel: 0.05 })
   }
   const [n, s] = AVENUES.map(([z]) => [Y(z - ROAD_HALF), Y(z + ROAD_HALF)])
   const [w, e] = STREETS.map(([x]) => [X(x - ROAD_HALF), X(x + ROAD_HALF)])
@@ -32,7 +32,7 @@ export function ground(c: Clay) {
   c.box(12, 0.1, 3, SEA, [5, -0.39, 14.3], { rad: 0.02, gloss: 0.35 })
   for (const [x, y, l, k] of [[1.1, 9.12, 0.2, 0], [2.6, 9.32, 0.24, 0], [4.55, 9.1, 0.2, 0], [5.3, 9.34, 0.24, 0], [7.4, 9.1, 0.22, 0], [8.9, 9.3, 0.24, 0], [0.7, 13.95, 0.2, 1], [2.3, 14.22, 0.24, 1], [6.3, 14.28, 0.22, 1], [7.7, 14.2, 0.2, 1], [9.4, 13.98, 0.2, 1], [4.2, 14.26, 0.18, 1]]) c.tube([[x - l / 2, 0, y], [x, 0, y - 0.022], [x + l / 2, 0, y]], 0.014, '#e8fbff', { p: [0, k ? -0.345 : -0.222, 0] })
   // 石板步道：微微凸起的一整條
-  const path = (x0: number, y0: number, x1: number, y1: number, k = 0) => c.box(x1 - x0, 0.05, y1 - y0, PATH, [(x0 + x1) / 2, 0.004 + k * 0.003, (y0 + y1) / 2], { rad: 0.024, wob: 0.003 })
+  const path = (x0: number, y0: number, x1: number, y1: number, k = 0) => c.box(x1 - x0, 0.05, y1 - y0, PATH, [(x0 + x1) / 2, 0.004 + k * 0.003, (y0 + y1) / 2], { rad: 0.024 })
   const fx = X(FOUNTAIN.x), fy = Y(FOUNTAIN.z), [b0, b1] = BRIDGES.map(X)
   path(fx - 0.15, n[1] + 0.03, fx + 0.15, s[0] - 0.03)
   path(w[1] + 0.22, fy - 0.13, e[0] - 0.22, fy + 0.13, 1)

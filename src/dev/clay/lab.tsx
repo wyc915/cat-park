@@ -7,7 +7,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { FURNITURE, type FurnitureId } from '../../data/furniture'
 import { FurnitureModel } from '../../scenes/home/FurnitureModel'
-import { Clay, clayTexture } from './kit'
+import { Clay } from './kit'
 import { MAP_H, MAP_W, RACE_H } from '../../data/clayMap'
 import { ground, SPRITES, type Sprite } from './ground'
 import { MODELS } from './models'
@@ -165,8 +165,6 @@ function board(lay: (c: Clay) => void, sprites: Sprite[], tall: number) {
   const w = 1200, h = Math.round((tall / MAP_W) * w)
   const c = new Clay()
   lay(c)
-  // 地面很大一片，黏土紋路要比商品細
-  c.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = (m.material as THREE.Material).clone(); clayTexture(m.material, 0.013) } })
   const scene = new THREE.Scene()
   scene.environment = env
   scene.environmentIntensity = 0.45

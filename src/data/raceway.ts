@@ -25,16 +25,16 @@ export const RACE_CTRL: [number, number][] = [
   [35.9, -20.4], [39.3, -18.3], [42.2, -15.6],
 ]
 
-/** 島的中心、半寬、半深（圓角矩形）。東岸在 x ≈ 96，棧橋從那裡接回小鎮 */
-export const RACE_ISLAND = { cx: 72, cz: 20, hx: 24, hz: 30, r: 14 }
+/** 島的中心、半寬、半深（圓角正方形）。東岸在 x ≈ 96，棧橋從那裡接回小鎮；南北中線就是等候區西門的步道 */
+export const RACE_ISLAND = { cx: 70, cz: 12.45, hx: 26, hz: 26, r: 9 }
 
-/** 離賽車島海岸線的距離：負的在岸上，正的在海裡（圓角長方形，邊緣微微起伏，和小鎮一樣） */
+/** 離賽車島海岸線的距離：負的在岸上，正的在海裡（圓角正方形，邊緣微微起伏，比小鎮平緩，看得出是正方形） */
 export function raceShoreDist(x: number, z: number) {
   const { cx, cz, hx, hz, r } = RACE_ISLAND
   const qx = Math.abs(x - cx) - hx + r
   const qz = Math.abs(z - cz) - hz + r
   const d = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r
-  return d + Math.sin(x * 0.21 + 2) * 0.45 + Math.sin(z * 0.27 + 1) * 0.4 + Math.sin((x - z) * 0.11) * 0.4
+  return d + Math.sin(x * 0.21 + 2) * 0.25 + Math.sin(z * 0.27 + 1) * 0.25 + Math.sin((x - z) * 0.11) * 0.15
 }
 /** 地面高度：靠海的沙灘慢慢往下斜，進到水裡更深 */
 export function raceGroundY(x: number, z: number) {
