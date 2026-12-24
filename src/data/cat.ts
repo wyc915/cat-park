@@ -79,7 +79,6 @@ export const FUR_COLORS: { name: string; hex: string }[] = [
   { name: '黑', hex: '#2e2a2b' },
 ]
 
-export const WHITE_FUR = '#f7f3ec'
 /** 麻糬貓的奶油色肚子、嘴邊、白色斑塊 */
 export const CREAM_FUR = '#f4e8d4'
 

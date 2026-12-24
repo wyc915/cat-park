@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect } from 'react'
 import type { IceCreamJobDef } from '../data/jobs'
 import { useGame } from '../store/game'
-import { useUi } from '../store/ui'
 import { sfx } from '../systems/audio'
 import {
-  addScoop, addTopping, deliver, FLAVORS, MAX_SCOOPS, newShift, sameCone, shiftDone, takeCone, undo,
-  type Cone, type Customer, type Flavor, type IceState, type Topping,
+  addScoop, addTopping, deliver, FLAVORS, MAX_SCOOPS, newShift, sameCone, takeCone, undo,
+  type Cone, type Flavor, type IceState, type Topping,
 } from '../systems/iceCream'
-import { CustomerStage, H, JobLevelNote, residents, SEND_MS, Spot, W } from './JobStage'
+import { JobFrame, residents, Spot, useAutoSend, useShift } from './JobStage'
 
 // 整個畫面照示意圖重製：座標就是示意圖的像素（1672 × 941），圖片在 public/icecream
 const TIP = { x: 833, y: 588 } // 甜筒插在底座上的位置
@@ -88,69 +87,24 @@ const BOX: Record<Topping, { x: number; y: number; w: number; h: number; name: s
 
 export function IceCreamJob({ job }: { job: IceCreamJobDef }) {
   const shifts = useGame((s) => s.jobs[job.id]?.shifts ?? 0)
-  const [phase, setPhase] = useState<'intro' | 'play' | 'result'>('intro')
-  const [st, setSt] = useState<IceState>(openShift)
-  const [hint, setHint] = useState<{ text: string; id: number } | null>(null)
-  const [mood, setMood] = useState<{ slot: number; kind: 'no'; id: number } | null>(null)
-  const [leaving, setLeaving] = useState<{ cust: Customer; id: number } | null>(null)
-  const [coins, setCoins] = useState<{ id: number; pay: number }[]>([])
-  const paid = useRef(false)
-  const stRef = useRef(st)
-  stRef.current = st
-
-  const say = (text: string) => setHint({ text, id: Math.random() })
-  const shake = (slot: number) => {
-    const id = Math.random()
-    setMood({ slot, kind: 'no', id })
-    setTimeout(() => setMood((m) => (m?.id === id ? null : m)), 900)
-  }
-  const apply = (r: { state: IceState; ok: boolean; hint?: string }, sound: Parameters<typeof sfx>[0]) => {
-    if (!r.ok) {
-      if (r.hint) say(r.hint)
-      sfx('fail')
-      return
-    }
-    setSt(r.state)
-    setHint(null)
-    sfx(sound)
-  }
-
-  const finish = () => {
-    if (paid.current) return
-    paid.current = true
-    setPhase('result')
-    useGame.getState().finishJob(job.id, stRef.current.earned)
-    useGame.getState().bump(`served:${job.id}`, stRef.current.served)
-    sfx('coin')
-  }
+  const shift = useShift<IceState>(job.id, openShift)
+  const { phase, st, setSt, setHint, leaving, say, shake, apply } = shift
 
   const cone = st.cone
   const n = cone?.scoops.length ?? 0
   const first = st.queue[0]
   // 做得跟泡泡裡一樣，就自動送給第一位客人（前一位還沒走完時先等一下）
   const sending = phase === 'play' && !leaving && !!cone && !!first && sameCone(cone, first.order)
-  useEffect(() => {
-    if (!sending) return
-    const t = setTimeout(() => {
-      const s = stRef.current
-      const r = deliver(s, 0)
-      if (r.result !== 'ok') return
-      setLeaving({ cust: s.queue[0], id: Math.random() })
-      setCoins((c) => [...c, { id: Math.random(), pay: r.pay }])
-      setSt(r.state)
-      setHint(null)
-      setMood(null)
-      sfx('coin')
-      if (shiftDone(r.state)) setTimeout(finish, 1300)
-    }, SEND_MS)
-    return () => clearTimeout(t)
-  }, [sending])
+  useAutoSend(shift, sending, (s) => {
+    const r = deliver(s, 0)
+    return r.result === 'ok' ? r : null
+  })
   // 該放的都放了卻不一樣：客人搖搖頭，提醒怎麼改
   const wrong = phase === 'play' && !leaving && !!cone && !!first && !sending
     && (cone.scoops.length > first.order.scoops.length || (cone.scoops.length === first.order.scoops.length && (!!cone.topping || !first.order.topping || cone.scoops.some((f, i) => f !== first.order.scoops[i]))))
   useEffect(() => {
     if (!wrong) return
-    shake(0)
+    shake()
     say('不太一樣喔，點一下甜筒拿掉最上面的')
     sfx('fail')
   }, [wrong])
@@ -160,90 +114,46 @@ export function IceCreamJob({ job }: { job: IceCreamJobDef }) {
     : !cone ? 'cone'
       : n < teach.scoops.length && n < MAX_SCOOPS ? teach.scoops[n]
         : teach.topping && !cone.topping ? teach.topping : null
-  const text = hint?.text
   const tap = (f: () => void) => () => phase === 'play' && !sending && f()
 
   return (
-    <div className="backdrop">
-      <div className="ic-wrap">
-        <img className="ic-scene" src={pic('bg')} alt="" draggable={false} />
+    <JobFrame
+      job={job}
+      shift={shift}
+      bg={pic('bg')}
+      cast={RESIDENTS}
+      notes={<p className="muted">單球 🐟8・雙球 🐟12・三球 🐟16・加配料 +2・今天有 {st.total} 位客人・已上班 {shifts} 次</p>}
+      under={first && !leaving && (
+        <g key={first.id} className="ic-bubble">
+          <Img n="bubble" x={712} y={0} w={356} h={266} />
+          <MiniCone cone={first.order} />
+        </g>
+      )}
+    >
+      {/* 可以點的東西都已經在背景圖上，這裡只放感應範圍 */}
+      {(['cherry', 'chips'] as Topping[]).map((t) => (
+        <Spot key={t} {...BOX[t]} on={next === t} onTap={tap(() => apply(addTopping(st, t), 'pour'))} />
+      ))}
+      <Spot x={1338} y={552} w={262} h={350} name="甜筒盒" on={next === 'cone'} onTap={tap(() => apply(takeCone(st), 'ding'))} />
+      {TUBS.map(({ f, ...r }) => (
+        <Spot key={f} {...r} name={NAMES[f]} on={next === f} onTap={tap(() => apply(addScoop(st, f), 'pour'))} />
+      ))}
 
-        <CustomerStage cast={RESIDENTS} queue={st.queue} leaving={leaving} mood={mood} onLeft={() => setLeaving(null)} />
-
-        <svg
-          className="ic-scene"
-          viewBox={`0 0 ${W} ${H}`}
-        >
-          {first && !leaving && (
-            <g key={first.id} className="ic-bubble">
-              <Img n="bubble" x={712} y={0} w={356} h={266} />
-              <MiniCone cone={first.order} />
-            </g>
-          )}
-
-          <text x={147} y={73} textAnchor="middle" className="ic-num">{st.earned}</text>
-          {coins.map((c) => (
-            <g key={c.id} className="ic-coin" onAnimationEnd={() => setCoins((cs) => cs.filter((x) => x.id !== c.id))}>
-              <Img n="coin" x={-36} y={-36} w={72} h={72} />
-              <text x={42} y={14} className="ic-plus">+{c.pay}</text>
-            </g>
-          ))}
-
-          {/* 可以點的東西都已經在背景圖上，這裡只放感應範圍 */}
-          {(['cherry', 'chips'] as Topping[]).map((t) => (
-            <Spot key={t} {...BOX[t]} on={next === t} onTap={tap(() => apply(addTopping(st, t), 'pour'))} />
-          ))}
-          <Spot x={1338} y={552} w={262} h={350} name="甜筒盒" on={next === 'cone'} onTap={tap(() => apply(takeCone(st), 'ding'))} />
-          {TUBS.map(({ f, ...r }) => (
-            <Spot key={f} {...r} name={NAMES[f]} on={next === f} onTap={tap(() => apply(addScoop(st, f), 'pour'))} />
-          ))}
-
-          {/* 甜筒座的環：沒有甜筒時平放在底座上 */}
-          {(!cone || sending) && (
-            <g transform="translate(0 46)">
-              <ellipse cx={833} cy={521} rx={49} ry={9.5} fill="none" stroke="#a3d3a2" strokeWidth={10} />
-              <Img n="ring" x={774} y={508} w={118} h={46} />
-            </g>
-          )}
-          {cone && (
-            <g className={sending ? 'ic-send' : undefined}>
-              <g className="ic-cone" style={fit(n)} role="button" aria-label="拿掉最上面那一個" onClick={tap(() => (setSt(undo(st)), setHint(null), sfx('pour')))}>
-                <BigCone cone={cone} held={sending} />
-                {!sending && <Img n="ring" x={774} y={508} w={118} h={46} />}
-              </g>
-            </g>
-          )}
-
-          {text && (
-            <g key={text + (hint?.id ?? '')} className="ic-hint">
-              <rect x={1290 - text.length * 14 - 30} y={478} width={text.length * 28 + 60} height={58} rx={29} />
-              <text x={1290} y={517} textAnchor="middle">{text}</text>
-            </g>
-          )}
-        </svg>
-
-        <button className="ic-close" aria-label={phase === 'play' ? '下班' : '關閉'} title={phase === 'play' ? '下班' : '關閉'} onClick={() => (phase === 'play' ? finish() : useUi.getState().setModal(null))}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" /></svg>
-        </button>
-
-        {phase === 'intro' && (
-          <div className="ic-card">
-            <h2>{job.title}</h2>
-            <p className="prose" dangerouslySetInnerHTML={{ __html: job.intro }} />
-            <p className="muted">單球 🐟8・雙球 🐟12・三球 🐟16・加配料 +2・今天有 {st.total} 位客人・已上班 {shifts} 次</p>
-            <button className="btn primary big" onClick={() => setPhase('play')}>開始上班！</button>
-          </div>
-        )}
-        {phase === 'result' && (
-          <div className="ic-card">
-            <div className="result-big">🐟 {st.earned}</div>
-            <JobLevelNote jobId={job.id} />
-            <p>招呼了 {st.served} 位客人</p>
-            <p className="prose">「{st.served >= 8 ? job.praise[0] : st.served >= 4 ? job.praise[1] : job.praise[2]}」</p>
-            <button className="btn primary big" onClick={() => useUi.getState().setModal(null)}>下班</button>
-          </div>
-        )}
-      </div>
-    </div>
+      {/* 甜筒座的環：沒有甜筒時平放在底座上 */}
+      {(!cone || sending) && (
+        <g transform="translate(0 46)">
+          <ellipse cx={833} cy={521} rx={49} ry={9.5} fill="none" stroke="#a3d3a2" strokeWidth={10} />
+          <Img n="ring" x={774} y={508} w={118} h={46} />
+        </g>
+      )}
+      {cone && (
+        <g className={sending ? 'ic-send' : undefined}>
+          <g className="ic-cone" style={fit(n)} role="button" aria-label="拿掉最上面那一個" onClick={tap(() => (setSt(undo(st)), setHint(null), sfx('pour')))}>
+            <BigCone cone={cone} held={sending} />
+            {!sending && <Img n="ring" x={774} y={508} w={118} h={46} />}
+          </g>
+        </g>
+      )}
+    </JobFrame>
   )
 }

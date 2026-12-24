@@ -1,5 +1,4 @@
-import { useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useMemo } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -215,32 +214,6 @@ export function Bench({ x, z, rot = 0 }: { x: number; z: number; rot?: number })
   )
 }
 
-export function Fountain({ x, z }: { x: number; z: number }) {
-  const water = useRef<THREE.Mesh>(null)
-  useFrame((s) => {
-    if (water.current) water.current.position.y = 1.25 + Math.sin(s.clock.elapsedTime * 3) * 0.04
-  })
-  return (
-    <group position={[x, 0, z]}>
-      <mesh position-y={0.25} receiveShadow castShadow material={tm('#d9d2c5')}>
-        <cylinderGeometry args={[1.5, 1.6, 0.5, 28]} />
-      </mesh>
-      <mesh position-y={0.46} material={glowMats.fountain}>
-        <cylinderGeometry args={[1.3, 1.3, 0.1, 28]} />
-      </mesh>
-      <mesh position-y={0.8} castShadow material={tm('#d9d2c5')}>
-        <cylinderGeometry args={[0.18, 0.25, 0.8, 12]} />
-      </mesh>
-      <mesh position-y={1.15} castShadow material={tm('#d9d2c5')}>
-        <cylinderGeometry args={[0.55, 0.4, 0.14, 20]} />
-      </mesh>
-      <mesh ref={water} position-y={1.25} material={glowMats.fountain} userData={{ noMerge: true }}>
-        <sphereGeometry args={[0.22, 14, 10]} />
-      </mesh>
-    </group>
-  )
-}
-
 // 全鎮有幾百根，共用低面數的圓角方塊
 const FENCE_RAIL = new RoundedBoxGeometry(1, 0.1, 0.07, 1, 0.025)
 const FENCE_POST = new RoundedBoxGeometry(0.2, 0.62, 0.2, 2, 0.045)
@@ -269,30 +242,6 @@ export function Fence({ from, to }: { from: [number, number]; to: [number, numbe
         )
       })}
     </group>
-  )
-}
-
-export function Sign({
-  text,
-  bg,
-  fg,
-  position,
-  width = 2.2,
-  rotation,
-}: {
-  text: string
-  bg: string
-  fg: string
-  position: [number, number, number]
-  width?: number
-  rotation?: [number, number, number]
-}) {
-  const tex = useMemo(() => signTexture(text, bg, fg), [text, bg, fg])
-  return (
-    <mesh position={position} rotation={rotation}>
-      <planeGeometry args={[width, width * (160 / 512)]} />
-      <meshBasicMaterial map={tex} transparent toneMapped={false} />
-    </mesh>
   )
 }
 

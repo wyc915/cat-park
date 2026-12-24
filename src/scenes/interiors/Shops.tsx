@@ -2,7 +2,7 @@ import { useEffect, useMemo, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { RoundedBox } from '@react-three/drei'
 import { useUi } from '../../store/ui'
-import { MAX_ENERGY, useGame } from '../../store/game'
+import { useGame } from '../../store/game'
 import { setMusicMode, sfx, type MusicMode } from '../../systems/audio'
 import { emote, playAnim } from '../../systems/playerAction'
 import { tm } from '../common/Props'
@@ -11,6 +11,7 @@ import type { Collider, Interactable } from '../common/types'
 import { BACK, LEFT, LOGO_SCALE, OnBackWall, Puck, ShopInterior, WALL_H, WallLogo, WarmLight, type ShopLook } from './Diorama'
 import { COUNTER_H, ClayBench, ClayCounter, ClayMug, ClayPlant, ClayStool, ClayTable, ConeProp, GlassHood, Register, TableSets } from './ClayKit'
 import { msgInteract } from './Interior'
+import { healFull, open, say } from './shopActions'
 import { bgmOf } from '../../data/bgm'
 import { BOOTH } from '../../data/seats'
 import {
@@ -24,23 +25,9 @@ import {
  * 店員站在工作台側邊的地面（不站上櫃檯）；位置寫在 data/npcs.ts。
  */
 
-const open = (m: Parameters<ReturnType<typeof useUi.getState>['setModal']>[0]) => () => useUi.getState().setModal(m)
-const say = (title: string, text: string) => useUi.getState().setModal({ kind: 'message', title, text })
 const CREAM = '#fbecd8'
 /** 朝向某點的 yaw（貓面向 +z 為 0） */
 const face = (fx: number, fz: number, tx: number, tz: number) => Math.atan2(tx - fx, tz - fz)
-
-function healFull(price: number, title: string, done: string, full: string) {
-  return () => {
-    const g = useGame.getState()
-    if (g.energy >= MAX_ENERGY) return say(title, full)
-    if (!g.spend(price)) return say(title, `需要 ${price} 小魚乾，錢好像不太夠……`)
-    g.restoreEnergy(MAX_ENERGY)
-    sfx('pay')
-    sfx('sparkle')
-    say(title, done)
-  }
-}
 
 // =====================================================================
 // 1. 貓咪咖啡廳｜鼠尾草綠＋蜜桃

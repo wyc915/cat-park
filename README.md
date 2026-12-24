@@ -1,13 +1,14 @@
-# 茶茶的貓咪小鎮（MVP v0.1）
+# 茶茶的貓咪小鎮
 
 網頁版 3D 貓咪小鎮：捏一隻貓、在小鎮散步、進店互動、打工賺錢、佈置自己的家。電腦與手機皆可玩。
 
 ## 執行
 
 ```bash
-npm install
+npm install      # 需要 Node.js 20.19 以上
 npm run dev      # 開發伺服器 http://localhost:5173（同網段手機可用區網 IP 連線）
 npm run build    # 型別檢查 + 正式建置到 dist/
+npm test         # 遊戲邏輯測試
 ```
 
 ## 操作
@@ -24,15 +25,23 @@ Vite + React + TypeScript、React Three Fiber（Three.js）、Zustand、IndexedD
 
 ```
 src/
-  cat/        程式化貓模型（品種 × 花色）
-  data/       品種、物品、家具、居民、建築設定
-  scenes/     小鎮、咖啡廳、便利商店、家（含佈置）
+  cat/        程式化貓模型（品種 × 花色）與配件
+  data/       品種、物品、家具、居民、建築、打工、賽道等設定
+  scenes/     common 小鎮共用、interiors 店家、home 家（含佈置）、raceway 賽車島與比賽
   store/      遊戲存檔狀態（game）與介面狀態（ui）
-  systems/    時間／日夜、輸入、居民對話
-  ui/         HUD、對話框、商店、咖啡師小遊戲、佈置面板
+  systems/    時間／日夜、天氣、輸入、音樂、打工、賽車等邏輯（含測試）
+  ui/         HUD、對話框、商店、打工、佈置面板
+  dev/        開發用的美術工具，不會進正式版
 ```
 
 開發模式下，主控台可用 `__cat.useUi.getState().setHourOverride(18)` 預覽傍晚等時段（設定選單也有）。
+
+## 打工
+
+十間店都是同一種櫃檯玩法：照客人泡泡裡的樣子做，做對會自動送出，每班 10 位客人。
+
+- 共用的流程與畫面外框在 `src/ui/JobStage.tsx`；冰淇淋店是 `IceCreamJob.tsx`，其他九家共用 `CounterJob.tsx`
+- 九家店的材料、價格與規則在 `src/data/counterJobs.ts`，邏輯在 `src/systems/counterJob.ts`，圖片在 `public/jobs/`
 
 ## 星空圖
 

@@ -5,8 +5,7 @@ import { RoundedBox } from '@react-three/drei'
 import { CatModel } from '../../cat/CatModel'
 import { BUG_COLOR, BUG_SIZE, COLLECTIBLE_BUGS, FISH_COLOR, RIVER_FISH_IDS, SEA_FISH_IDS, fishSize } from '../../data/nature'
 import { ITEMS } from '../../data/items'
-import { useUi } from '../../store/ui'
-import { MAX_ENERGY, useGame } from '../../store/game'
+import { useGame } from '../../store/game'
 import { sfx } from '../../systems/audio'
 import { tm } from '../common/Props'
 import type { Collider, Interactable } from '../common/types'
@@ -15,14 +14,13 @@ import { BACK, LEFT, LOGO_SCALE, OnBackWall, Puck, ShopInterior, WallLogo, WarmL
 import { COUNTER_H, ClayBench, ClayCounter, ClayMug, ClayPlant, ClayStool, Register, TableSets } from './ClayKit'
 import { Blob, Relief } from './ShopProps'
 import { takeSeat } from './seating'
+import { healFull, open, say } from './shopActions'
 
 /**
  * 小鎮其他店家的模型屋室內（和打工店家同一套房間）。
  * 房間：x -3.2 ~ 3.2、z -2.5（後牆）~ 2.5（入口）；店員站在工作台側邊的地面，位置寫在 data/npcs.ts。
  */
 
-const open = (m: Parameters<ReturnType<typeof useUi.getState>['setModal']>[0]) => () => useUi.getState().setModal(m)
-const say = (title: string, text: string) => useUi.getState().setModal({ kind: 'message', title, text })
 const CREAM = '#fbecd8'
 const MILK = '#fffaf0'
 const WOOD = '#d9a56c'
@@ -1042,17 +1040,6 @@ function CrossEmblem() {
       <Relief shape={heart} color={MILK} depth={0.04} z={0.11} bevel={0.02} />
     </group>
   )
-}
-function healFull(price: number, title: string, done: string, full: string) {
-  return () => {
-    const g = useGame.getState()
-    if (g.energy >= MAX_ENERGY) return say(title, full)
-    if (!g.spend(price)) return say(title, `需要 ${price} 小魚乾，錢好像不太夠……`)
-    g.restoreEnergy(MAX_ENERGY)
-    sfx('pay')
-    sfx('sparkle')
-    say(title, done)
-  }
 }
 
 export function ClinicScene() {

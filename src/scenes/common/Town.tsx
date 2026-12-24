@@ -505,13 +505,21 @@ export function Car({ color }: { color: string }) {
 const TRUCK_T: [number, number] = [1.0, 0.16]
 const cabBody = profile([[0.3, 0.34], [1.78, 0.34], [1.86, 0.86], [1.66, 1.04], [1.3, 1.84], [0.3, 1.84]], 1.5, 0.18, 0.14, TRUCK_T)
 const cabGlass = profile([[1.42, 1.1], [1.16, 1.66], [0.68, 1.66], [0.68, 1.1]], 1.52, 0.07, 0.015, TRUCK_T)
-export function Truck({ color, box = '#fff0de', plain }: { color: string; box?: string; plain?: boolean }) {
+/** 貨車的底盤和車頭 */
+function TruckCab({ color }: { color: string }) {
   return (
-    <group>
+    <>
       <RoundedBox args={[1.46, 0.34, 3.4]} radius={0.1} smoothness={3} position={[0, 0.5, -0.1]} castShadow material={clay(color)} />
       <mesh geometry={cabBody} castShadow material={clay(color)} />
       <mesh geometry={cabGlass} material={clay(GLASS_V)} />
       <Pane a={[1.66, 1.04]} b={[1.3, 1.84]} w={1.14} color={GLASS_V} />
+    </>
+  )
+}
+export function Truck({ color, box = '#fff0de', plain }: { color: string; box?: string; plain?: boolean }) {
+  return (
+    <group>
+      <TruckCab color={color} />
       <RoundedBox args={[1.6, 1.6, 2.2]} radius={0.15} smoothness={5} position={[0, 1.46, -0.78]} castShadow material={clay(box)} />
       {/* 車廂側面三道浮雕 */}
       {!plain && [1.3, 1.55, 1.8].map((y) => (
@@ -604,10 +612,7 @@ function MailVan({ color }: { color: string }) {
 function Pickup({ color }: { color: string }) {
   return (
     <group>
-      <RoundedBox args={[1.46, 0.34, 3.4]} radius={0.1} smoothness={3} position={[0, 0.5, -0.1]} castShadow material={clay(color)} />
-      <mesh geometry={cabBody} castShadow material={clay(color)} />
-      <mesh geometry={cabGlass} material={clay(GLASS_V)} />
-      <Pane a={[1.66, 1.04]} b={[1.3, 1.84]} w={1.14} color={GLASS_V} />
+      <TruckCab color={color} />
       {[-1, 1].map((s) => <RoundedBox key={s} args={[0.12, 0.46, 2.0]} radius={0.05} smoothness={2} position={[s * 0.7, 0.86, -0.78]} castShadow material={clay(color)} />)}
       <RoundedBox args={[1.46, 0.46, 0.12]} radius={0.05} smoothness={2} position={[0, 0.86, -1.76]} castShadow material={clay(color)} />
       {[[-0.32, -0.3, '#ff9a4a'], [0.32, -0.3, '#f2788f'], [-0.32, -1.2, '#ffd45c'], [0.32, -1.2, '#e2574c']].map(([x, z, c]) => (
