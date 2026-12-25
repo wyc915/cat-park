@@ -51,12 +51,12 @@ export function clay(color: string) {
   return m
 }
 
-type V3 = [number, number, number]
+export type V3 = [number, number, number]
 const _q = new THREE.Quaternion()
 const _e = new THREE.Euler()
 
 /** 把一堆零件依材質合併成少數幾個網格（靜態建築，省 draw call） */
-class Kit {
+export class Kit {
   parts = new Map<THREE.Material, THREE.BufferGeometry[]>()
   base = new THREE.Matrix4()
 
@@ -97,14 +97,14 @@ class Kit {
 }
 
 // ── 基本形狀 ──
-const rbox = (w: number, h: number, d: number, r = 0.06) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001))
-const sphere = (r: number, ws = 18, hs = 12) => new THREE.SphereGeometry(r, ws, hs)
-const cyl = (rt: number, rb: number, h: number, seg = 24) => new THREE.CylinderGeometry(rt, rb, h, seg)
-const torus = (r: number, t: number, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 10, 28, arc)
-const extrude = (shape: THREE.Shape, depth: number, bevel = 0.03) =>
+export const rbox = (w: number, h: number, d: number, r = 0.06) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001))
+export const sphere = (r: number, ws = 18, hs = 12) => new THREE.SphereGeometry(r, ws, hs)
+export const cyl = (rt: number, rb: number, h: number, seg = 24) => new THREE.CylinderGeometry(rt, rb, h, seg)
+export const torus = (r: number, t: number, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 10, 28, arc)
+export const extrude = (shape: THREE.Shape, depth: number, bevel = 0.03) =>
   new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 18 })
 /** 拱形（下方平、上方半圓），底邊在 y=0，往 +z 擠出 */
-function arch(w: number, h: number, depth: number, bevel = 0.03) {
+export function arch(w: number, h: number, depth: number, bevel = 0.03) {
   const s = new THREE.Shape()
   const r = w / 2
   s.moveTo(-r, 0)
@@ -115,7 +115,7 @@ function arch(w: number, h: number, depth: number, bevel = 0.03) {
   return extrude(s, depth, bevel)
 }
 /** 圓角石板（底面在 y=0） */
-function slab(w: number, d: number, h: number, r: number) {
+export function slab(w: number, d: number, h: number, r: number) {
   const x = w / 2 - r,
     z = d / 2 - r
   const s = new THREE.Shape()
@@ -126,8 +126,8 @@ function slab(w: number, d: number, h: number, r: number) {
   s.closePath()
   return new THREE.ExtrudeGeometry(s, { depth: h - 0.05, bevelSize: 0.05, bevelOffset: -0.05, bevelThickness: 0.05, bevelSegments: 2, curveSegments: 8 }).rotateX(-Math.PI / 2)
 }
-const shade = (c: string, f: number) => '#' + new THREE.Color(c).multiplyScalar(f).getHexString()
-const tri = (pts: [number, number][]) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))
+export const shade = (c: string, f: number) => '#' + new THREE.Color(c).multiplyScalar(f).getHexString()
+export const tri = (pts: [number, number][]) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))
 
 const STONE = '#e7ddcc'
 const WOOD = '#c99a74'
@@ -136,7 +136,7 @@ const CREAM = '#fffaf0'
 const FLOWERS = ['#f29aa8', '#ffd27a', '#ffffff', '#f6a98a']
 
 // ── 圖示（設計在半徑 0.5 的圓內，面向 +z） ──
-function drawIcon(k: Kit, icon: BuildingIcon) {
+export function drawIcon(k: Kit, icon: BuildingIcon) {
   switch (icon) {
     case 'home': {
       // 貓掌
