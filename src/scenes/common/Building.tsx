@@ -218,11 +218,11 @@ export function drawIcon(k: Kit, icon: BuildingIcon) {
       break
     }
     case 'chair': {
-      // 木椅正面轉 45 度、微微俯視；前後壓扁成浮雕，從斜角看也不會超出圓牌
+      // 木椅正面轉 45 度、微微俯視；前後壓得很扁、貼著牌面，從哪個視角看都在正中間
       const c = '#b9804f'
       const lite = '#d09a66'
       const save = k.base
-      k.base = save.clone().multiply(new THREE.Matrix4().makeTranslation(0.01, -0.045, 0.125)).multiply(new THREE.Matrix4().makeScale(0.9, 0.9, 0.24))
+      k.base = save.clone().multiply(new THREE.Matrix4().makeTranslation(0.05, -0.012, 0.045)).multiply(new THREE.Matrix4().makeScale(0.86, 0.86, 0.07))
       k.group([0, 0, 0], [0.42, 0, 0], 1, () => k.group([0, 0, 0], [0, Math.PI / 4, 0], 1, () => {
         const s = 0.19
         for (const x of [-1, 1]) {
