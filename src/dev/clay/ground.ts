@@ -57,10 +57,11 @@ export function ground(c: Clay) {
 }
 
 /** 房子寬度（圖上） */
-const WIDE: Record<string, number> = { observatory: 158, home: 128, cafe: 128, library: 136, store: 136, florist: 122, post: 122, boutique: 124, salon: 124, townhall: 172, museum: 138, greenhouse: 128, bath: 134, tackle: 122 }
+const WIDE: Record<string, number> = { observatory: 158, cafe: 128, library: 136, store: 136, florist: 122, post: 122, boutique: 124, salon: 124, townhall: 172, museum: 138, greenhouse: 128, bath: 134, tackle: 122 }
 /** 圖上的貼圖：[模型, x, 底邊 y, 寬] */
 export const SPRITES: Sprite[] = [
-  ...BUILDINGS.map((b): [string, number, number, number] => [b.id, mapX(b.x), mapY(b.z + footD(b) / 2), WIDE[b.id] ?? 106]),
+  // 我的家會換房型，另外疊上去（public/map/home-*.webp）
+  ...BUILDINGS.filter((b) => b.id !== 'home').map((b): [string, number, number, number] => [b.id, mapX(b.x), mapY(b.z + footD(b) / 2), WIDE[b.id] ?? 106]),
   ['fountain', mapX(FOUNTAIN.x), mapY(0) + 34, 118],
   ['playground', mapX(PLAYGROUND.x), 1088, 74],
   ...([[60, 170, 44], [150, 135, 50], [262, 160, 46], [365, 120, 48], [640, 128, 48], [742, 160, 46], [850, 132, 50], [945, 168, 44], [34, 545, 44], [34, 760, 40], [212, 520, 34], [215, 745, 36], [968, 540, 44], [790, 610, 36], [965, 742, 38], [800, 752, 34], [175, 1035, 40], [330, 1035, 34], [672, 1050, 34], [40, 1290, 46], [130, 1255, 50], [255, 1300, 48], [330, 1235, 44], [420, 1290, 46], [972, 1190, 34]] as [number, number, number][]).map(([x, y, w]): [string, number, number, number] => ['tree', x, y, w]),

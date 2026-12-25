@@ -1,3 +1,4 @@
+import { homeLookOf, type HomeLookId } from '../data/homeLooks'
 import type { CarId } from '../data/cars'
 import type { LevelId } from '../data/raceLevels'
 import { create } from 'zustand'
@@ -13,7 +14,7 @@ import { sellPrice } from '../systems/market'
 import { UNIFORM_LEVEL, UNIFORMS, jobLevel, payRate } from '../systems/jobLevel'
 import { useUi } from './ui'
 
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 export const MAX_ENERGY = 100
 const ENERGY_REGEN_PER_HOUR = 10
 
@@ -80,6 +81,9 @@ export interface SaveData {
   wallpaper: string
   floor: string
   homeLevel: number
+  /** 房子的外觀：現在用的、已經擁有的 */
+  homeLook: HomeLookId
+  homeLooks: HomeLookId[]
   friendship: Record<string, number>
   talkedDay: Record<string, string>
   giftDay: Record<string, string>
@@ -121,6 +125,8 @@ interface GameState extends SaveData {
   setWallpaper: (hex: string) => void
   setFloor: (hex: string) => void
   setHomeLevel: (lv: number) => void
+  buyHomeLook: (id: HomeLookId) => boolean
+  setHomeLook: (id: HomeLookId) => boolean
   talkTo: (npcId: string) => boolean
   giftTo: (npcId: string, itemId: string, liked: boolean) => 'ok' | 'already' | 'none'
   addFriendship: (npcId: string, n: number) => void
@@ -173,6 +179,8 @@ function initialData(): SaveData {
     wallpaper: '#f4e6cf',
     floor: '#c99a6b',
     homeLevel: 0,
+    homeLook: 'shack',
+    homeLooks: ['shack'],
     friendship: {},
     talkedDay: {},
     giftDay: {},
@@ -320,6 +328,16 @@ export const useGame = create<GameState>()(
       setWallpaper: (hex) => set({ wallpaper: hex }),
       setFloor: (hex) => set({ floor: hex }),
       setHomeLevel: (homeLevel) => set({ homeLevel }),
+      buyHomeLook: (id) => {
+        if (get().homeLooks.includes(id) || !get().spend(homeLookOf(id).cost)) return false
+        set((s) => ({ homeLooks: [...s.homeLooks, id], homeLook: id }))
+        return true
+      },
+      setHomeLook: (id) => {
+        if (!get().homeLooks.includes(id)) return false
+        set({ homeLook: id })
+        return true
+      },
 
       talkTo: (npcId) => {
         const today = todayKey()
@@ -465,6 +483,8 @@ export function migrate(data: Partial<SaveData> & { barista?: JobRecord }, from:
   }
   // 以前只有一座獎盃，第一次拿冠軍就送；現在它是海岸賽道「普通」的獎盃，已經有的就不再送一次
   if (from < 3 && out.stats?.raceWins) out.stats = { ...out.stats, 'prize:seabreeze:normal': 1 }
+  // 以前的家都是溫馨小屋：舊玩家繼續住，也能免費換成新的初始房型
+  if (from < 4) Object.assign(out, { homeLook: 'cottage', homeLooks: ['shack', 'cottage'] })
   return out
 }
 

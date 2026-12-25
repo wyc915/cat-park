@@ -15,6 +15,7 @@ export interface Ware {
   was?: number // 特價前的價格
   tag?: '今日限定' | '今日特價'
   done?: string // 不能再買了：已擁有、賣完了
+  use?: { label: string; run: () => void } // 已經擁有，點了直接換上（不用錢）
   buy: () => boolean
 }
 
@@ -37,6 +38,7 @@ const Fish = () => <ClayArt id="signFish" icon="🐟" className="fish" />
 
 function Price({ ware, money, onBuy, big }: { ware: Ware; money: number; onBuy: () => void; big?: boolean }) {
   if (ware.done) return <span className="menu-price done">{ware.done}</span>
+  if (ware.use) return <button className={`menu-price use ${big ? 'big' : ''}`} onClick={() => { sfx('press'); ware.use!.run() }}>{ware.use.label}</button>
   const poor = money < ware.price
   return (
     <button

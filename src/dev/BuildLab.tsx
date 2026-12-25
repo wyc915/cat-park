@@ -7,7 +7,8 @@ import * as THREE from 'three'
 import { glowMats } from '../scenes/common/SceneLighting'
 import { BUILDINGS } from '../data/buildings'
 import { Building } from '../scenes/common/Building'
-import { HOME_LOOKS, HomeLook } from '../scenes/common/HomeLooks'
+import { HOME_LOOKS } from '../data/homeLooks'
+import { HomeLook } from '../scenes/common/HomeLooks'
 
 /** 五種住宅外觀並排，底線對齊 */
 function HomeLab({ pick, night }: { pick: string; night: boolean }) {
@@ -35,7 +36,7 @@ function HomeLab({ pick, night }: { pick: string; night: boolean }) {
         <OrbitControls target={[0, cy, 0]} />
       </Canvas>
       <div style={{ position: 'absolute', bottom: 28, left: '50%', width: list.length * gap * zoom, transform: 'translateX(-50%)', display: 'flex', textAlign: 'center', color: night ? '#fff6eb' : '#5d4c45', font: '700 22px/1.5 sans-serif' }}>
-        {list.map((h) => <div key={h.id} style={{ flex: 1 }}>{HOME_LOOKS.indexOf(h) + 1}. {h.name}<br /><span style={{ fontSize: 18, opacity: 0.75 }}>🐟 {h.cost.toLocaleString()}</span></div>)}
+        {list.map((h) => <div key={h.id} style={{ flex: 1 }}>{HOME_LOOKS.indexOf(h) + 1}. {h.name}<br /><span style={{ fontSize: 18, opacity: 0.75 }}>🐟 {h.cost ? h.cost.toLocaleString() : '免費（一開始就有）'}</span></div>)}
       </div>
     </div>
   )

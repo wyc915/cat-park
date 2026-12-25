@@ -7,6 +7,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { FURNITURE, type FurnitureId } from '../../data/furniture'
 import { FurnitureModel } from '../../scenes/home/FurnitureModel'
+import { HOME_LOOKS } from '../../data/homeLooks'
+import { HomeLook } from '../../scenes/common/HomeLooks'
 import { Clay } from './kit'
 import { MAP_H, MAP_W, RACE_H } from '../../data/clayMap'
 import { ground, SPRITES, type Sprite } from './ground'
@@ -271,7 +273,15 @@ export function ClayLab() {
       g.position.set(0, 0, 0)
       return shoot(reclay(g), { yaw: 0.5, pitch: 0.42 }).toDataURL('image/webp', 0.86)
     }
-    Object.assign(window, { zodiacPaper, clayShot: shot, clayIds: Object.keys(MODELS), clayTown: () => town().toDataURL('image/webp', 0.86), clayRace: () => race().toDataURL('image/webp', 0.86) })
+    /** 住宅外觀：front = 大地圖用的正面圖，並量出房子在圖上的位置 */
+    const clayHome = (id: string, front: boolean) => {
+      const cv = shoot(reclay(refs.current['home-' + id]!.clone(true)), front ? { yaw: 0, pitch: 0.42 } : { yaw: 0.56, pitch: 0.36 })
+      const p = cv.getContext('2d')!.getImageData(0, 0, W, H).data
+      let x0 = W, x1 = 0, y1 = 0
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (p[(y * W + x) * 4 + 3] > 200) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
+      return { src: cv.toDataURL('image/webp', 0.86), fit: [x1 - x0, (x0 + x1) / 2, y1] }
+    }
+    Object.assign(window, { clayHome, zodiacPaper, clayShot: shot, clayIds: Object.keys(MODELS), clayTown: () => town().toDataURL('image/webp', 0.86), clayRace: () => race().toDataURL('image/webp', 0.86) })
     const want = new URLSearchParams(location.search).get('clay')
     if (want) setTimeout(() => setShots(want.split(',').map((id) => [id, id === 'town' ? town().toDataURL('image/webp', 0.86) : shot(id)])), 1500)
   }, [])
@@ -279,7 +289,7 @@ export function ClayLab() {
     <div style={{ background: '#fdf0e2', height: '100%', overflow: 'auto', display: 'flex', flexWrap: 'wrap', alignContent: 'start' }}>
       {shots.map(([id, src]) => <figure key={id} style={{ margin: 6, textAlign: 'center' }}><img src={src} width={id === 'town' ? 900 : W * 0.75} alt={id} /><figcaption>{id}</figcaption></figure>)}
       <div style={{ position: 'fixed', width: 60, height: 40, right: 0, bottom: 0, opacity: 0.01 }}>
-        <Canvas>{ids.map((id) => <group key={id} ref={(g) => { refs.current[id] = g }}><FurnitureModel type={id} /></group>)}</Canvas>
+        <Canvas>{ids.map((id) => <group key={id} ref={(g) => { refs.current[id] = g }}><FurnitureModel type={id} /></group>)}{HOME_LOOKS.map((h) => <group key={h.id} ref={(g) => { refs.current['home-' + h.id] = g }}><HomeLook id={h.id} /></group>)}</Canvas>
       </div>
     </div>
   )

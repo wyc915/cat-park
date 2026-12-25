@@ -14,6 +14,7 @@ import { act, emote, playAnim, sitAt } from '../systems/playerAction'
 import { festivalOf } from '../systems/festival'
 import { formatHour } from '../systems/time'
 import { Building } from './common/Building'
+import { HomeLook } from './common/HomeLooks'
 import { sunbathe } from '../systems/sunbathe'
 import { BugSpot, FishShadows } from './common/Wildlife'
 import { OUT_CAMS, OUT_CAT, OUT_SHADOW, OUT_SPEED } from './common/outdoor'
@@ -58,6 +59,7 @@ function doorPaths() {
 
 export function WorldScene() {
   const camView = useGame((s) => s.settings.camView ?? 'diagonal')
+  const homeLook = useGame((s) => s.homeLook)
   const goTo = useUi((s) => s.goTo)
   const fest = useMemo(() => festivalOf(), [])
 
@@ -262,7 +264,7 @@ export function WorldScene() {
         <meshBasicMaterial colorWrite={false} depthWrite={false} />
       </mesh>
       <OcclusionFade />
-      <Merged key={season} cell={24} fade>
+      <Merged key={`${season}-${homeLook}`} cell={24} fade>
       <TownGround />
       {paths.map(([x, z, w, d], i) => (
         <mesh key={i} rotation-x={-Math.PI / 2} position={[x, 0.016, z]} receiveShadow material={clay('#fbe8d6')}>
@@ -271,7 +273,9 @@ export function WorldScene() {
       ))}
 
       {BUILDINGS.map((b) => (
-        <Building key={b.id} x={b.x} z={b.z} s={b.style} scale={BUILDING_SCALE} />
+        b.id === 'home'
+          ? <group key={b.id} position={[b.x, 0, b.z]} scale={BUILDING_SCALE}><HomeLook id={homeLook} /></group>
+          : <Building key={b.id} x={b.x} z={b.z} s={b.style} scale={BUILDING_SCALE} />
       ))}
       <FortuneFountain />
       <WishCoin />

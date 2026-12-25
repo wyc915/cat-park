@@ -32,7 +32,7 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'supermarket', scene: 'supermarket', name: '貓貓超市', x: 7, z: -15.25, open: [8, 22], style: miniature(8,5,3.9,'#ffc37b','#a4c083','#ae734d','fruit','#a5bf79') },
   { id: 'bar', scene: 'bar', name: '月光酒吧', x: 20, z: -15.25, open: [19, 3], style: shop('#7a7ca3', '#4b4e7a', '#3e4066', 'moon', undefined, { trim: '#efe2b8', badge: '#3e4066', flowers: false, roofType: 'flat', doorStyle: 'double', extras: ['lanterns'] }) },
   { id: 'library', scene: 'library', name: '小鎮圖書館', x: -7, z: -4.8, open: [9, 20], style: miniature(6,5,5,'#a7aee7','#808ec8','#9a81bf','book') },
-  { id: 'home', scene: 'home', name: '我的家', x: -24, z: 4.94, open: null, style: miniature(5,4.4,3.65,'#ffe1b7','#f58177','#9296d1','home') },
+  { id: 'home', scene: 'home', name: '我的家', x: -24, z: 4.94, open: null, style: miniature(5,4.4,3.65,'#ffe1b7','#a3d3ee','#9296d1','home') },
   { id: 'post', scene: 'post', name: '郵局', x: 7, z: 4.75, open: [8, 17], style: miniature(6,5,4,'#ffcb64','#ffd36f','#bc8054','letter') },
   { id: 'salon', scene: 'salon', name: '剪剪沙龍', x: 22, z: 4.75, open: [10, 19], style: miniature(6,5,4,'#d2a6e8','#c492de','#f47d80','scissors','#ff879e') },
   { id: 'bakery', scene: 'bakery', name: '麥麥麵包坊', x: -13.5, z: -15.25, open: [6, 15], style: miniature(5.4,5,3.95,'#ff9ba7','#f87491','#e5ae76','bread','#ff7893') },

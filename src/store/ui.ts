@@ -31,6 +31,7 @@ export type Modal =
   | { kind: 'yard'; slot: number }
   | { kind: 'merchant' }
   | { kind: 'expand' }
+  | { kind: 'homelook' }
   | { kind: 'salon' }
   | { kind: 'museum'; view?: boolean }
   | { kind: 'library' }

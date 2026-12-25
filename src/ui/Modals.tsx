@@ -39,6 +39,7 @@ const MarketSheet = act('MarketSheet')
 const YardSheet = act('YardSheet')
 const MerchantSheet = act('MerchantSheet')
 const ExpandSheet = act('ExpandSheet')
+const HomeLookMenu = act('HomeLookMenu')
 const Gacha = act('Gacha')
 const LibrarySheet = act('LibrarySheet')
 const StarChart = lazy(() => import('./StarChart').then((m) => ({ default: m.StarChart })))
@@ -153,6 +154,8 @@ function ModalBody() {
       return <MerchantSheet />
     case 'expand':
       return <ExpandSheet />
+    case 'homelook':
+      return <HomeLookMenu />
     case 'salon':
       return <SalonSheet />
     case 'museum':
@@ -183,6 +186,8 @@ function runAction(npcId: string, a: NpcAction) {
       return ui.setModal({ kind: 'catalog', store: true })
     case 'expand':
       return ui.setModal({ kind: 'expand' })
+    case 'homelook':
+      return ui.setModal({ kind: 'homelook' })
     case 'salon':
       return ui.setModal({ kind: 'salon' })
     case 'museum':

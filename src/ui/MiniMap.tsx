@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BUILDINGS, footD, footW } from '../data/buildings'
+import type { HomeLookId } from '../data/homeLooks'
 import { MAP_H, MAP_W, mapX, mapY, RACE_H, raceX, raceY } from '../data/clayMap'
 import { PLAY_BOUNDS, shoreDist } from '../data/island'
 import { PIER_GAP, PLAZA_EDGE, PLAZA_GATE, RACE_CENTER, RACE_EXIT, RACE_ISLAND, RACE_KIOSK, RACE_LAWN, RACE_PLAZA, RACE_PODIUM, STAGE_YAW, TOWN_ARCH, raceShoreDist } from '../data/raceway'
@@ -154,11 +155,22 @@ function Pin({ x, y }: { x: (v: number) => number; y: (v: number) => number }) {
   )
 }
 
+/** 我的家：現在的房型。圖都是 560×420，房子左右置中、底邊在 401、高 372；這裡是各房型在圖上的寬 */
+const HOME_WIDE: Record<HomeLookId, number> = { shack: 321, cottage: 299, garden: 271, castle: 231, tower: 147 }
+const HOME = BUILDINGS.find((b) => b.id === 'home')!
+function HomePic() {
+  const look = useGame((s) => s.homeLook)
+  // 高的房子縮小一點，才不會蓋到北邊的咖啡廳
+  const k = Math.min(124 / HOME_WIDE[look], 132 / 372)
+  return <image href={pic(`home-${look}`)} x={mapX(HOME.x) - 280 * k} y={mapY(HOME.z + footD(HOME) / 2) - 401 * k + 4} width={560 * k} height={420 * k} />
+}
+
 /** 小鎮大地圖：預先算好的黏土圖＋名牌 */
 function ClayTown() {
   return (
     <>
       <image href={pic('town')} width={MAP_W} height={MAP_H} />
+      <HomePic />
       {BUILDINGS.map((b) => <Plate key={b.id} x={mapX(b.x) + (b.id === 'bar' ? -5 : 0)} y={mapY(b.z + footD(b) / 2) + 5} lines={split(b.name)} />)}
       <Plate x={mapX(FOUNTAIN.x)} y={mapY(FOUNTAIN.z) + 42} lines={['招財貓噴水池']} size={16} />
       <Plate x={mapX(PLAYGROUND.x)} y={1093} lines={['遊樂場']} size={20} />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BREEDS, FUR_COLORS, PATTERNS, type CatLook } from '../data/cat'
 import { FURNITURE, GACHA_POOL, HOME_LEVELS, type FurnitureId } from '../data/furniture'
+import { HOME_LOOKS } from '../data/homeLooks'
 import { CAT_LABEL, ITEMS } from '../data/items'
 import { BUGS, COLLECTIBLE_BUGS, COLLECTIBLE_FISH, FISH, RIVER_FISH_IDS, SEA_FISH, SEA_FISH_IDS, availableNow, nowWhen, whenText } from '../data/nature'
 import { NPCS } from '../data/npcs'
@@ -334,6 +335,24 @@ export function ExpandSheet() {
       )}
     </Sheet>
   )
+}
+
+// ======================= 更換房型 =======================
+export function HomeLookMenu() {
+  const now = useGame((s) => s.homeLook)
+  const owned = useGame((s) => s.homeLooks)
+  const wares = HOME_LOOKS.map((h): Ware => ({
+    id: `home-${h.id}`, name: h.name, icon: h.icon, note: h.note, desc: h.desc, price: h.cost,
+    done: h.id === now ? '目前住這間' : undefined,
+    use: owned.includes(h.id) ? { label: '換成這間', run: () => { if (useGame.getState().setHomeLook(h.id)) { sfx('sparkle'); toast(`換成「${h.name}」了，回家看看吧！`) } } } : undefined,
+    buy: () => {
+      if (!useGame.getState().buyHomeLook(h.id)) return false
+      sfx('sparkle')
+      toast(`搬進「${h.name}」了，回家看看吧！`)
+      return true
+    },
+  }))
+  return <ShopMenu sign={{ name: '更換房型', art: 'home-cottage', icon: '🏡', glass: '#a3d3ee' }} wares={wares} hint="只換房子的外觀，室內空間和家具都不變。買過的房型可以隨時免費換回來。" />
 }
 
 // ======================= 美容沙龍 =======================

@@ -1,19 +1,11 @@
-// 五種住宅外觀。第二種就是目前的「我的家」；地基大小都和它一樣（寬 5、深 4.4，門在正中間），換外觀不必動碰撞和進門位置
+// 五種住宅外觀。第二種就是 buildings.ts 裡的「我的家」；地基大小都和它一樣（寬 5、深 4.4，門在正中間），換外觀不必動碰撞和進門位置
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { BUILDINGS } from '../../data/buildings'
+import type { HomeLookId } from '../../data/homeLooks'
 import { Building, Kit, arch, cyl, drawIcon, extrude, shade, slab, sphere, torus, tri, type V3 } from './Building'
 import { glowMats } from './SceneLighting'
-
-export type HomeLookId = 'shack' | 'cottage' | 'garden' | 'castle' | 'tower'
-export const HOME_LOOKS: { id: HomeLookId; name: string; cost: number }[] = [
-  { id: 'shack', name: '漏風小木屋', cost: 500 },
-  { id: 'cottage', name: '溫馨小屋', cost: 3000 },
-  { id: 'garden', name: '玫瑰花園洋樓', cost: 20000 },
-  { id: 'castle', name: '貓耳城堡', cost: 60000 },
-  { id: 'tower', name: '雲頂貓咪大樓', cost: 150000 },
-]
 
 const W = 5
 const D = 4.4

@@ -20,7 +20,7 @@ describe('店員在自己店裡的服務', () => {
 
   /** 其他店家：店長、店、對話裡一定要有的服務 */
   const TOWN: [string, SceneKey, string[]][] = [
-    ['mumu', 'furniture', ['furniture', 'recipe', 'expand']], ['nini', 'boutique', ['shop']], ['mimi', 'supermarket', ['shop']],
+    ['mumu', 'furniture', ['furniture', 'recipe', 'expand', 'homelook']], ['nini', 'boutique', ['shop']], ['mimi', 'supermarket', ['shop']],
     ['feifei', 'post', ['post', 'shop']], ['amo', 'library', ['library']], ['jianjian', 'salon', ['salon']], ['laoye', 'townhall', ['townhall']],
     ['boshi', 'museum', ['museum']], ['baibai', 'clinic', ['shop']], ['alu', 'greenhouse', ['shop']], ['ayu', 'tackle', ['shop']],
   ]

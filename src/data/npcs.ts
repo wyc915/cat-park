@@ -39,6 +39,7 @@ export type NpcAction =
   | { kind: 'post'; label: string }
   | { kind: 'townhall'; label: string }
   | { kind: 'expand'; label: string }
+  | { kind: 'homelook'; label: string }
   | { kind: 'merchant'; label: string }
 
 export interface NpcDef {
@@ -229,6 +230,7 @@ export const NPCS: Record<string, NpcDef> = {
       { kind: 'furniture', label: '🛋️ 看家具' },
       { kind: 'recipe', label: '🔨 請教手作' },
       { kind: 'expand', label: '🏠 房屋擴建' },
+      { kind: 'homelook', label: '🏡 更換房型' },
     ],
   },
   nini: {
