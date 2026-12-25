@@ -218,11 +218,23 @@ export function drawIcon(k: Kit, icon: BuildingIcon) {
       break
     }
     case 'chair': {
-      const c = '#c08a5a'
-      k.c(rbox(0.07, 0.66, 0.06, 0.03), c, [-0.16, -0.03, 0.06])
-      k.c(rbox(0.42, 0.08, 0.08, 0.03), c, [0.03, -0.06, 0.06])
-      k.c(rbox(0.07, 0.3, 0.06, 0.03), c, [0.2, -0.22, 0.06])
-      k.c(rbox(0.34, 0.07, 0.09, 0.03), '#9ccc8a', [0.04, 0.0, 0.07])
+      // 木椅正面轉 45 度、微微俯視；前後壓扁成浮雕，從斜角看也不會超出圓牌
+      const c = '#b9804f'
+      const lite = '#d09a66'
+      const save = k.base
+      k.base = save.clone().multiply(new THREE.Matrix4().makeTranslation(0.01, -0.045, 0.125)).multiply(new THREE.Matrix4().makeScale(0.9, 0.9, 0.24))
+      k.group([0, 0, 0], [0.42, 0, 0], 1, () => k.group([0, 0, 0], [0, Math.PI / 4, 0], 1, () => {
+        const s = 0.19
+        for (const x of [-1, 1]) {
+          k.c(rbox(0.075, 0.3, 0.075, 0.03), c, [x * s, -0.21, s]) // 前腳
+          k.c(rbox(0.075, 0.76, 0.075, 0.03), c, [x * s, 0.02, -s]) // 後腳連椅背
+        }
+        k.c(rbox(0.47, 0.085, 0.47, 0.035), lite, [0, -0.05, 0]) // 椅面
+        k.c(rbox(0.4, 0.1, 0.4, 0.048), '#8cc47a', [0, 0.03, 0.02]) // 坐墊
+        k.c(rbox(0.48, 0.14, 0.08, 0.038), lite, [0, 0.36, -s]) // 椅背
+        k.c(rbox(0.4, 0.08, 0.06, 0.028), lite, [0, 0.19, -s])
+      }))
+      k.base = save
       break
     }
     case 'bowl': {
